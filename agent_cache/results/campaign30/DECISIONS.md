@@ -71,6 +71,8 @@ logs came from 127.0.0.1.
   630 s each, with the five timed-out first requests at 3,600 s, they would raise `continuum`'s mean by at least 10.1
   s and `continuum_lmcache`'s by at least 1.2 s.
 - Every number in this record was checked against the raw files by three independent readers (`checks/verify/`).
+- Figures in the campaign style, with our two designs (the four rules, and campaign 40's unified design) and HiCache
+  beside the baselines: `../compare_c30_baselines/` (README there).
 
 ## Results
 
@@ -192,5 +194,8 @@ is +66.90 s (`checks/verify/result_tables/retried_effect.out`); the 67 cancelled
 
 - Why vLLM + LMCache, which delivers 0.995 of the history, is 25 s behind the four rules (the GPU unit is one
   candidate, Run).
+  A lead from its vLLM stats (`../compare_c30_baselines/`, 2026-11-30, not checked further): over minutes 35 to 110 it
+  runs 9.7 requests with 74 waiting and 45 % of the GPU pool in use, against 21 to 23 running and 95 to 97 % in use
+  in the other vLLM-based arms; vLLM counts a request waiting for the connector's KV as waiting.
 - TokenCake's 219 stall notifications answered 404 (219 lifecycles marked "unknown").
 - TraceLab (campaign 31, prepared) is not run.
