@@ -19,12 +19,12 @@ FreeInference on FA3, 0.1 users/s, recorded waits x1, seed 0, one H200 (`GPU-b1c
 so an arm with another switch set runs in a sibling folder with the same users; requests pair by user, stream and
 index across the folders of one setting.
 
-| Setting | Baseline (`ec_full`) | Hold only (`ec_full_load`) | Cache rules (`unified`) | Both (`unified_load`) |
-|---|---|---|---|---|
-| A: 128 users, 160 GB host, 2 h (campaign 34's) | campaign 35 | campaign 39 | campaign 35 | campaign 40 (45: fixed price; 44: + pass-over) |
-| B: A with the SSD cleaner's marks at 50/40 % | campaign 38 | | campaign 38 | campaign 41 |
-| C: 128 users, 112 GB host, 2 h | campaign 37 | | | campaign 42 |
-| D: 64 users, 88 GB host, 1 h | campaign 36 | | | campaign 43 |
+| Setting                                        | Baseline (`ec_full`) | Hold only (`ec_full_load`) | Cache rules (`unified`) | Both (`unified_load`)                        |
+| ---------------------------------------------- | ---------------------- | ---------------------------- | ------------------------- | ---------------------------------------------- |
+| A: 128 users, 160 GB host, 2 h (campaign 34's) | campaign 35            | campaign 39                  | campaign 35               | campaign 40 (45: fixed price; 44: + pass-over) |
+| B: A with the SSD cleaner's marks at 50/40 %   | campaign 38            |                              | campaign 38               | campaign 41                                    |
+| C: 128 users, 112 GB host, 2 h                 | campaign 37            |                              |                           | campaign 42                                    |
+| D: 64 users, 88 GB host, 1 h                   | campaign 36            |                              |                           | campaign 43                                    |
 
 Campaign 44 adds one arm at setting A: everything of campaign 40 plus the admission pass-over (Preempt on GPU room:
 behind a turn refused for room, up to 8 later turns that fit are admitted, at most 8 times per refused turn;
@@ -51,12 +51,12 @@ Switch sets (all off by default):
 Requests sent before 6,600 s (3,000 s in setting D); pairs are B - A on the requests both runs sent, with a 95 %
 interval over users (`compare_arms.out` in the folders named).
 
-| Run | Mean TTFT | p50 / p90 / p99 | Requests | Against | Paired difference |
-|---|---|---|---|---|---|
-| campaign 35 `ec_full` | 10.97 s | 8.21 / 23.66 / 53.36 | 15,560 | campaign 34 `ec_full` (another GPU unit, 3 days earlier) | +0.01 s [-0.09, +0.11] (`campaign35/checks/vs_c34`) |
-| campaign 38 `ec_full` (cleaner from minute 50) | 11.56 s | 8.48 / 25.06 / 57.48 | 15,370 | campaign 35 `ec_full` | +0.77 s [+0.61, +0.92] (`campaign38/checks/vs_c35`) |
-| campaign 37 `ec_full` (112 GB) | 12.82 s | 0.26 / 63.34 / 112.97 | 15,455 | campaign 35 `ec_full` | +2.26 s [+1.30, +3.25] (`campaign37/checks/vs_c35`) |
-| campaign 36 `ec_full` (64 users, 88 GB, 1 h) | 0.68 s | 0.10 / 1.59 / 10.64 | 7,002 | | |
+| Run                                              | Mean TTFT | p50 / p90 / p99       | Requests | Against                                                    | Paired difference                                     |
+| ------------------------------------------------ | --------- | --------------------- | -------- | ---------------------------------------------------------- | ----------------------------------------------------- |
+| campaign 35 `ec_full`                          | 10.97 s   | 8.21 / 23.66 / 53.36  | 15,560   | campaign 34 `ec_full` (another GPU unit, 3 days earlier) | +0.01 s [-0.09, +0.11] (`campaign35/checks/vs_c34`) |
+| campaign 38 `ec_full` (cleaner from minute 50) | 11.56 s   | 8.48 / 25.06 / 57.48  | 15,370   | campaign 35 `ec_full`                                    | +0.77 s [+0.61, +0.92] (`campaign38/checks/vs_c35`) |
+| campaign 37 `ec_full` (112 GB)                 | 12.82 s   | 0.26 / 63.34 / 112.97 | 15,455   | campaign 35 `ec_full`                                    | +2.26 s [+1.30, +3.25] (`campaign37/checks/vs_c35`) |
+| campaign 36 `ec_full` (64 users, 88 GB, 1 h)   | 0.68 s    | 0.10 / 1.59 / 10.64   | 7,002    |                                                            |                                                       |
 
 1. Two runs of the current design at setting A differ by 0.01 s: a paired difference of 0.1 s or more is a result.
 2. The cleaner's cost is measured directly: the same design with the cleaner from minute 50 instead of 88 is 0.77 s
@@ -76,21 +76,21 @@ show); the cache rules -0.3 s at A, -0.8 s at B, -1.0 s at C, -0.2 s at D; both 
 Paired differences are B - A on the requests both runs sent before the cut, with a 95 % interval over users
 (`results/compare_unified/<setting>/compare_arms.out`; figures `timeline.png`, `ttft_cdf.png` there).
 
-| Setting | Arm | Mean TTFT | p50 / p90 / p99 | Against the current design | Requests paired |
-|---|---|---|---|---|---|
-| A | `ec_full` (campaign 35) | 10.97 s | 8.21 / 23.66 / 53.36 | | |
-| A | `ec_full_load` (campaign 39): the hold alone | 9.36 s on the pairs (9.68 s on its own 15,944 requests) | 6.95 / 20.60 / 50.29 | -1.61 s [-1.79, -1.43] | 15,560 |
-| A | `unified` (campaign 35): the cache rules alone | 10.58 s | 8.33 / 23.13 / 53.49 | -0.38 s [-0.51, -0.25] | 15,548 |
-| A | `unified_load` (campaign 40): everything | 9.18 s on the pairs (9.52 s on its own 16,107) | 7.17 / 20.55 / 49.91 | -1.79 s [-2.00, -1.59]; against the hold alone -0.22 s [-0.32, -0.11] | 15,560 |
-| A | `unified_load_po` (campaign 44): everything + admission pass-over | 9.10 s (9.51 s on its own 16,130) | 6.13 / 21.70 / 55.07 | -1.87 s [-2.13, -1.61]; against campaign 40 -0.02 s [-0.22, +0.17] | 15,560 |
-| A | `unified_load_fixedprice` (campaign 45): everything, fixed price of host room | 9.19 s (9.57 s on its own 16,095) | 7.21 / 21.01 / 48.20 | -1.79 s [-1.99, -1.59]; against campaign 40 +0.04 s [-0.04, +0.13] | 15,560 |
-| B | `ec_full` (campaign 38) | 11.56 s | 8.48 / 25.06 / 57.48 | | |
-| B | `unified` (campaign 38): the cache rules alone | 10.56 s | 8.46 / 23.33 / 55.60 | -0.99 s [-1.18, -0.81] | 15,366 |
-| B | `unified_load` (campaign 41): everything | 9.07 s on the pairs (9.66 s on its own 16,040) | 7.20 / 21.01 / 50.07 | -2.49 s [-2.76, -2.21] | 15,370 |
-| C | `ec_full` (campaign 37) | 12.80 s | 0.26 / 63.34 / 112.97 | | |
-| C | `unified_load` (campaign 42): everything | 9.41 s on the pairs (10.04 s on its own 16,270) | 2.99 / 36.72 / 78.10 | -3.39 s [-4.09, -2.74] | 15,449 |
-| D | `ec_full` (campaign 36) | 0.68 s | 0.10 / 1.59 / 10.64 | | |
-| D | `unified_load` (campaign 43): everything | 0.54 s | 0.10 / 1.40 / 7.26 | -0.14 s [-0.20, -0.08] | 6,998 |
+| Setting | Arm                                                                             | Mean TTFT                                               | p50 / p90 / p99       | Against the current design                                            | Requests paired |
+| ------- | ------------------------------------------------------------------------------- | ------------------------------------------------------- | --------------------- | --------------------------------------------------------------------- | --------------- |
+| A       | `ec_full` (campaign 35)                                                       | 10.97 s                                                 | 8.21 / 23.66 / 53.36  |                                                                       |                 |
+| A       | `ec_full_load` (campaign 39): the hold alone                                  | 9.36 s on the pairs (9.68 s on its own 15,944 requests) | 6.95 / 20.60 / 50.29  | -1.61 s [-1.79, -1.43]                                                | 15,560          |
+| A       | `unified` (campaign 35): the cache rules alone                                | 10.58 s                                                 | 8.33 / 23.13 / 53.49  | -0.38 s [-0.51, -0.25]                                                | 15,548          |
+| A       | `unified_load` (campaign 40): everything                                      | 9.18 s on the pairs (9.52 s on its own 16,107)          | 7.17 / 20.55 / 49.91  | -1.79 s [-2.00, -1.59]; against the hold alone -0.22 s [-0.32, -0.11] | 15,560          |
+| A       | `unified_load_po` (campaign 44): everything + admission pass-over             | 9.10 s (9.51 s on its own 16,130)                       | 6.13 / 21.70 / 55.07  | -1.87 s [-2.13, -1.61]; against campaign 40 -0.02 s [-0.22, +0.17]    | 15,560          |
+| A       | `unified_load_fixedprice` (campaign 45): everything, fixed price of host room | 9.19 s (9.57 s on its own 16,095)                       | 7.21 / 21.01 / 48.20  | -1.79 s [-1.99, -1.59]; against campaign 40 +0.04 s [-0.04, +0.13]    | 15,560          |
+| B       | `ec_full` (campaign 38)                                                       | 11.56 s                                                 | 8.48 / 25.06 / 57.48  |                                                                       |                 |
+| B       | `unified` (campaign 38): the cache rules alone                                | 10.56 s                                                 | 8.46 / 23.33 / 55.60  | -0.99 s [-1.18, -0.81]                                                | 15,366          |
+| B       | `unified_load` (campaign 41): everything                                      | 9.07 s on the pairs (9.66 s on its own 16,040)          | 7.20 / 21.01 / 50.07  | -2.49 s [-2.76, -2.21]                                                | 15,370          |
+| C       | `ec_full` (campaign 37)                                                       | 12.80 s                                                 | 0.26 / 63.34 / 112.97 |                                                                       |                 |
+| C       | `unified_load` (campaign 42): everything                                      | 9.41 s on the pairs (10.04 s on its own 16,270)         | 2.99 / 36.72 / 78.10  | -3.39 s [-4.09, -2.74]                                                | 15,449          |
+| D       | `ec_full` (campaign 36)                                                       | 0.68 s                                                  | 0.10 / 1.59 / 10.64   |                                                                       |                 |
+| D       | `unified_load` (campaign 43): everything                                      | 0.54 s                                                  | 0.10 / 1.40 / 7.26    | -0.14 s [-0.20, -0.08]                                                | 6,998           |
 
 1. The load hold alone is worth 1.61 s of 10.97 s (15 %) at setting A, nothing at light load (-0.008 s in the first
    28 minutes) and 2.5 to 3.5 s between minutes 50 and 90. On the GPU's own log the pass no longer waits on the copy
