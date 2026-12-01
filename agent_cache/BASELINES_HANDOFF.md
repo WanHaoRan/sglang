@@ -3,14 +3,17 @@
 Written 2026-11-30 for whoever picks up the comparison with other serving systems; reviewed the same day against the
 records, the scripts and the box. Corrected the same day for the requests Continuum had not answered when the client
 stopped (§0 to §6). The author's plan for a fixed-workload rerun was added on 2026-12-01 (the header, §0, §1's
-caveats, §2, §3, §4.2 and §5).
+caveats, §2, §3, §4.2 and §5). The same day, an audit of the baselines settled why vLLM + LMCache trails. It also made
+TokenCake's tier size a TODO, beside one for TokenCake's MoE kernel; both TODOs are in `baselines/TODOS.md`. This
+file's header, §0, §1, §2 and §5 were updated for it.
 
 Six baseline arms run under our trace replay: stock vLLM, vLLM + LMCache, TokenCake and Continuum (GPU only and
 with LMCache) from their official code, and stock SGLang on this fork's engine (§1, caveats). Campaign 30 ran them for
 2 h at campaign 34's setting, on the same users and requests as our arms. The comparison is done, recorded, verified and drawn. What is
 left:
-- three open questions (why vLLM + LMCache trails; why TokenCake's 219 stall notifications were answered 404; how
-  long Continuum's unanswered requests really waited), all in §5;
+- two open questions, both in §5: why TokenCake's 219 stall notifications were answered 404, and how long
+  Continuum's unanswered requests really waited;
+- TokenCake's two TODOs, its MoE kernel and its CPU tier (`baselines/TODOS.md`);
 - two decisions for the author, also in §5: whether to put compare_arms.py into git, and whether to update the stale
   copies of the old Continuum numbers in the report doc, its figures and the deck;
 - a TraceLab campaign, prepared but not run;
@@ -32,8 +35,9 @@ Paths are under `/home/wanhr/sglang/agent_cache/` unless they start with `/`. In
 | 4 | Check the paired numbers against the record | §4.3 | under 1 min | no |
 | 5 | Re-run one baseline arm (only to test a change) | §4.4 | about 2 h 5 min an arm (measured) | yes |
 | 6 | Campaign 31, TraceLab: update its queue, then run it | §4.5 | about 12.5 h (derived: 6 arms x 2 h 5 min) | yes |
-| 7 | The open questions (why vLLM + LMCache trails, TokenCake's 404s, how long Continuum's unanswered requests waited) and the stale copies of the old Continuum numbers | §5 | none yet | none yet |
+| 7 | The open questions (TokenCake's 404s, how long Continuum's unanswered requests waited) and the stale copies of the old Continuum numbers | §5 | none yet | none yet |
 | 8 | A fixed-workload rerun: every system finishes the same 768 users (the author's plan; needs a client change first) | §5 | more than 50 h for the nine systems (estimate) | yes |
+| 9 | TokenCake's MoE kernel and CPU tier: two short checks, then one rerun with what they support | `baselines/TODOS.md` | about 20 min of checks (estimate), then about 2 h 5 min (measured for campaign 30's arms) | yes |
 
 ## 1. Where things stand
 
@@ -109,7 +113,8 @@ What the numbers say:
   - +54 s in minutes 60 to 110;
   - +40 s over minutes 30 to 110;
   - +25.24 s over the whole run.
-  These are derived from the client records with compare_arms.py's rules. §5 has a lead on why.
+  These are derived from the client records with compare_arms.py's rules. §5 says why: from minute 35 its requests
+  wait in LMCache's SSD prefetch queue.
 - **Continuum serves started streams first and starves new ones.** On its own requests its median is the lowest of
   all, 1.4 s, while users' first requests wait at least 1,643 s on average (GPU only) and 751 s with LMCache. It is
   not faster than ours on returning requests: on the 4,916 requests every arm sent before the cut, their mean is
@@ -165,6 +170,8 @@ Caveats that every reader of these numbers must hear:
   - This is the author's decision ("no need to fix it").
   - vLLM 0.22 pins the tier as one tensor, and torch rounds a pinned request up to a power of two, which would ask for
     256 GiB of the host's 196 GiB.
+  - A 128 GiB tier should take the same pinned allocation and hold 6.7 % more (derived, untested). On 2026-12-01 the
+    author added it as a TODO, with TokenCake's MoE kernel (`baselines/TODOS.md`; §5).
 - **SGLang + HiCache and stock SGLang are this fork's engine** (`frozen/engine_fa3fix_20261122`), not upstream code.
   - HiCache ran with campaign 34's four engine-fix switches on: two on SSD writes, a read hold on the write backlog and
     a read retry (`results/campaign34/DECISIONS.md`). They are off by default. On HiCache they act on the write path,
@@ -182,6 +189,7 @@ This section is the map.
 | Path | What | In git |
 |---|---|---|
 | `baselines/README.md` | The baseline systems: versions and why, what each is given, the 20-minute and FA3 results, traps. Its "The full comparison" command and its `sglang_vanilla` row (`engine_ec_20261111d`, Triton) predate campaign 30: that command would run campaign 31's old queue and log into campaign 30's folder, so use §4.4 and §4.5 instead | yes |
+| `baselines/TODOS.md` | TokenCake's two TODOs from the 2026-12-01 audit (its MoE kernel and its CPU tier: checks, then one rerun), and the audit's other findings, which the author kept as deployed | yes (`e2bc78385b`) |
 | `baselines/<system>/` | `start_server.sh` and a README with the system's checks. The four vLLM-based systems also have `setup.sh`, `client.env` and `after_run.sh`. `src/` and `.venv/` are not in git | partly |
 | `baselines/common/` | `replay_baseline.py` and `backends.py` (the client), `run_baselines.sh` (the launcher), `check_server.py`, `check_session.py`, `update_compare.sh`, `run_official.sh` | yes |
 | `results/campaign30/DECISIONS.md` | The record: setting, run log, results, reading, open items; checked by three independent readers (`checks/verify/`) up to 2026-11-25, then corrected on 2026-11-30 for Continuum's unanswered requests | yes; the correction not yet (§3) |
@@ -644,25 +652,58 @@ Each item gives what is known and what would settle it. None has been worked on 
     - Of the first 288 users, 14 and 13 stayed in session over an hour: 10 and 9 finished after more than 60 min, and
       4 were still in session at the deadline.
     - So each of our arms likely needs 3 h or more.
-- **Why vLLM + LMCache trails although it delivers 99.5 % of the history.** It is level with us until minute 30, then
-  25 s and later 54 s behind (§1).
-  - **A lead from its vLLM stats**, measured but not checked further (`results/compare_c30_baselines/stats_*.csv`):
-    over minutes 35 to 110 it runs 9.7 requests on average with 74 waiting, with 45 % of its GPU pool in use. Every
-    other vLLM-based arm runs 21 to 23 with 74 to 90 waiting and 95 to 97 % of the pool in use.
-  - **What the lead suggests:** vLLM counts a request waiting for its KV from the connector as waiting, so the
-    requests may be held by LMCache's loads (disk reads) rather than by the GPU.
-  - **To settle it:**
-    - time LMCache's disk loads: the `Prefetch request completed (L1+L2) ... in N ms` lines of
-      `results/20261124_162727_vllm_lmcache/lmcache_server.log`, where its server process logged (7,657 lines). Its
-      `Retrieved N tokens in N seconds` lines time only the copy from CPU memory to the GPU;
-    - read the connector's counters in `metrics_end_lmcache.txt` and `metrics_end_vllm.txt` in that run folder;
-    - rerun the arm (§4.4) without the disk tier (knob `SSD_CAP_GB=0`), or with a larger CPU tier (knob `HOST_GB`;
-      its L1 already takes 149 GiB of the host's 196 GiB, so it can grow only a little), to see whether the running
-      count rises.
-  - **The other candidate:** the GPU unit (§1, caveats).
+- **Why vLLM + LMCache trails although it delivers 99.5 % of the history: settled 2026-12-01, kept as deployed.** It
+  is level with us until minute 30, then 25 s and later 54 s behind (§1). From minute 35 its requests wait for LMCache,
+  not for the GPU. Measured 2026-12-01 from `results/20261124_162727_vllm_lmcache/` unless another source is named.
+  - **What vLLM's stats lines show** (`server.log`, all 450 lines of minutes 35 to 110; the same values as
+    `results/compare_c30_baselines/stats_vllm_lmcache.csv`):
+    - Over minutes 35 to 110 it ran 9.7 requests on average, with 74.0 waiting and 45 % of its GPU pool in use.
+    - Almost every waiting request was "Deferred": 33,284 of 33,291 waiting samples. In vLLM 0.33 that is a waiting
+      request held back because its LMCache lookup or load has not come back.
+    - Over minutes 0 to 30 it ran 13.4 with 1.1 waiting.
+    - Every other vLLM-based arm ran 21 to 23 requests at 95 to 97 % of the pool
+      (`results/compare_c30_baselines/stats_*.csv`).
+  - **What LMCache's log shows** (`lmcache_server.log`, its 7,657 `Prefetch request completed (L1+L2) ... in N ms`
+    lines):
+
+    | minutes | prefetches that read the SSD, median | prefetches from CPU memory only, median |
+    |---|---|---|
+    | 35 to 60 | 29.6 s | 11.5 s |
+    | 60 to 85 | 47.5 s | 29.4 s |
+    | 85 to 110 | 54.4 s | 34.9 s |
+
+    The CPU-only prefetches wait behind the SSD reads in the same queue.
+  - **Why the queue forms:** the arm runs LMCache 0.5.7.post1 at its defaults, with the SSD tier this setup added.
+    - Its default prefetch policy keeps nothing it loads from the SSD in CPU memory (`DefaultPrefetchPolicy` in
+      `lmcache/v1/distributed/storage_controllers/prefetch_policy.py`; the server set no `--l2-prefetch-policy`). So a
+      session's next turn reads its history from the SSD again. Over the run LMCache loaded 427,904 chunks from the
+      SSD and wrote 72,862 to it (`metrics_end_lmcache.txt`).
+    - The audit put the SSD reads at 1.8 to 2.0 GB/s from minute 35, near the volume's limit. Its SSD backend ran at
+      its defaults: 4 general workers and 256 read threads with up to 1.5 GiB in flight (`lmcache_server.log:33`).
+      LMCache's own O_DIRECT example uses 32 general workers; whether more would have shortened the queue is
+      untested.
+  - **Decision, by the author on 2026-12-01:** keep the arm as deployed, at LMCache's defaults. There is no rerun
+    without the disk tier (`baselines/TODOS.md` §4).
+  - **The GPU unit, the other candidate, does not explain the gap.**
+    - From minute 35 the arm used 45 % of its pool while its waiting requests were deferred on LMCache.
+    - The four other vLLM-based arms filled 95 to 97 % of the pool on the same unit.
+    - The unit's 13 to 16 % higher mean cold prefill (§1, caveats) still applies to its absolute numbers.
+  - **Stale copies:** the record's open item (`results/campaign30/DECISIONS.md`, "Open after campaign 30") and
+    `results/compare_c30_baselines/README.txt` still give the old lead. Updating them is the author's call.
 - **TokenCake's 219 stall notifications answered 404** (of 15,163; 219 lifecycles marked "unknown"). Not looked into.
-- **TokenCake's tier size.** 120 GiB by the author's decision. Its benefit test never declined for CPU room
-  (0 `cpu_capacity`), so the run does not say whether 160 GB would help.
+- **TokenCake's tier size: a TODO since 2026-12-01** (`baselines/TODOS.md` §2).
+  - **Why 120 GiB:** vLLM 0.22 pins the tier as one tensor, and torch rounds a pinned request up to a power of two
+    (§1, caveats; §6). On 2026-11-21 a 122 GiB allocation worked and a 130 GiB one failed; 128 GiB was not tried.
+  - **The TODO:** a 128 GiB tier should take the same 2^37-byte allocation and hold 6.7 % more (derived, untested).
+    - `baselines/TODOS.md` §2.1 checks that it boots.
+    - §3.1 there reruns TokenCake with it if §2.1 passes, and with Triton MoE if its §1.2 finds Triton faster. If
+      Triton is no faster, the author decides whether the tier alone is worth a 2 h arm.
+  - **160 GB** would need a change to vLLM's allocator, which would no longer be the released code.
+  - **The tier was likely a real limit.** TokenCake delivered only 55 % of the history (§1).
+    - In the run it was written 33.9 times over: 4.369e12 B from GPU to CPU, against 120 GiB
+      (`results/20261124_183305_tokencake_offload-agent/metrics_end_vllm.txt`, measured 2026-12-01).
+    - Its benefit test's 0 `cpu_capacity` counts only retained blocks, so it never showed that the tier sufficed.
+    - The audit's model puts 128 GiB at about 1 to 3 s off TokenCake's mean (estimate).
 - **How long Continuum's unanswered requests really waited.** 68 of GPU-only Continuum's requests sent before the
   cut (21 with LMCache) had no answer when the client stopped, so §1 counts them with lower bounds.
   - Why only bounds: the client writes a request's record when the request ends, and Continuum's scheduler log

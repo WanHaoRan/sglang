@@ -289,8 +289,9 @@ In particular:
     request's tool when the synthetic reply names none.
 - **vLLM + LMCache stays as deployed:** LMCache 0.5.7.post1 at its defaults, with its SSD tier. The audit traced the
   arm's slowdown after minute 35 to LMCache's SSD prefetch queue. vLLM's stats lines in
-  `results/20261124_162727_vllm_lmcache/server.log` show every waiting request "Deferred" on its LMCache lookup
-  (measured 2026-12-01). There is no `SSD_CAP_GB=0` rerun. This settles BASELINES_HANDOFF.md §5's first item.
+  `results/20261124_162727_vllm_lmcache/server.log` show almost every waiting request "Deferred" on its LMCache
+  lookup or load: 33,284 of 33,291 waiting samples in minutes 35 to 110 (measured 2026-12-01). There is no
+  `SSD_CAP_GB=0` rerun. This settles the vLLM + LMCache item of BASELINES_HANDOFF.md §5.
 - **Continuum + LMCache keeps its disk tier.** Continuum's paper (arXiv 2511.02230, v4 or later, §6.3) evaluates SSD
   offloading through LMCache.
 - **Continuum stays as released.** Its rule pins a finished turn for 2 s only when the tool's running mean interval
