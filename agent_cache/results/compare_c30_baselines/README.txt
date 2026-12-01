@@ -5,29 +5,123 @@ requests in every arm: FreeInference sessions as users, 0.1 users/s, at most 128
 same 668,096-token GPU pool; record and caveats in ../campaign30/DECISIONS.md, and for the unified design
 ../campaign35/DECISIONS.md (it ran on another H200 unit, where ec_full repeats within 0.01 s).
 
-Redraw (host, no GPU; the container is not needed, TokenCake's venv has matplotlib), from agent_cache/scripts/:
-  ../baselines/tokencake/.venv/bin/python -B c30_baseline_figures.py
+Redrawn on 2026-11-30 with the corrections below. Redraw (any host, no GPU, any python3 with matplotlib), from
+agent_cache/scripts/:
+  python3 -B c30_baseline_figures.py
+It imports scripts/c30_records.py and no longer needs frozen/oracle_scripts_staging: c30_records.adapt_client writes the
+adapted files under runs/ byte for byte as the box's adapt_runs did, and its load_arm + paired give the box's
+paired_with_ours.csv columns, intervals included. A server log that git holds only as server.log.xz is decompressed
+into a temporary folder. The seven timelines of arms other than Continuum are the box's renders: the script draws them
+from the same inputs with unchanged code (only matplotlib's tight bounding box differs by a few pixels).
+
+Why Continuum's summary figures disagreed with its timeline (found and verified 2026-11-30)
+  - A client writes a request's record only when the request ends. Requests still waiting when the client stopped
+    (7,200 s deadline + 30 s grace) left no record, and the box's summary figures averaged recorded requests only.
+  - Continuum serves the streams it has started before any new one. Of the users GPU-only Continuum let in after
+    minute 55, 74 of 92 got no answer to their first request before the stop (Continuum + LMCache: 45 of 196). So its
+    5-minute bins from minute 70 held almost only fast returning requests: 1.80 to 11.50 s, the lowest of all arms,
+    while timeline_continuum.png shows first requests waiting 1,000 to 3,600 s. Counting every request sent, those
+    bins are at least 27.8 to 119.0 s.
+  - Four GPU-only Continuum first requests timed out after the client's 3,600 s read timeout and were re-sent. Their
+    records hold the re-send's send time (minutes 118 to 120) and TTFT (0.5 to 60 s); their true TTFT from the first
+    send is 3,600.5 to 3,660.2 s (minutes 58 to 60). One more first request (continuum-c228-t0) timed out after the
+    deadline and has only an error record. The re-sends of continuum-c154-t9 and continuum_lmcache-c153-t5 were
+    immediate connection retries sent on schedule: their records are true.
+  - The slot-waiting panel counted a user as let in only once one of its requests had a record (or its session had
+    ended), so users in session whose first request was still unanswered were drawn as waiting for a slot: up to 73
+    too many for GPU-only Continuum (502 instead of 429 at the end), 45 with LMCache, 3 for GPU-only SGLang and vLLM
+    in their last minutes. It is now arrivals minus the client's own count of users let in (lanes "plays").
+  - The Continuum timelines had no lane for a stream with no answered request: 81 of GPU-only Continuum's 308 streams
+    (lanes stopped at c239 and c234 was the last label) and 46 of Continuum + LMCache's 493.
+
+What the corrected figures count
+  - Every request sent. For the two Continuum arms the server logged every request it received
+    (<run>/scheduler_timestamps): GPU-only Continuum 5,663 sent = 5,565 answered + 4 re-sent after the timeout (at
+    their first send, with the true TTFT) + 1 timed out (3,600 s, a lower bound) + 93 not answered at the stop
+    (70 never admitted, 23 admitted). Continuum + LMCache 10,885 = 10,832 answered + 53 not answered (20 + 33).
+  - A request not answered at the stop counts with its wait until the stop, or until Continuum first admitted it if it
+    did (a first token cannot come earlier): a lower bound, marked with an open triangle in the TTFT panels and with
+    ">=" in the footnote. A lower bound cannot exceed the time left before the stop, so late bins understate most.
+  - The other seven arms have no per-request server log here. Their requests in flight at the stop (ec_full 4,
+    unified_load 11, hicache 68, vllm_lmcache 61, tokencake 81, sglang_vanilla 74, vllm_vanilla 68, all sent after
+    minute 111; the client's in-flight count places them by minute) count as sent but carry no TTFT: some were already
+    decoding (SGLang's logs show all of ec_full's 4 and unified_load's 11 streaming). So every TTFT curve ends at the
+    110-minute cut, and the panels shade what comes after.
+  - Before the cut (requests sent before minute 110), only the two Continuum arms change: GPU-only Continuum >= 92.81 s
+    over 5,350 requests (recorded only: 65.84 s over 5,278), paired with the four rules >= +91.07 s [+75.76, +111.10]
+    (recorded only: +64.21 s); Continuum + LMCache >= 39.99 s over 10,103 (37.90 s), >= +35.01 s [+30.34, +40.56]
+    (+32.95 s). ../campaign30/DECISIONS.md and ../../BASELINES_HANDOFF.md carry these numbers since 2026-11-30, and
+    ../campaign30/checks/all_sent.py prints them; their earlier estimate (at least 75.9 s, +10.1 s) took each request
+    unanswered at the stop at 630 s and the five timed-out first requests at 3,600 s, which the scheduler log does not
+    support for two GPU-only requests admitted 0.8 and 8.1 s after their send.
+  - Each arm's own requests are not the same requests: a slow arm lets fewer users in, and later. GPU-only Continuum
+    answers streams it has started before new ones, so its own returning requests were fast while its first requests
+    waited, and the faster arms' own requests include the many they sent under heavy load late in the run. So
+    Continuum's own returning-request ECDF looked fastest. compare.png's ECDFs and common_requests.png now use the
+    same requests in every arm; there ours are faster on returning requests too (median 0.10 s against 1.25 s, mean
+    1.34 s against 3.83 s). GPU-only Continuum is lower only between the 85th and 96th percentiles (95th: 6.7 s
+    against 7.6 s); above them its tail is much longer (99th percentile 53.8 s against 13.5 s, 28 requests over 100 s
+    against none, the longest 879 s against 29 s).
 
 Files
-  compare.png / .csv                  requests done over time, TTFT ECDFs of returning and first requests, where
-                                      returning requests found their prefix (timeline.py's comparison)
-  ttft_over_time_60s.png / .csv       mean TTFT per minute of send time, requests sent per minute, users waiting for a slot
-  baselines_vs_ours.png / .pdf / .csv 5-minute panels (pricing_vs_jit.png's style): mean TTFT, requests completed per
-                                      second, history recomputed per returning request, users waiting for a slot; the
-                                      footnote has each arm's mean and its paired difference with the four rules
-  paired_with_ours.csv                those numbers with a 95 % interval over users. Counts, means and paired
-                                      differences equal the record's tables (compare_arms.py's rules); the intervals
-                                      do not, by up to 0.41 s: this script restarts a seed-0 generator for each pair, while
-                                      compare_arms.py draws all the pairs of a folder from one stream
+  common_requests.png / .csv          every arm on the same requests: the 4,916 every arm sent before minute 110, from the
+                                      288 users every arm let in by then (293 first requests, a user's or a subagent
+                                      stream's, and 4,623 returning). Mean TTFT with a 95 % interval from resampling
+                                      users (2,000 draws, random.Random(0)); box plots of first and returning requests
+                                      (25th to 75th percentile, median, whiskers at the 1st and 99th, diamond = mean);
+                                      the users' mean wait for a session slot, which TTFT leaves out. GPU-only
+                                      Continuum's 68 requests with no answer at the stop count at their lower bounds
+                                      (marked >=): 67 with their wait until the stop or their first admission, 1 the
+                                      client gave up on at its 3,600 s read timeout. The footnote gives each arm minus
+                                      the four rules on these requests and the one-run and GPU-unit caveats. The CSV
+                                      has, per arm, the mean and interval, the 1st, 5th, 25th, 50th, 75th, 95th and 99th
+                                      percentiles of first and returning requests (numpy's interpolated percentiles, as
+                                      the boxes, not compare_arms.py's nearest rank), the lower bounds, the paired
+                                      difference with the four rules, the median send minute and the slot wait. Our
+                                      designs sent these requests early (median minute 19), the slow arms later
+                                      (GPU-only Continuum: minute 41), so this compares the same work under different
+                                      loads; each arm's own window is in baselines_vs_ours.png
+  compare.png / .csv                  requests done over time; TTFT ECDFs of the same returning and first requests in
+                                      every arm (common_requests.png's 4,623 and 293; GPU-only Continuum's 66 first
+                                      requests at their lower bounds, noted under the panel); where each arm's own
+                                      answered returning requests of the whole run found their prefix (not the ECDFs'
+                                      set). compare.csv keeps timeline.py's columns
+                                      (recorded requests, unchanged) and adds requests_sent, no_record_at_stop,
+                                      never_admitted_at_stop (Continuum), timeout_resent, timeout_error, and over the
+                                      requests sent before the cut sent_before_cut, lower_bounds_before_cut,
+                                      ttft_mean_before_cut, first_ttft_p50_before_cut, ret_ttft_mean_before_cut
+  ttft_over_time_60s.png / .csv       per minute: mean TTFT by send time over every request sent (to minute 110), requests
+                                      sent, users waiting for a slot, users in session still waiting for their first
+                                      token. The CSV keeps turns and ttft_mean_s (recorded requests, unchanged) and adds
+                                      requests_sent, in_flight_at_stop, lower_bounds and ttft_mean_all_sent_s
+  baselines_vs_ours.png / .pdf / .csv 5-minute panels (pricing_vs_jit.png's style): mean TTFT over every request sent (to
+                                      minute 110), requests completed per second, history recomputed per answered
+                                      returning request, users waiting for a slot, and users in session still waiting
+                                      for their first token (GPU-only Continuum 70 to 82 from minute 25, Continuum +
+                                      LMCache 47 to 80 from minute 30, every other arm 0 to 6); the footnote has each
+                                      arm's mean and its paired difference with the four rules over every request sent
+                                      before minute 110. The CSV keeps ttft (recorded requests only, as the box wrote it),
+                                      tps and recomputed unchanged, has waiting corrected, and adds ttft_all_sent (the
+                                      plotted values), requests_sent, in_flight_at_stop, lower_bounds and
+                                      in_session_no_first_token
+  paired_with_ours.csv                the box's columns over the recorded requests, unchanged (counts, means and paired
+                                      differences equal the record's tables, compare_arms.py's rules; the intervals do
+                                      not, by up to 0.41 s: this script restarts a seed-0 generator for each pair, while
+                                      compare_arms.py draws all the pairs of a folder from one stream), then the same over
+                                      every request sent before the cut (*_all_sent; lower_bounds counts the bounded ones)
   timeline_<arm>.png                  per run. The SGLang runs (ec_full, unified_load, hicache, sglang_vanilla) use timeline.py's
-                                      figure. The vLLM-based runs show the same request lanes over the stats line vLLM
-                                      logs every 10 s: GPU KV cache usage, prefix cache hit rates (GPU and the offload
-                                      connector; Continuum's vLLM 0.10.2 does not log the connector's), running and
-                                      waiting requests, throughput
+                                      figure. The vLLM-based runs show the request lanes over the stats line vLLM logs every
+                                      10 s: GPU KV cache usage, prefix cache hit rates (GPU and the offload connector;
+                                      Continuum's vLLM 0.10.2 does not log the connector's), running and waiting requests,
+                                      throughput. The two Continuum timelines also draw, in red, every request the client
+                                      never recorded, placed from the scheduler log: thick while not yet admitted (a
+                                      timed-out first attempt for its 3,600 s), thin once admitted with the first token not
+                                      logged. The other timelines draw recorded requests only, so they leave out the
+                                      requests in flight at the stop
   turns_<arm>.csv, events_<arm>.csv, stats_<arm>.csv
-                                      the lanes' requests, SGLang's tier events, the parsed vLLM stats lines (ec_full's
-                                      and hicache's CSVs are in ../compare_c34_designs)
-  runs/<arm>/client_<arm>/client.jsonl  campaigns 30's and 40's client records in timeline.py's format (adapt_runs.py)
+                                      the lanes' recorded requests, SGLang's tier events, the parsed vLLM stats lines
+                                      (ec_full's and hicache's CSVs are in ../compare_c34_designs); unchanged
+  runs/<arm>/client_<arm>/client.jsonl  campaigns 30's and 40's client records in timeline.py's format; unchanged
 
 The vLLM-based servers report how many prompt tokens were cached, not from which tier: a returning request served from
 cache is "cached, tier not reported" on a server with a tier beside the GPU (vLLM + LMCache, Continuum + LMCache,
@@ -39,7 +133,8 @@ Seen in the vLLM stats, not checked further: over minutes 35 to 110, vLLM + LMCa
 its requests may be held by LMCache's loads rather than by the GPU; this bears on the record's open question of why
 vLLM + LMCache trails ours by 25 s.
 
-The unified design paired directly with the three best baselines, computed once on 2026-11-30 with compare_arms.py's
-load_arm and paired, each pair from a new random.Random(0) (c30_baseline_figures.py pairs only with the four rules and does not
-write these): vLLM + LMCache +26.29 s [+23.59, +29.25] on 11,103 requests, SGLang + HiCache
-+27.61 s [+24.15, +31.52] on 9,967, Continuum + LMCache +33.86 s [+29.37, +39.00] on 10,082 (baseline minus unified).
+The unified design paired directly with the three best baselines, each pair from a new random.Random(0) with
+compare_arms.py's rules (c30_baseline_figures.py pairs only with the four rules and does not write these), baseline
+minus unified: vLLM + LMCache +26.29 s [+23.59, +29.25] on 11,103 requests, SGLang + HiCache +27.61 s [+24.15, +31.52]
+on 9,967, Continuum + LMCache +33.86 s [+29.37, +39.00] on 10,082 over its recorded requests and >= +35.93 s
+[+31.24, +41.49] on 10,103 over every request sent (computed 2026-11-30 with c30_records.complete_requests).

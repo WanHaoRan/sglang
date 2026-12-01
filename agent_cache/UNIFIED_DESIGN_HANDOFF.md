@@ -132,7 +132,7 @@ This section is the map.
 | `results/campaign35/DECISIONS.md` | The record of campaigns 35 to 45: settings, baselines, results, findings 1 to 10, engine copies, checks | yes |
 | `campaign35/` to `campaign45/` | Per campaign: `settings.env` (the switches of its last arm; each arm's own settings are on its `LAUNCH` line in `launcher.log`), `queue.txt` (flags, engine copy), `inputs.sha256`, `manifest.txt`, `launcher.log`, `README.txt`. Campaigns 35 and 38 added the ten cache-rule switches (`campaign35/unified.env`) after their `ec_full` ran, which had only campaign 34's engine fixes and the host-census log | yes |
 | `results/compare_unified/` | Paired tables and figures per setting (`A_128u_160g/`, `B_cleaner50/`, `C_112g/`, `D_64u_88g/`), `summary.png`, `update.sh`, `figs.py`, `summary.py`, `mechanisms.py` (what each rule did per window: `<setting>/mechanisms.out`) | yes, except `*.out`, `*.pdf` |
-| `results/compare_c30_baselines/` | The unified design beside the four rules and the six baseline systems | not yet: untracked, like `scripts/c30_baseline_figures.py`; then all but `*.pdf` |
+| `results/compare_c30_baselines/` | The unified design beside the four rules and the six baseline systems | yes, all but `*.pdf`, like `scripts/c30_baseline_figures.py`; the 2026-11-30 redraw over every request sent not yet (`BASELINES_HANDOFF.md` §3) |
 | `DESIGN_ITERATIONS.md` | Every design iteration (oracle v2, JIT, the four rules, ..., entry 11: this design) with its main points | yes |
 | `OPEN_ITEMS.md` §8 | What the runs found and is not built | yes |
 | `python/sglang/srt/...`, `test/registered/unit/...` | The engine code and its tests (§4) | yes |
@@ -623,10 +623,10 @@ findings.
     push (GitHub refuses files over 100 MiB): `xz -k` the file, add `/<path under agent_cache>` to
     `agent_cache/.gitignore`, and from the repo root append `sha256sum agent_cache/<path>` to
     `agent_cache/large_files.sha256`, the form `restore_large_files.sh` reads. The author commits the `.xz`.
-- **Uncommitted on 2026-11-30, for the author to commit:**
-  - this file and `BASELINES_HANDOFF.md`;
-  - `results/compare_c30_baselines/` and `scripts/c30_baseline_figures.py`;
-  - 5 added lines in `results/campaign30/DECISIONS.md`;
-  - the corrected deck slides `results/design_unified_1126/deck/project/slides/results.html` and `plan.html`.
+- **Committed on 2026-11-30** (`3648e1c6e6`): this file and `BASELINES_HANDOFF.md`, `results/compare_c30_baselines/`
+  and `scripts/c30_baseline_figures.py`, 5 added lines in `results/campaign30/DECISIONS.md`, and the corrected deck
+  slides `results/design_unified_1126/deck/project/slides/results.html` and `plan.html`. The same day's later
+  correction for Continuum's unanswered requests is not yet committed, including this file's edits to its §3 row for
+  `results/compare_c30_baselines/` and to these lines (`BASELINES_HANDOFF.md` §3).
 - **Process:** the author commits; leave changes in the working tree and list them. Report times in ET; records keep
   UTC.

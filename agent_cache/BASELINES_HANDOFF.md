@@ -1,15 +1,21 @@
 # Hand-off: the baseline systems and campaign 30
 
 Written 2026-11-30 for whoever picks up the comparison with other serving systems; reviewed the same day against the
-records, the scripts and the box.
+records, the scripts and the box. Corrected the same day for the requests Continuum had not answered when the client
+stopped (§0 to §6). The author's plan for a fixed-workload rerun was added on 2026-12-01 (the header, §0, §1's
+caveats, §2, §3, §4.2 and §5).
 
 Six baseline arms run under our trace replay: stock vLLM, vLLM + LMCache, TokenCake and Continuum (GPU only and
 with LMCache) from their official code, and stock SGLang on this fork's engine (§1, caveats). Campaign 30 ran them for
 2 h at campaign 34's setting, on the same users and requests as our arms. The comparison is done, recorded, verified and drawn. What is
 left:
-- two open questions (why vLLM + LMCache trails; why TokenCake's 219 stall notifications were answered 404) and one
-  decision for the author (the scripts behind §1 into git), all in §5;
+- three open questions (why vLLM + LMCache trails; why TokenCake's 219 stall notifications were answered 404; how
+  long Continuum's unanswered requests really waited), all in §5;
+- two decisions for the author, also in §5: whether to put compare_arms.py into git, and whether to update the stale
+  copies of the old Continuum numbers in the report doc, its figures and the deck;
 - a TraceLab campaign, prepared but not run;
+- a rerun the author plans, in which every system finishes the same 768 users (§5). The 4,916 requests every arm sent
+  come mostly from the start of our runs, while most of our arms' prefixes were still on the GPU;
 - a few caveats;
 - uncommitted files for the author to commit (§3).
 
@@ -26,7 +32,8 @@ Paths are under `/home/wanhr/sglang/agent_cache/` unless they start with `/`. In
 | 4 | Check the paired numbers against the record | §4.3 | under 1 min | no |
 | 5 | Re-run one baseline arm (only to test a change) | §4.4 | about 2 h 5 min an arm (measured) | yes |
 | 6 | Campaign 31, TraceLab: update its queue, then run it | §4.5 | about 12.5 h (derived: 6 arms x 2 h 5 min) | yes |
-| 7 | The open question: why vLLM + LMCache trails | §5 | none yet | none yet |
+| 7 | The open questions (why vLLM + LMCache trails, TokenCake's 404s, how long Continuum's unanswered requests waited) and the stale copies of the old Continuum numbers | §5 | none yet | none yet |
+| 8 | A fixed-workload rerun: every system finishes the same 768 users (the author's plan; needs a client change first) | §5 | more than 50 h for the nine systems (estimate) | yes |
 
 ## 1. Where things stand
 
@@ -47,7 +54,9 @@ All are measured:
 
 **Metric:** mean time to first token (TTFT) over each arm's requests sent before minute 110, the cut 600 s before the
 end. "Paired" is B - A on the requests both arms sent, matched by user, stream and request, with a 95 % interval from
-resampling users.
+resampling users. A request a system had not answered when the client stopped counts with a lower bound, its wait
+until the stop or until its first admission (one the client gave up on at its 3,600 s read timeout counts at 3,600 s);
+before the cut only the two Continuum arms have such requests (§5).
 
 | System | Requests | Mean TTFT | Minus the four rules, paired |
 |---|---|---|---|
@@ -55,14 +64,18 @@ resampling users.
 | Ours: the four rules, `ec_full` (campaign 34) | 15,562 | 10.96 s | |
 | vLLM 0.33.0 + LMCache 0.5.7.post1 | 11,103 | 31.37 s | +25.24 s [+22.55, +27.99] |
 | SGLang + HiCache (campaign 34 `hicache`; this fork's engine, see caveats) | 9,967 | 31.88 s | +26.71 s [+23.52, +30.28] |
-| Continuum + LMCache 0.3.6 | 10,082 | 37.90 s | +32.95 s [+28.53, +37.98] |
+| Continuum + LMCache 0.3.6 | 10,103 sent, 10,082 recorded | at least 39.99 s (records: 37.90 s) | at least +35.01 s [+30.34, +40.56] (records: +32.95 s [+28.53, +37.98]) |
 | TokenCake (CPU tier 120 GiB, no disk) | 7,501 | 57.94 s | +54.80 s [+49.18, +60.40] |
-| Continuum, GPU only | 5,278 | 65.84 s (a lower bound) | +64.21 s [+53.00, +78.12] |
 | SGLang, GPU only (`hbm_lru`, FA3) | 6,762 | 68.61 s | +65.56 s [+60.30, +70.87] |
 | vLLM 0.33.0, GPU only | 6,775 | 68.73 s | +65.68 s [+60.49, +70.63] |
+| Continuum, GPU only | 5,350 sent, 5,278 recorded | at least 92.81 s (records: 65.84 s) | at least +91.07 s [+75.76, +111.10] (records: +64.21 s [+53.00, +78.12]) |
 
 Sources:
-- campaign 30's rows: `results/campaign30/DECISIONS.md` and its `checks/vs_c34/compare_arms.out`;
+- campaign 30's rows: `results/campaign30/DECISIONS.md` and its `checks/vs_c34/compare_arms.out`, which reads the
+  client's records only;
+- the Continuum rows over every request sent: `results/campaign30/checks/all_sent.py` (§4.2 has the same numbers in
+  `results/compare_c30_baselines/paired_with_ours.csv`, columns `*_all_sent*`). Their intervals come from a new
+  `random.Random(0)` per pair, not from compare_arms.py's one stream (§4.3);
 - the unified design's row: `results/compare_unified/A_128u_160g/compare_arms.out`, pair `ec_full_c34 unified_load`.
 
 The unified design's 9.52 s is its own mean over 16,107 requests. `UNIFIED_DESIGN_HANDOFF.md` §2 gives 9.18 s for the
@@ -71,12 +84,12 @@ same arm: that is its mean on the 15,560 requests it shares with campaign 35's `
 Paired directly with the unified design, the best baselines are slower by:
 - +26.29 s (vLLM + LMCache);
 - +27.61 s (SGLang + HiCache);
-- +33.86 s (Continuum + LMCache).
+- at least +35.93 s (Continuum + LMCache; +33.86 s on its records).
 
-These are measured. They are only in `results/compare_c30_baselines/README.txt`, computed once on 2026-11-30 with
-compare_arms.py's `load_arm` and `paired`, each pair drawn from a new `random.Random(0)`, so their intervals are not
-compare_arms.py's
-(§4.2). `scripts/c30_baseline_figures.py` pairs every arm with the four rules only, so §4.2's redraw does not
+These are measured, with compare_arms.py's `load_arm` and `paired` rules, each pair drawn from a new
+`random.Random(0)`, so their intervals are not compare_arms.py's (§4.2). They are in
+`results/compare_c30_baselines/README.txt`, and `results/campaign30/checks/all_sent.py` prints them again (all but the
++33.86 s). `scripts/c30_baseline_figures.py` pairs every arm with the four rules only, so §4.2's redraw does not
 recompute them.
 
 What the numbers say:
@@ -97,18 +110,37 @@ What the numbers say:
   - +40 s over minutes 30 to 110;
   - +25.24 s over the whole run.
   These are derived from the client records with compare_arms.py's rules. §5 has a lead on why.
-- **Continuum is fast for returning requests and starves new ones.** Its median is the lowest of all, 1.4 s, while
-  users' first requests wait about 1,480 s on average (GPU only) and about 740 s with LMCache. Its means are lower
-  bounds: 67 requests (21 with LMCache) were still running at the end and left no record.
+- **Continuum serves started streams first and starves new ones.** On its own requests its median is the lowest of
+  all, 1.4 s, while users' first requests wait at least 1,643 s on average (GPU only) and 751 s with LMCache. It is
+  not faster than ours on returning requests: on the 4,916 requests every arm sent before the cut, their mean is
+  3.83 s (GPU only) and 3.67 s (LMCache) against 1.34 s for the four rules, their median 1.25 and 0.62 s against
+  0.10 s (`results/compare_c30_baselines/common_requests.csv`).
+  - Its means count every request sent. 68 requests sent before the cut (21 with LMCache) had no answer when the
+    client stopped: 67 of them (all 21 with LMCache) left no client record and Continuum's scheduler log places them,
+    and one first request timed out after the deadline with only an error record. Each counts with a lower bound
+    (§5). Four more first requests, recorded at their re-send after the read timeout, count from their first send.
+    On the client's records alone its means read 65.84 s and 37.90 s.
 - **Stock SGLang and stock vLLM tie on the GPU alone:** +0.04 s [-0.20, +0.25], paired.
-  - GPU-only Continuum delivers more of the history (38 % against 20 %), yet it is 17 s slower than either on the
-    requests both sent: +17.02 s [+6.22, +30.83] against SGLang, +16.74 s [+5.63, +29.75] against vLLM.
+  - GPU-only Continuum delivers more of the history (38 % against 20 %), yet it is at least 45 s slower than either
+    on the requests both sent: at least +45.17 s [+30.33, +64.30] against SGLang and +44.95 s [+30.20, +64.02]
+    against vLLM (`results/campaign30/checks/all_sent.py`; on its records +17.02 s and +16.74 s).
   - The engines differ (this fork's SGLang, vLLM 0.33.0 and Continuum's vLLM 0.10.2 fork), so tiers alone do not set
     the order.
 
 Caveats that every reader of these numbers must hear:
 
 - **One run per arm.**
+- **Continuum's numbers are lower bounds** (§5): its unanswered requests count with their wait until the client
+  stopped, or until Continuum first admitted them, and the one first request the client gave up on at its 3,600 s read
+  timeout counts at 3,600 s.
+- **The 4,916 requests every arm sent come mostly from the start of our runs** (§5).
+  - They are the early part of the first 288 users' sessions: 4,916 of the 7,987 requests the four rules answered for
+    those users.
+  - Our arms sent half of them by minute 19, GPU-only Continuum by minute 41
+    (`results/compare_c30_baselines/common_requests.csv`).
+  - On them, 61 % of the four rules' returning requests still found their prefix on the GPU, against 2 % over the
+    rest of its run.
+  - §1's pairs with a single baseline reach further into the run.
 - **TTFT leaves out the wait for a session slot.** At most 128 users are in session.
   - Users of the baselines waited 255 to 792 s for a slot on average, against 63 s for the four rules and 46 s for the
     unified design (measured). For the baselines this counts every user let in before the cut, as the record's
@@ -152,20 +184,24 @@ This section is the map.
 | `baselines/README.md` | The baseline systems: versions and why, what each is given, the 20-minute and FA3 results, traps. Its "The full comparison" command and its `sglang_vanilla` row (`engine_ec_20261111d`, Triton) predate campaign 30: that command would run campaign 31's old queue and log into campaign 30's folder, so use §4.4 and §4.5 instead | yes |
 | `baselines/<system>/` | `start_server.sh` and a README with the system's checks. The four vLLM-based systems also have `setup.sh`, `client.env` and `after_run.sh`. `src/` and `.venv/` are not in git | partly |
 | `baselines/common/` | `replay_baseline.py` and `backends.py` (the client), `run_baselines.sh` (the launcher), `check_server.py`, `check_session.py`, `update_compare.sh`, `run_official.sh` | yes |
-| `results/campaign30/DECISIONS.md` | The record: setting, run log, results, reading, open items; checked by three independent readers (`checks/verify/`) | yes; 5 lines added 2026-11-30 not yet (§3) |
+| `results/campaign30/DECISIONS.md` | The record: setting, run log, results, reading, open items; checked by three independent readers (`checks/verify/`) up to 2026-11-25, then corrected on 2026-11-30 for Continuum's unanswered requests | yes; the correction not yet (§3) |
+| `results/campaign30/checks/all_sent.py` | Prints the every-request-sent numbers of that correction, in the record and in §1 (§1's returning-request means and medians are in `results/compare_c30_baselines/common_requests.csv`): `cd /home/wanhr/sglang/agent_cache/results/campaign30/checks && python3 -B all_sent.py > all_sent.out`, no GPU, 7 s (measured 2026-11-30) | not yet: untracked (§3); its `.out` is ignored |
 | `results/campaign30/` | `settings.env`, `queue.txt`, `inputs.sha256`, `manifest.txt`, `launcher.log`, `runner.log`, `chain.log`, the drivers' logs | yes |
 | `results/campaign30/checks/vs_c34/compare_arms.out` | The paired tables: campaign 34's five arms and campaign 30's six | no: `*.out` is ignored |
 | `results/compare_unified/A_128u_160g/compare_arms.out` | The unified design's row of §1 and its slot wait (pair `ec_full_c34 unified_load`) | no: `*.out` is ignored; `results/compare_unified/update.sh` rewrites it (`UNIFIED_DESIGN_HANDOFF.md` §5.3) |
 | `results/campaign30/checks/*.out`, `checks/verify/**/*.out`, `checks/report_review/**/*.out` | The check outputs the record cites, for example §1's `gpu_unit_vllm.out`. Git holds most of the scripts that write them, not the outputs. `gpu_unit_vllm.out` cannot be redone, because a run it reads was removed | no: `*.out` is ignored |
-| `results/compare_c30_baselines/` | Figures in the campaign style, with both our designs; README there | not yet: untracked (§3); once committed, all but `*.pdf` |
-| `scripts/c30_baseline_figures.py` | Draws that folder | not yet: untracked (§3) |
-| `results/campaign30/figs/` | The two figures of the report doc | yes, except `*.pdf` |
-| Doc "KV Cache Tiering vs Baselines" | The report for others, written 2026-11-25 before the unified design ran: campaign 30 against campaign 34, so its "ours" is the four rules and it has no unified-design row: https://claude.ai/artifact/9NEdRRREvmJ1bmXKdPPc1L | claude.ai |
+| `results/compare_c30_baselines/` | Figures in the campaign style, with both our designs; `common_requests.png` puts every arm on the same requests; README there | yes, all but `*.pdf`; the 2026-11-30 redraw not yet (§3) |
+| `scripts/c30_baseline_figures.py` | Draws that folder | yes; the 2026-11-30 rewrite not yet (§3) |
+| `scripts/c30_records.py` | What the figure script and `all_sent.py` read: every request each client sent, with Continuum's unanswered ones placed from its scheduler log; stands in for the three `frozen/` scripts below | not yet: untracked (§3) |
+| `scripts/c30_tiers_and_load.py` | Prints §5's numbers for the fixed-workload rerun: where the SGLang-based arms' returning requests found their prefix (on the 4,916 requests every arm sent, and on the rest of each run); how far each arm's pairs with the four rules reach; the seeded arrival schedule; each arm's users in session and sessions finished; the hours to finish 768 users. `cd /home/wanhr/sglang/agent_cache/scripts && ../baselines/tokencake/.venv/bin/python -B c30_tiers_and_load.py` (ignore any `findfont` lines); any Python with matplotlib and numpy does, as for §4.2. No GPU; 16 s on the author's laptop (measured 2026-12-01) | not yet: untracked (§3) |
+| `results/campaign30/figs/` | The two figures of the report doc, drawn 2026-11-25 from the client's records only: their Continuum numbers are the old ones (§5) | yes, except `*.pdf` |
+| Doc "KV Cache Tiering vs Baselines" | The report for others, written 2026-11-25 before the unified design ran: campaign 30 against campaign 34, so its "ours" is the four rules and it has no unified-design row; its Continuum numbers are the old records-only ones (§5): https://claude.ai/artifact/9NEdRRREvmJ1bmXKdPPc1L | claude.ai |
 | `results/campaign31/` | TraceLab: `settings.env`, `queue.txt` and the harness cache `checks/tree_systems.json`; not launched (§4.5) | yes |
 | `results/<run>/` | One folder per arm: `server.log`, `programs_*/client.jsonl`, the systems' metric dumps | yes; some files as `.xz` (§7) |
 | `data/converted/freeinference_16w.programs.jsonl.gz` (662 MB), `data/converted/tracelab_v0.0.2.programs.jsonl.gz` (19 MB) | The traces of campaigns 30 and 31. `run_baselines.sh` stops without them | no: `data/` is ignored |
-| `frozen/oracle_scripts_staging/c28_users/compare_arms.py` | The pairing script every number above comes from | no: `frozen/` is excluded in `.git/info/exclude` |
-| `frozen/oracle_scripts_staging/c27_programs/adapt_runs.py`, `c26_ec/plot_pricing_vs_jit.py` | The figure script imports them | no |
+| `frozen/oracle_scripts_staging/c28_users/compare_arms.py` | The pairing script behind the record's tables and §1's other rows; it reads the client's records only | no: `frozen/` is excluded in `.git/info/exclude` |
+| `frozen/oracle_scripts_staging/c28_users/run_campaigns.sh` | Our SGLang launcher, run in the container: it ran our arms and SGLang + HiCache (campaigns 34 and 40). Its queue lines are `<label> <server arm> <hints> <client flags joined by commas, or -> <engine folder in frozen/> [server flags]` (`results/campaign34/queue.txt:1`): the label, hints and client flags are as in `run_baselines.sh`, but there is no system column. The only copy is on the box | no |
+| `frozen/oracle_scripts_staging/c27_programs/adapt_runs.py`, `c26_ec/plot_pricing_vs_jit.py` | The figure script used them until 2026-11-30; `scripts/c30_records.py` now reproduces what it took from them (the adapted records byte for byte, the pairs and the bins equal, checked 2026-11-30) | no |
 | `frozen/engine_fa3fix_20261122/` | The SGLang engine copy that `hicache` and stock SGLang ran on | no |
 
 ## 3. Box state
@@ -185,14 +221,21 @@ What this host looked like when this was written, so a reader can tell what has 
     campaign unless it is emptied (§6).
 - **Venvs:** each vLLM-based system has its `.venv` built (`baselines/<system>/.venv`, not in git). TokenCake's
   FlashInfer kernels are built and cached.
-- **Git:** `main` is at `1f68567e93`, equal to `origin/main`. Not committed, for the author to commit:
-  - `results/campaign30/DECISIONS.md`: 5 added lines, the pointer to `../compare_c30_baselines/` and the vLLM-stats
-    lead of §5;
-  - untracked: `results/compare_c30_baselines/`, `scripts/c30_baseline_figures.py`, this file and
-    `UNIFIED_DESIGN_HANDOFF.md`;
-  - for the unified design, the deck's results and plan slides
-    (`results/design_unified_1126/deck/project/slides/results.html` and `plan.html`), corrected
-    (`UNIFIED_DESIGN_HANDOFF.md` §6).
+- **Git** (checked 2026-11-30, and the uncommitted list again on 2026-12-01, in the author's other checkout,
+  `/home/wanhr/Documents/codes/sglang`, where the Continuum correction was made; the box was not checked again):
+  `main` is at `3648e1c6e6`, equal to `origin/main`.
+  Its two "handoff docs" commits hold campaign 35's corrected `DECISIONS.md` (`161cf2b39a`) and (`3648e1c6e6`) this
+  file, `UNIFIED_DESIGN_HANDOFF.md`, the record's 5 lines of that morning,
+  the box's first drawing of `results/compare_c30_baselines/` with its `scripts/c30_baseline_figures.py`, and the
+  deck's corrected slides.
+  Not committed, for the author to commit, and to pull on the box before §4.2:
+  - `scripts/c30_records.py` (new) and `scripts/c30_baseline_figures.py` (rewritten);
+  - `scripts/c30_tiers_and_load.py` (new, 2026-12-01; §5);
+  - `results/compare_c30_baselines/`: the redrawn figures and CSVs, the new `common_requests.png` and `.csv`, and its
+    README;
+  - `results/campaign30/DECISIONS.md` and the new `results/campaign30/checks/all_sent.py`;
+  - this file, and `UNIFIED_DESIGN_HANDOFF.md` (its §3 row for `results/compare_c30_baselines/` and its §8 git
+    lines).
 
 ## 4. Steps
 
@@ -250,13 +293,17 @@ prefill (§1).
 
 ### 4.2 Redraw the comparison figures
 
-**Status:** done 2026-11-30; redo after a change to an arm or to the figure script
-**Goal:** `results/compare_c30_baselines/` drawn from the run records, with means, pair counts and paired differences
-equal to the record's.
+**Status:** done 2026-11-30, redrawn the same day over every request sent; redo after a change to an arm or to the
+figure script
+**Goal:** `results/compare_c30_baselines/` drawn from the run records, counting every request each client sent, with
+the recorded-only means, pair counts and paired differences equal to the record's.
 **Runs on:** host, from `agent_cache/scripts/`, with TokenCake's venv, which has matplotlib; the host's `python3` does
-not
-**Touches:** rewrites the files in `results/compare_c30_baselines/`, including `runs/` (adapted client records)
-**Takes:** 35 s (measured 2026-11-30); no GPU
+not. The script needs only the standard library and matplotlib; `frozen/` is no longer used.
+**Touches:** rewrites the files in `results/compare_c30_baselines/`, including `runs/` (adapted client records). On
+another matplotlib version the PNGs change by a few pixels even when no number does: compare the CSVs, not the PNGs.
+Decompresses any `server.log.xz` it needs into a temporary folder that it deletes.
+**Takes:** about 30 s (measured 2026-11-30: 28 s on the author's laptop; the version before the rewrite took 35 s on
+the box); no GPU
 
 ```bash
 # host: redraw the nine-system figure set (both our designs, SGLang + HiCache, the six baselines)
@@ -265,29 +312,45 @@ cd /home/wanhr/sglang/agent_cache/scripts && ../baselines/tokencake/.venv/bin/py
 -> the last line is `wrote /home/wanhr/sglang/agent_cache/results/compare_c30_baselines`.
 
 ```bash
-# host: check one row against the record (vLLM + LMCache minus the four rules)
-grep '^vllm_lmcache,' /home/wanhr/sglang/agent_cache/results/compare_c30_baselines/paired_with_ours.csv
+# host: check two rows against the record (vLLM + LMCache and GPU-only Continuum, each minus the four rules)
+echo "vllm_lmcache row: $(grep '^vllm_lmcache,' /home/wanhr/sglang/agent_cache/results/compare_c30_baselines/paired_with_ours.csv)"
+echo "continuum row: $(grep '^continuum,' /home/wanhr/sglang/agent_cache/results/compare_c30_baselines/paired_with_ours.csv)"
 ```
--> prints `vllm_lmcache,11103,31.373,11103,25.2422,22.6466,28.0922`: 25.24 s on 11,103 pairs, as in §1.
-- The interval, [+22.65, +28.09], is not the record's [+22.55, +27.99]. This script restarts a seed-0 generator for
-  each pair. compare_arms.py resamples all the pairs of a folder from one stream, so a pair's interval depends on the other
-  pairs in the folder.
+-> prints `vllm_lmcache row: vllm_lmcache,11103,31.373,11103,25.2422,22.6466,28.0922,11103,0,31.373,11103,25.2422,22.6466,28.0922`
+and `continuum row: continuum,5278,65.8415,5278,64.2105,52.5932,77.9073,5350,68,92.806,5350,91.069,75.7612,111.103`.
+- The first seven fields are the client's records, as the record: 25.24 s on 11,103 pairs and 64.21 s on 5,278, as
+  in §1. The last seven count every request sent: requests sent before the cut, how many are lower bounds, the mean,
+  then the pair count, the difference and its interval (92.81 s and at least +91.07 s for GPU-only Continuum).
+- The intervals, for example [+22.65, +28.09], are not the record's [+22.55, +27.99]. This script restarts a seed-0
+  generator for each pair. compare_arms.py resamples all the pairs of a folder from one stream, so a pair's interval
+  depends on the other pairs in the folder.
 - Counts, means and differences agree; intervals differ by up to 0.41 s (measured 2026-11-30).
 
-**Expected result:** `compare.png`, `ttft_over_time_60s.png`, `baselines_vs_ours.png` and nine `timeline_<arm>.png`,
-each a few hundred KB. The folder's README says what each shows.
+**Expected result:** `compare.png`, `ttft_over_time_60s.png`, `baselines_vs_ours.png`, `common_requests.png` and nine
+`timeline_<arm>.png`, each a few hundred KB (measured 2026-11-30: 0.31 to 0.86 MB). The folder's README says what each
+shows.
 **If it differs:**
 - `no such file or directory` for `../baselines/tokencake/.venv/bin/python`: the venv is not in git. Any Python 3 with
   matplotlib does.
-- `can't open file ... c30_baseline_figures.py`: the script is not yet in git (§3).
-- `ModuleNotFoundError: No module named 'adapt_runs'` (or `'compare_arms'`): `frozen/oracle_scripts_staging/` is
-  missing (§2).
-- `FileNotFoundError` on a `server.log`: a fresh clone holds it as `.xz` (§7). Run
-  `bash agent_cache/scripts/restore_large_files.sh` from the repo root first.
+- `ModuleNotFoundError: No module named 'c30_records'`: the box's checkout lacks the commit that adds
+  `scripts/c30_records.py` (§3). Pull it.
+- `ModuleNotFoundError: No module named 'adapt_runs'` (or `'compare_arms'`): the script is the version before
+  2026-11-30 and `frozen/oracle_scripts_staging/` is missing. Pull the rewrite (§3).
+- `ValueError` naming a `client.jsonl`: its records disagree with the in-flight count the client logged every 60 s,
+  beyond what millisecond ties allow, or its last lanes record comes before the deadline. A changed or truncated
+  `client.jsonl` is the likely cause. The same for a Continuum run folder: the client's in-flight count and the
+  scheduler log disagree on how many requests the stop cancelled. None of the twelve arms the figures and
+  `all_sent.py` read raises either (checked 2026-11-30).
 **Expected lessons:** the vLLM-based servers report how many prompt tokens were cached, not from which tier.
 - The figures mark the cache hits of vLLM + LMCache, Continuum + LMCache and TokenCake "cached, tier not reported". On
   the two GPU-only vLLM-based servers every hit is a GPU hit.
 - The vLLM-based timelines come from the stats line vLLM logs every 10 s, not from SGLang's cache events.
+- A client writes a request's record only when the request ends (§6). The record-only columns leave out what a system
+  had not answered at the stop: 72 of GPU-only Continuum's requests sent before the cut (68 unanswered, and 4 first
+  requests recorded only at their re-send, after the cut) and 21 of Continuum + LMCache's, so their record-only means
+  read 27 s and 2 s lower than counting every request sent. On the same requests in every arm
+  (`common_requests.png`), ours have the lowest mean TTFT on first and on returning requests. Those requests come
+  mostly from the start of the run (§5).
 
 ### 4.3 Check the paired numbers against the record
 
@@ -323,6 +386,8 @@ grep '^ec_full  *vllm_lmcache ' /home/wanhr/sglang/agent_cache/results/campaign3
 **Expected lessons:** "A mean" in a pair is A over the shared requests only. 6.13 s is the four rules on the requests
 vLLM + LMCache also sent, which are mostly early. Compare arms by the paired difference, not by their own means.
 Campaigns 30 and 34 are finished: a new arm is paired in a folder of its own (§4.4), never added to these.
+compare_arms.py reads the client's records only, so its Continuum pairs leave out the requests Continuum had not
+answered at the stop; §1's Continuum rows over every request sent come from `results/campaign30/checks/all_sent.py`.
 
 ### 4.4 Re-run one baseline arm
 
@@ -475,6 +540,110 @@ Campaign 31's `settings.env` equals campaign 33's (checked 2026-11-30).
 
 Each item gives what is known and what would settle it. None has been worked on beyond what is written here.
 
+- **The 4,916 requests every arm sent come mostly from the start of our runs, so the author plans a fixed-workload
+  rerun** (2026-12-01; not prepared).
+  - **What is known**, measured 2026-12-01 by `scripts/c30_tiers_and_load.py`:
+    - The script reads the client records, plus both Continuum arms' scheduler logs for their unanswered requests,
+      as §1 does. It uses `timeline.py`'s tier rule; its whole-run shares equal `compare.csv`'s.
+    - The 4,916 requests every arm sent before the cut (§1's Continuum bullet, `common_requests.png`) are the early
+      part of the first 288 users' sessions; the four rules answered 7,987 requests for those users.
+    - Our arms sent half of them by minute 19, GPU-only Continuum by minute 41 (`common_requests.csv`).
+    - Of the four rules' 4,623 returning requests among them:
+      - 61 % found their prefix on the GPU, 32 % in host memory and 5 % on the SSD, and 2 % were recomputed (under
+        half of the prompt cached);
+      - over the rest of its run, the shares are 2 %, 79 %, 18 % and 2 %;
+      - the unified design's shares are within 3 points of these.
+    - SGLang + HiCache found 63 % on the GPU on those requests, but recomputed 54 % of its other returning requests:
+      63 to 70 % of them in each 20-minute window from minute 40.
+    - §1's pairs with a single baseline reach further into the run. The share of the four rules' pairs sent after
+      minute 40 is:
+      - 42 to 48 % with SGLang + HiCache, vLLM + LMCache and Continuum + LMCache;
+      - 27 % with TokenCake;
+      - 6 to 20 % with the GPU-only systems.
+    - The vLLM-based servers do not report the tier.
+  - **The plan:** every system replays the first 768 users of campaign 30's seeded order on the same arrival
+    schedule, and runs until all have finished.
+    - Every request then has a record, so none needs a lower bound and all of them pair.
+    - 768 is the author's example size, counted in users, not requests. It is at least about 22,000 requests
+      (estimate: our arms' users held 28.8 and 29.1 requests each, counting those the 2-hour deadline skipped).
+    - The arrival times are seeded (`scripts/replay_programs.py:617-628`), so every system gets the same ones.
+      Campaign 30 itself drew only 729 of these users before its deadline. The 768th arrives at 7,608 s, minute 127
+      (derived from the seeded schedule).
+    - Both clients take `--trees 768 --duration 0` (0 = until done). `scripts/replay_programs.py` keeps the first 768
+      trees of its seeded order (`scripts/replay_programs.py:165-168`), and `baselines/common/replay_baseline.py`
+      hands it the flags.
+    - In a campaign folder, set `DURATION=0` in `settings.env`, and give each queue line the flag in its fourth
+      column (the client flags, joined by commas):
+      - where the column is `-` (the six baselines and SGLang + HiCache), replace the `-` with `--trees,768`;
+      - where it holds flags, append `,--trees,768`; ours become `--hint-no-call,--trees,768`;
+      - never write `-,--trees,768`. `run_baselines.sh` clears only an exact `-`
+        (`baselines/common/run_baselines.sh:86`), so the client would get a bare `-` and the arm would stop after
+        its server has booted.
+  - **Before it can run:**
+    - Raise the client's 3,600 s read timeout, hard-coded at `scripts/replay_programs.py:710` and
+      `baselines/common/replay_baseline.py:130`, rather than removing it.
+      - Otherwise GPU-only Continuum's starved first requests can still time out after an hour and be re-sent once
+        (§6).
+      - Keep some timeout, because with `--duration 0` nothing else ends an arm whose server stops answering.
+    - Campaigns 30's, 34's and 40's `inputs.sha256` all pin the client, so none of the new folders may copy any of
+      them (§4.4).
+    - Our two arms and SGLang + HiCache run under our SGLang launcher,
+      `frozen/oracle_scripts_staging/c28_users/run_campaigns.sh` (in the container, on the box only), with campaign
+      34's and 40's `settings.env` and their engine switches.
+      - Its queue lines have no system column (§2); only the fourth column, the client flags, is the same.
+      - In campaign 34 it passed `DURATION` as `--duration`, and the fourth column as trailing client flags
+        (`results/campaign34/driver_ec_full_1123_093552.log:22`).
+      - Not tried under it: any comma in the fourth column (even SGLang + HiCache's `--trees,768`), `DURATION=0`,
+        and, for the closed loop below, `RATE=0`. Read it on the box before queueing.
+    - A run to completion needs its own analysis, which can drop the lower bounds. Four things in the scripts assume a
+      2-hour run:
+      - `c30_baseline_figures.py` reads campaign 30's `settings.env` and cuts at its `DURATION` - 600 s;
+      - `c30_records.py` takes the deadline plus grace as the stop when nothing was cancelled, which is 30 s under
+        `--duration 0`, and it refuses lanes runs;
+      - its `arrival_times` stops at the deadline (`scripts/c30_records.py:162`), so under `--duration 0` it returns no
+        arrivals and every slot wait built on it is wrong;
+      - its `SOCK_READ_S = 3600` (`scripts/c30_records.py:31`), which places requests re-sent after a timeout, must
+        follow the raised read timeout.
+  - **What to record and report**, decided before the runs:
+    - paired TTFT over every request;
+    - beside it, each user's wait for a session slot (or arrival to the end of the session), and the time to finish
+      all 768. With the same arrivals, a slow system serves the same requests under its own backlog, and a user
+      waiting for a slot waits outside TTFT. Every arm reached the 128-user cap: ours at minutes 75 and 87, the
+      baselines at minutes 27 to 54 (measured by the script);
+    - a subset where the lower tiers matter: the users who arrive from minute 40 on, the 248th user onward (derived
+      from the seeded schedule). They are the same users in every arm. From minute 40, at most 6.2 % of the
+      SGLang-based arms' returning requests found their prefix on the GPU (measured by the script);
+    - each arm's GPU unit (§4.1). The units differ (§1, caveats), so either run all nine on one unit or report the
+      unit of each arm;
+    - each arm's SSD fill and evictions. At 768 users the SSD tiers fill further:
+      - SGLang + HiCache's cleaner never ran in campaign 34 (80 % of the volume used against its 90 % mark;
+        `results/campaign34/launcher.log`);
+      - the two LMCache stores ended at 1.4 and 1.7 TiB (`du -h`, `results/campaign30/launcher.log`) of their caps of
+        1,800 GiB, which is 1.76 TiB (`results/campaign30/DECISIONS.md`). Continuum + LMCache's was nearly full.
+  - **The alternative**, a closed loop (`--lanes 128 --plays 768`), keeps 128 users in session from the start, so
+    every system runs at the same concurrency. To run it:
+    - set `RATE=0` and `DURATION=0` in `settings.env` (with `DURATION=7200`, no lane starts a play after 2 h);
+    - in the fourth column, replace a `-` with `--lanes,128,--plays,768`, or append it to ours:
+      `--hint-no-call,--lanes,128,--plays,768`. Dropping `--hint-no-call` would change our arms' hints.
+
+    `run_baselines.sh` always passes `--arrival-rate`, and the client refuses it beside `--lanes` unless it is 0
+    (`scripts/replay_programs.py:135`). This was read from the code and has not been tried on the GPU.
+  - **Takes more than 50 h of GPU time for all nine systems** (estimate). The formula gives about 49 h. Each arm's
+    hours are 2 + (768 - the sessions finished within its 2-hour run) / the sessions finished in that run's second
+    hour (campaign 30, 34 or 40):
+    - about 2.7 to 2.8 h for each of our arms;
+    - 4.3 h (Continuum + LMCache) to about 9.5 h (GPU-only Continuum) for each baseline;
+    - about 44 h for the seven baselines, 22 h of it on the three GPU-only ones;
+    - plus about 5 min an arm to boot (§4.4).
+
+    The formula is low because it ignores how long the last users' sessions run.
+    - Of our sessions that finished within the 2 h, the median was 11 min, the 90th percentile 35 to 37 min and the
+      longest 72 to 74 min. The deadline cut longer ones: 3 users let in before minute 20 were still in session when
+      it came, after 103 to 107 min.
+    - In our arms, 92 and 75 of the 768 users had not started by 2 h.
+    - Of the first 288 users, 14 and 13 stayed in session over an hour: 10 and 9 finished after more than 60 min, and
+      4 were still in session at the deadline.
+    - So each of our arms likely needs 3 h or more.
 - **Why vLLM + LMCache trails although it delivers 99.5 % of the history.** It is level with us until minute 30, then
   25 s and later 54 s behind (§1).
   - **A lead from its vLLM stats**, measured but not checked further (`results/compare_c30_baselines/stats_*.csv`):
@@ -494,18 +663,47 @@ Each item gives what is known and what would settle it. None has been worked on 
 - **TokenCake's 219 stall notifications answered 404** (of 15,163; 219 lifecycles marked "unknown"). Not looked into.
 - **TokenCake's tier size.** 120 GiB by the author's decision. Its benefit test never declined for CPU room
   (0 `cpu_capacity`), so the run does not say whether 160 GB would help.
-- **Continuum's means are lower bounds.** Requests running at the end leave no record, and five first requests hit the
-  client's 3,600 s read timeout. Counted, the mean rises by at least 10.1 s (GPU only) and 1.2 s (LMCache), derived in
-  the record.
-- **The scripts behind the numbers are not in git** (§2). `compare_arms.py`, `adapt_runs.py`,
-  `plot_pricing_vs_jit.py` and the SGLang launcher live only in `frozen/oracle_scripts_staging/`. The traces live only
-  in `data/`. Copying the scripts into `scripts/` would let a fresh clone reproduce §1 after two edits:
-  `compare_arms.py` takes `agent_cache` to be three folders above its own file, and `update_compare.sh` calls it by
-  its `frozen/` path. That is the author's call.
+- **How long Continuum's unanswered requests really waited.** 68 of GPU-only Continuum's requests sent before the
+  cut (21 with LMCache) had no answer when the client stopped, so §1 counts them with lower bounds.
+  - Why only bounds: the client writes a request's record when the request ends, and Continuum's scheduler log
+    (`<run>/scheduler_timestamps`) records arrivals, admissions, preemptions and departures, not first tokens.
+  - What is known (`results/campaign30/checks/all_sent.py`): of GPU-only Continuum's 68, 55 were never admitted, 12
+    had been admitted (two of them 0.8 and 8.1 s after their send, so their first token may have come quickly), and
+    one first request timed out after 3,600 s; all 21 with LMCache had been admitted, 679 to 1,620 s after their
+    send. With them, and GPU-only Continuum's four first requests re-sent after the read timeout placed at their
+    first send, the means rise from 65.84 s to at least 92.81 s and from 37.90 s to at least 39.99 s. The record's
+    first estimate, at least +10.1 s and +1.2 s, took each request unanswered at the stop at 630 s and the five
+    timed-out first requests at 3,600 s.
+  - To settle it: a client that logs the first token when it arrives, in a new run (§4.4).
+- **compare_arms.py and the SGLang launcher are not in git** (§2). They live only in
+  `frozen/oracle_scripts_staging/`; the figures no longer need it, nor `adapt_runs.py` or `plot_pricing_vs_jit.py`,
+  because `scripts/c30_records.py` stands in for them. The traces live only in `data/`. Copying compare_arms.py into
+  `scripts/` would let a fresh clone reproduce the record's tables after two edits: it takes `agent_cache` to be three
+  folders above its own file, and `update_compare.sh` calls it by its `frozen/` path. That is the author's call.
+- **Copies of the old Continuum numbers.** Three places made before 2026-11-30 still give Continuum's records-only
+  gaps. Those given as bounds ("or more", "at least") still hold but are loose against §1; the deck slide's notes
+  also state two plain values that no longer hold (below). Updating them is the author's call.
+  - The report doc (§2): its table's "37.9 or more" and "65.8 or more", "25 to 66 s", "33 to 64 s or more above
+    ours", a first request waiting "at least 25 minutes on average (12 with LMCache)", and the caveat's "at least
+    10 s and 1.2 s". Counting every request sent: at least 40.0 and 92.8 s, 25 to 91 s, 35 to 91 s, at least 27 and
+    12.5 minutes, and +27 s and +2.1 s.
+  - Its figures, `results/campaign30/figs/` (`report_figures.py` hard-codes +32.945 and +64.21 s, and
+    `wait_over_time.png` draws Continuum's records-only bins).
+  - The unified deck's `results/design_unified_1126/deck/project/slides/stands.html`: "+33.0 s or more" and "+64.2 s
+    or more" (at least +35.0 and +91.1 s), and in its notes "25 to 66 seconds" longer for the six systems and "about
+    65 seconds" for the three GPU-only ones, which GPU-only Continuum's at least +91 s now contradicts.
 - **Campaign 31** (§4.5) is not run.
 
 ## 6. Traps
 
+- **A client record is written only when its request ends.** A request still unanswered when the client stops (the
+  deadline plus 30 s) leaves none, one the client gave up on leaves only an error, and one re-sent after the 3,600 s
+  read timeout is recorded at its re-send. So an average over `client.jsonl` alone leaves out exactly the requests a
+  system starved. In campaign 30 that left out 72 of GPU-only Continuum's requests sent before the cut (68 unanswered,
+  4 recorded at a re-send after the cut) and 21 of Continuum + LMCache's, and their means read 27 s and 2 s low (§1). Count every request sent with `scripts/c30_records.py` (`complete_requests`); it places
+  Continuum's from its scheduler log, while the other systems here have no per-request server log, so their requests
+  in flight at the stop count as sent with an unknown TTFT (all sent after minute 111 in campaigns 30, 34 and 40's
+  `unified_load`).
 - **One server on the GPU at a time.** vLLM's memory profiling aborts if another process allocates during a boot
   (§4.4). `baselines/common/run_official.sh` refuses a busy GPU.
 - **Bind every server to 127.0.0.1.** The start scripts bind 0.0.0.0 with no key, and an outside weight-update call
