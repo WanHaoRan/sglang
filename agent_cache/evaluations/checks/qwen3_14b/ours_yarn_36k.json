@@ -1,0 +1,32 @@
+{
+ "url": "http://127.0.0.1:30000",
+ "backend": "openai",
+ "model": "Qwen/Qwen3-14B",
+ "prompt_tokens": 36000,
+ "stages": [],
+ "failed": 0,
+ "checks": [
+  {
+   "check": "cold",
+   "ok": true,
+   "text": "prompt 36000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 2.501 s",
+   "ttft": 2.501343538002402,
+   "cached": 0
+  },
+  {
+   "check": "warm",
+   "ok": true,
+   "text": "cached 35968 of 36000 (want all but one block of 256), TTFT 0.030 s against 2.501 s cold, first-token logprobs equal (largest difference 0.0332)",
+   "ttft": 0.029905499999586027,
+   "cached": 35968,
+   "logprob_diff": 0.0332
+  },
+  {
+   "check": "extend",
+   "ok": true,
+   "text": "prompt 38064, cached 35968 (want at least 35744), TTFT 0.219 s",
+   "ttft": 0.219119307002984,
+   "cached": 35968
+  }
+ ]
+}

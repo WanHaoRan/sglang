@@ -7,8 +7,13 @@ BL_AC=/home/wanhr/sglang/agent_cache
 BL_RESULTS=$BL_AC/results
 BL_PORT=${PORT:-30000}
 BL_MODEL=${MODEL:-Qwen/Qwen3-30B-A3B-Instruct-2507}
+# Another model needs its own KV bytes per token and pool: a model profile (evaluations/models/*.env) sets both with MODEL.
+if [ "$BL_MODEL" != Qwen/Qwen3-30B-A3B-Instruct-2507 ] && { [ -z "${KV_BYTES_PER_TOKEN:-}" ] || [ -z "${GPU_KV_TOKENS:-}" ]; }; then
+  echo "STOP: MODEL=$BL_MODEL needs KV_BYTES_PER_TOKEN and GPU_KV_TOKENS (source its profile, evaluations/models/)" >&2
+  exit 1
+fi
 # Qwen3-30B-A3B in bf16: 48 layers x 2 x 4 KV heads x 128 x 2 bytes.
-BL_KV_BYTES_PER_TOKEN=98304
+BL_KV_BYTES_PER_TOKEN=${KV_BYTES_PER_TOKEN:-98304}
 # The GPU KV pool our SGLang arms profile on this H200 (campaigns 28 and 29); every system gets the same bytes.
 BL_GPU_KV_TOKENS=${GPU_KV_TOKENS:-668096}
 
@@ -18,13 +23,14 @@ export DO_NOT_TRACK=1 VLLM_NO_USAGE_STATS=1 LMCACHE_TRACK_USAGE=false
 bl_port_busy() { (exec 3<>"/dev/tcp/127.0.0.1/$BL_PORT") 2>/dev/null; }
 
 # bl_new_run NAME: make results/<UTC>_NAME, point .current_run at it, print its path. Refuses a busy port.
+# RUN_PATH (env, relative to results/) names the directory instead: run_baselines.sh sets it for an evaluation point.
 bl_new_run() {
   if bl_port_busy; then
     echo "STOP: something is already listening on port $BL_PORT; stop it first (bash $BL_AC/baselines/common/stop_server.sh)" >&2
     return 1
   fi
-  local run="$BL_RESULTS/$(date -u +%Y%m%d_%H%M%S)_$1"
-  mkdir -p "$run" && basename "$run" > "$BL_RESULTS/.current_run" && echo "$run"
+  local name=${RUN_PATH:-$(date -u +%Y%m%d_%H%M%S)_$1}
+  mkdir -p "$BL_RESULTS/$name" && echo "$name" > "$BL_RESULTS/.current_run" && echo "$BL_RESULTS/$name"
 }
 
 # bl_launch RUN [VAR=VALUE ...] -- COMMAND...: start the server detached, its output in RUN/server.log, pid in

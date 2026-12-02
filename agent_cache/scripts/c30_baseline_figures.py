@@ -521,8 +521,9 @@ def common_footnote(stats, common):
             f"{BOX_WHIS[0]}st to {BOX_WHIS[1]}th, ◆ the mean; hatched: GPU only. "
             + " ".join(bound_sentence(a, stats[a.key]) for a in bounded)
             + f" Each arm minus the four rules on these requests: {pairs}. One run per arm, and the intervals cover users "
-            "only; the vLLM-based systems ran on a third H200 unit, whose mean cold prefill was 13 to 16 % higher, and the "
-            "unified design on another unit, where the four rules repeat within 0.01 s.",
+            "only; the vLLM-based systems ran on a third H200 unit, whose mean cold prefill was 13 to 16 % higher, the "
+            "unified design on another unit, where the four rules repeat within 0.01 s, and TokenCake (rerun on 2026-12-01 "
+            "on Triton MoE) on yet another, whose speed was not compared.",
             f"The faster arms sent these requests early (the four rules: median minute {stats[ARMS[0].key]['send_minute']:.0f}, "
             f"under light load) and went on to serve many more; the slower ones reached them later ({late.short}: median "
             f"minute {stats[late.key]['send_minute']:.0f}). Each arm's own requests of the whole window are in "
@@ -750,10 +751,10 @@ def footnote_lines(nums, loaded):
             f"session; the others wait for a slot, a wait TTFT leaves out. Prompts are synthetic token ids of the recorded lengths and outputs have "
             f"the recorded length; sessions with a request over {int(SETTINGS['MAX_CONTEXT']):,} tokens are left out. Every server has the same "
             f"{GPU_POOL_TOKENS:,}-token GPU pool; host-memory tiers hold {SETTINGS['HOST_GB']} GB (TokenCake 120 GiB, no disk), and our two "
-            "designs, SGLang + HiCache and the two LMCache systems also use the SSD. The SGLang runs use FlashAttention 3. The unified design "
+            "designs, SGLang + HiCache and the two LMCache systems also use the SSD. Every system runs FlashAttention 3 and Triton fused MoE. The unified design "
             "(Fetch, Retain, Preempt and Price on all tiers, and the load hold) ran three days after the four rules on another H200 unit, "
             "where the four rules repeat within 0.01 s (10.97 against 10.96 s); the vLLM-based systems ran on a third unit, whose mean cold "
-            "prefill was 13 to 16 % higher.",
+            "prefill was 13 to 16 % higher, and TokenCake's rerun of 2026-12-01 on yet another, whose speed was not compared.",
             "Continuum serves the streams it has started before any new one: of the users it let in after minute "
             f"{STARVED_FROM_S // 60}, {starved} got no answer to their first request before the client stopped (bottom panel). A client "
             "records a request only when it ends, so such a request counts with its wait until the stop, or until Continuum first "

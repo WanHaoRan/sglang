@@ -8,14 +8,19 @@ TokenCake's tier size (§2).
 
 Paths are under `/home/wanhr/sglang/agent_cache/` (the box) unless they start with `/`.
 
+**Superseded later on 2026-12-01.** The author replaced §1.2's measurement and §2's larger tier with a rule: every
+system runs our arms' kernels (FlashAttention 3, Triton fused MoE) in one default configuration, frozen for the
+evaluation, and the baselines are not tuned (`FROZEN.md`). So §1.1 is done with Triton as the default, §1.2 and §2.1
+are not run, TokenCake keeps campaign 30's 120 GiB CPU tier, and §3.1 reruns TokenCake at the frozen configuration.
+
 ## 0. The short version
 
 | # | What | § | Takes | GPU |
 |---|---|---|---|---|
-| 1 | Add a `MOE_BACKEND` knob to TokenCake's start script | §1.1 | about 5 min (estimate) | no |
-| 2 | Time TokenCake's recompute on Triton MoE and on its default kernel | §1.2 | about 15 min (estimate) | yes |
-| 3 | Boot TokenCake at campaign 30's sizes with a 128 GiB CPU tier | §2.1 | about 5 min (estimate) | yes |
-| 4 | Rerun TokenCake with the settings §1.2 and §2.1 support | §3.1 | about 2 h 5 min (measured for campaign 30's arms) | yes |
+| 1 | Add a `MOE_BACKEND` knob to TokenCake's start script | §1.1 | done 2026-12-01: default `triton` | no |
+| 2 | Time TokenCake's recompute on Triton MoE and on its default kernel | §1.2 | not run: the kernel is set by rule | yes |
+| 3 | Boot TokenCake at campaign 30's sizes with a 128 GiB CPU tier | §2.1 | not run: no tuning | yes |
+| 4 | Rerun TokenCake at the frozen configuration | §3.1 | about 2 h 5 min (measured for campaign 30's arms) | yes |
 
 ## 1. TokenCake's MoE kernel
 
@@ -57,7 +62,9 @@ What the record shows:
 
 ### 1.1 Add a `MOE_BACKEND` knob to TokenCake's start script
 
-**Status:** not started
+**Status:** done 2026-12-01, with one change to the plan below: the knob defaults to `triton`, and `MOE_BACKEND=auto`
+restores vLLM 0.22's own pick (FlashInfer CUTLASS, campaign 30's). The script also pins FlashAttention 3, and the
+stock vLLM and Continuum scripts got the same pins (`FROZEN.md`). So campaign 30's TokenCake line now runs Triton.
 **Goal:** let a check or a queue line choose vLLM 0.22's MoE kernel, so §1.2 and §3.1 can boot TokenCake on Triton
 without any change to TokenCake's code.
 **Runs on:** host, any editor; the box's checkout after a pull, or edit it there
@@ -86,7 +93,7 @@ line still reproduces campaign 30.
 
 ### 1.2 Time TokenCake's recompute on Triton MoE and on its default kernel
 
-**Status:** not started; needs §1.1
+**Status:** not run. The author decided on 2026-12-01 that the kernel is aligned by rule, whatever it is worth.
 **Goal:** measure, on the same day and unit, how long TokenCake recomputes a 20,000-token prompt on each kernel. The
 result decides whether §3.1 changes the kernel.
 **Runs on:** host, after BASELINES_HANDOFF.md §4.1 (container up, GPU and port 30000 free)
@@ -180,7 +187,8 @@ Derived, from the cross-layer KV shape (41756, 4, 48, 2, 16, 128) in bf16 at
 
 ### 2.1 Boot TokenCake at campaign 30's sizes with a 128 GiB CPU tier
 
-**Status:** not started
+**Status:** not run. The frozen configuration keeps `CPU_GIB_MAX=120`, campaign 30's tier: no tuning of the
+baselines (2026-12-01). The 120 GiB tier stays a stated deviation.
 **Goal:** confirm that `CPU_GIB_MAX=128` boots with campaign 30's full GPU pool, so §3.1 can use it.
 **Runs on:** host, after BASELINES_HANDOFF.md §4.1
 **Touches:**
@@ -220,12 +228,15 @@ stated deviation in the record.
 One run carries both settings, so the comparison gets TokenCake's best deployment of the released code. Campaign 30's
 arm stays in the record as "TokenCake as deployed".
 
-### 3.1 Rerun TokenCake with the settings §1.2 and §2.1 support
+### 3.1 Rerun TokenCake at the frozen configuration
 
-**Status:** not started; needs §1.1, §1.2 and §2.1.
-- Include `MOE_BACKEND=triton` only if §1.2 found Triton faster by its rule.
-- Include `CPU_GIB_MAX=128` only if §2.1 passed.
-- If §1.2 found no gain, ask the author whether the tier alone (1 to 3 s, estimate) is worth a 2 h arm.
+**Status:** done 2026-12-01, differently from the plan below, at the author's request: campaign 30's own `tokencake`
+line was rerun inside campaign 30's folder (its manifest line moved to `manifest_superseded.txt`), on GPU-dfe98332,
+22:20:51Z to 00:25:03Z, 8,582 requests answered, 0 errors. Its `command.txt` has `--moe-backend triton` and
+`--kv-offloading-size 120.00`. It replaced the first run in campaign 30's record and figures: 8,233 requests before
+the cut at 50.10 s, +46.57 s [+41.88, +51.27] behind `ec_full` (the first run: 7,501 at 57.94 s, +54.80 s), and
+33.39 s on the 4,945 requests every arm sent (`results/campaign30/DECISIONS.md`). The run is on another unit than
+campaign 30's, and the difference was not split into kernel and unit. The plan below is kept as written.
 
 **Goal:** a campaign 30 TokenCake arm on the same users with those settings, paired with campaign 30's arms and ours.
 **Runs on:** host, after BASELINES_HANDOFF.md §4.1

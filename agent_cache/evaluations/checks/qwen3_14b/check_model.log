@@ -1,0 +1,488 @@
+2026-12-02T06:07:06Z check_model.sh qwen3_14b: ours hicache sglang_vanilla vllm_vanilla vllm_lmcache continuum continuum_lmcache tokencake
+=================== ours   2026-12-02T06:07:17Z   profile qwen3_14b (Qwen/Qwen3-14B)
+retry interval:   'hicache_storage_prefetch_retry_poll_interval': 0   (want 0)
+read order:       'hicache_storage_read_order': 'deadline', 'hicache_storage_prefetch_pin_fraction': 0.3, srs banner 1 retry_poll_interval=0   (want deadline, pin 0.3, banner 1 retry_poll_interval=0)
+write policy:     'hicache_write_policy': 'write_through'   (want write_through)
+eviction policy:  'radix_eviction_policy': 'return_chance'   (want next_use)
+--- run dir: 20261202_060717_three_tier_wc_oracle_v2_nu_owned_custom_L1nat_H30
+server http://127.0.0.1:30000, model Qwen/Qwen3-14B, backend openai, prompt 20000 tokens, salt 18ed5ad638d570d1
+ok    cold       prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 1.191 s
+ok    warm       cached 19968 of 20000 (want all but one block of 64), TTFT 0.025 s against 1.191 s cold, first-token logprobs equal (largest difference 0.0163)
+ok    extend     prompt 22064, cached 19968 (want at least 19936), TTFT 0.169 s
+ok    host       after 150,000 filler tokens (8 s): cached 19968 of 20000 (want all but one block), TTFT 0.093 s against 0.025 s warm and 1.191 s cold, first-token logprobs against warm (19968 cached) equal (largest difference 0.0, tolerance 0.02); by tier {'device': 0, 'host': 19968, 'storage': 0}
+FAIL  ssd        after 400,000 filler tokens (22 s): cached 12544 of 20000 (want all but one block), TTFT 3.164 s against 0.025 s warm and 1.191 s cold, first-token logprobs against warm (19968 cached) equal (largest difference 0.0163, tolerance 0.25); by tier {'device': 0, 'host': 0, 'storage': 12544}
+FAIL: 4 of 5 checks passed
+ours: 8000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+ours: 36000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+--- kernels and context in server.log:
+      1 'attention_backend': 'fa3'
+      1 'context_length': 65536
+      1 'json_model_override_args': '{"rope_scaling":{"rope_type":"yarn","factor":4.0,"original_max_position_embeddings":32768},"max_position_embeddings":131072}'
+      1 max_total_num_tokens=99968
+=================== hicache   2026-12-02T06:09:09Z   profile qwen3_14b (Qwen/Qwen3-14B)
+L3 cleaner marks: high=90.0% low=80.0%   (want 90,80)
+re-query cap:     'hicache_storage_prefetch_retry_max_attempts': 8   (want 8)
+next-turn mode:   'hicache_storage_next_turn_prefetch': 'off', prefetcher banner 0   (want off, banner 0)
+retry interval:   'hicache_storage_prefetch_retry_poll_interval': 8   (want 8)
+--- run dir: 20261202_060909_three_tier_wc_custom_L1100000_H30
+server http://127.0.0.1:30000, model Qwen/Qwen3-14B, backend openai, prompt 20000 tokens, salt 18ed5af07181cbe8
+ok    cold       prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 1.586 s
+ok    warm       cached 19968 of 20000 (want all but one block of 64), TTFT 0.025 s against 1.586 s cold, first-token logprobs equal (largest difference 0.0506)
+ok    extend     prompt 22064, cached 19968 (want at least 19936), TTFT 0.166 s
+ok    host       after 150,000 filler tokens (8 s): cached 19968 of 20000 (want all but one block), TTFT 0.089 s against 0.025 s warm and 1.586 s cold, first-token logprobs against warm (19968 cached) equal (largest difference 0.0, tolerance 0.02); by tier {'device': 0, 'host': 19968, 'storage': 0}
+FAIL  ssd        after 400,000 filler tokens (22 s): cached 12544 of 20000 (want all but one block), TTFT 3.182 s against 0.025 s warm and 1.586 s cold, first-token logprobs against warm (19968 cached) equal (largest difference 0.0506, tolerance 0.25); by tier {'device': 0, 'host': 0, 'storage': 12544}
+FAIL: 4 of 5 checks passed
+hicache: 8000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+hicache: 36000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+--- kernels and context in server.log:
+      1 'attention_backend': 'fa3'
+      1 'context_length': 65536
+      1 'json_model_override_args': '{"rope_scaling":{"rope_type":"yarn","factor":4.0,"original_max_position_embeddings":32768},"max_position_embeddings":131072}'
+      1 max_total_num_tokens=99968
+=================== sglang_vanilla   2026-12-02T06:11:02Z   profile qwen3_14b (Qwen/Qwen3-14B)
+template loaded:  0   (want 0: stock template)
+device pool:      max_total_num_tokens=99968   (want 100000)
+weight kernel:    mem usage=27.57 GB   marlin lines: 0 (want 0 on SM90)
+profiled warning: 0   (want 0)
+--- run dir: 20261202_061102_hbm_lru_custom_L1100000_H160
+server http://127.0.0.1:30000, model Qwen/Qwen3-14B, backend openai, prompt 20000 tokens, salt 18ed5b07f7cd145a
+ok    cold       prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 1.177 s
+ok    warm       cached 19968 of 20000 (want all but one block of 64), TTFT 0.026 s against 1.177 s cold, first-token logprobs equal (largest difference 0.0193)
+ok    extend     prompt 22064, cached 19968 (want at least 19936), TTFT 0.167 s
+ok    gpu_evicted after 150,000 filler tokens (8 s): cached 0 (want 0: recomputed), TTFT 1.158 s against 1.177 s cold, first-token logprobs equal (largest difference 0.0)
+PASS: 4 of 4 checks passed
+sglang_vanilla: 8000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+sglang_vanilla: 36000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+--- kernels and context in server.log:
+      1 'attention_backend': 'fa3'
+      1 'context_length': 65536
+      1 'json_model_override_args': '{"rope_scaling":{"rope_type":"yarn","factor":4.0,"original_max_position_embeddings":32768},"max_position_embeddings":131072}'
+      1 max_total_num_tokens=99968
+=================== vllm_vanilla   2026-12-02T06:12:15Z   profile qwen3_14b (Qwen/Qwen3-14B)
+    s.__pydantic_validator__.validate_python(ArgsKwargs(args, kwargs), self_instance=s)
+pydantic_core._pydantic_core.ValidationError: 1 validation error for ModelConfig
+  Value error, User-specified max_model_len (65536) is greater than the derived max_model_len (max_position_embeddings=40960.0 or model_max_length=None in model's config.json). To allow overriding this maximum, set the env var VLLM_ALLOW_LONG_MAX_MODEL_LEN=1. VLLM_ALLOW_LONG_MAX_MODEL_LEN must be used with extreme caution. If the model uses relative position encoding (RoPE), positions exceeding derived_max_model_len lead to nan. If the model uses absolute position encoding, positions exceeding derived_max_model_len will cause a CUDA array out-of-bounds error. [type=value_error, input_value=ArgsKwargs((), {'model': ...nderer_num_workers': 1}), input_type=ArgsKwargs]
+    For further information visit https://errors.pydantic.dev/2.14/v/value_error
+BOOT FAILED
+=================== vllm_lmcache   2026-12-02T06:12:40Z   profile qwen3_14b (Qwen/Qwen3-14B)
+pydantic_core._pydantic_core.ValidationError: 1 validation error for ModelConfig
+  Value error, User-specified max_model_len (65536) is greater than the derived max_model_len (max_position_embeddings=40960.0 or model_max_length=None in model's config.json). To allow overriding this maximum, set the env var VLLM_ALLOW_LONG_MAX_MODEL_LEN=1. VLLM_ALLOW_LONG_MAX_MODEL_LEN must be used with extreme caution. If the model uses relative position encoding (RoPE), positions exceeding derived_max_model_len lead to nan. If the model uses absolute position encoding, positions exceeding derived_max_model_len will cause a CUDA array out-of-bounds error. [type=value_error, input_value=ArgsKwargs((), {'model': ...nderer_num_workers': 1}), input_type=ArgsKwargs]
+    For further information visit https://errors.pydantic.dev/2.14/v/value_error
+stopped: 20261202_061240_vllm_lmcache (pid 135413); port 30000 free; GPU used 0 MiB
+BOOT FAILED
+=================== continuum   2026-12-02T06:13:11Z   profile qwen3_14b (Qwen/Qwen3-14B)
+attention:        Using Flash Attention backend on V1 engine   (want Flash Attention; version 3 by VLLM_FLASH_ATTN_VERSION, not logged)
+MoE kernel:          (want the Triton fused_moe H200 config)
+policy:          'scheduling_policy': 'continuum'   (want continuum; absent when fcfs, vLLM's default)
+LMCache:          
+--- run dir: 20261202_061311_continuum_continuum
+server http://127.0.0.1:30000, model Qwen/Qwen3-14B, backend continuum, prompt 20000 tokens, salt 18ed5b29cfb366e0
+ok    cold       prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 1.236 s
+ok    warm       cached 19984 of 20000 (want all but one block of 64), TTFT 0.024 s against 1.236 s cold, first-token logprobs equal (largest difference 0.0412)
+ok    extend     prompt 22064, cached 20000 (want at least 19936), TTFT 0.166 s
+ok    gpu_evicted after 150,000 filler tokens (8 s): cached 0 (want 0: recomputed), TTFT 1.145 s against 1.236 s cold, first-token logprobs equal (largest difference 0.0)
+PASS: 4 of 4 checks passed
+continuum: 8000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+continuum: 36000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+--- kernels and context in server.log:
+      1 GPU KV cache size: 100,000 tokens
+      1 Using Flash Attention backend on V1 engine
+=================== continuum_lmcache   2026-12-02T06:14:37Z   profile qwen3_14b (Qwen/Qwen3-14B)
+attention:        Using Flash Attention backend on V1 engine   (want Flash Attention; version 3 by VLLM_FLASH_ATTN_VERSION, not logged)
+MoE kernel:          (want the Triton fused_moe H200 config)
+policy:          'scheduling_policy': 'continuum'   (want continuum; absent when fcfs, vLLM's default)
+LMCache:          LMCache INFO:[0m Initializing LRUCachePolicy [3m(lru.py:20:lmcache.v1.storage_backe
+--- run dir: 20261202_061437_continuum_continuum_lmcache
+server http://127.0.0.1:30000, model Qwen/Qwen3-14B, backend continuum, prompt 20000 tokens, salt 18ed5b38cf9a27ef
+ok    cold       prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 1.330 s
+ok    warm       cached 19999 of 20000 (want all but one block of 256), TTFT 0.027 s against 1.330 s cold, first-token logprobs equal (largest difference 0.0183)
+ok    extend     prompt 22064, cached 20000 (want at least 19744), TTFT 0.171 s
+ok    l1_cpu     after 150,000 filler tokens (9 s): cached 19999 of 20000 (want all but one block), TTFT 0.101 s against 0.027 s warm and 1.330 s cold, first-token logprobs against warm (19999 cached) equal (largest difference 0.0, tolerance 0.02)
+ok    l2_ssd     after 400,000 filler tokens (23 s): cached 19999 of 20000 (want all but one block), TTFT 4.344 s against 0.027 s warm and 1.330 s cold, first-token logprobs against warm (19999 cached) equal (largest difference 0.0, tolerance 0.02)
+PASS: 5 of 5 checks passed
+continuum_lmcache: 8000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+continuum_lmcache: 36000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+--- kernels and context in server.log:
+      1 GPU KV cache size: 100,000 tokens
+      1 Using Flash Attention backend on V1 engine
+=================== tokencake   2026-12-02T06:16:17Z   profile qwen3_14b (Qwen/Qwen3-14B)
+(APIServer pid=137941) pydantic_core._pydantic_core.ValidationError: 1 validation error for ModelConfig
+(APIServer pid=137941)   Value error, User-specified max_model_len (65536) is greater than the derived max_model_len (max_position_embeddings=40960.0 or model_max_length=None in model's config.json). To allow overriding this maximum, set the env var VLLM_ALLOW_LONG_MAX_MODEL_LEN=1. VLLM_ALLOW_LONG_MAX_MODEL_LEN must be used with extreme caution. If the model uses relative position encoding (RoPE), positions exceeding derived_max_model_len lead to nan. If the model uses absolute position encoding, positions exceeding derived_max_model_len will cause a CUDA array out-of-bounds error. [type=value_error, input_value=ArgsKwargs((), {'model': ...nderer_num_workers': 1}), input_type=ArgsKwargs]
+(APIServer pid=137941)     For further information visit https://errors.pydantic.dev/2.13/v/value_error
+stopped: 20261202_061617_tokencake_offload-agent (pid 137941); port 30000 free; GPU used 0 MiB
+BOOT FAILED
+--- rope probes across engines (control_no_yarn: our engine without the override, if probed):
+prompt 8000 tokens: largest logprob difference over shared top tokens (top token agrees?)
+           continuum vs continuum_lmcache  0.0  same top
+           continuum vs control_no_yarn    0.4644  same top (control)
+           continuum vs hicache            0.0501  same top
+           continuum vs ours               0.0501  same top
+           continuum vs ours_engine_main1f68 0.0501  same top
+           continuum vs sglang_vanilla     0.0501  same top
+   continuum_lmcache vs control_no_yarn    0.4644  same top (control)
+   continuum_lmcache vs hicache            0.0501  same top
+   continuum_lmcache vs ours               0.0501  same top
+   continuum_lmcache vs ours_engine_main1f68 0.0501  same top
+   continuum_lmcache vs sglang_vanilla     0.0501  same top
+     control_no_yarn vs hicache            0.4832  same top (control)
+     control_no_yarn vs ours               0.4832  same top (control)
+     control_no_yarn vs ours_engine_main1f68 0.4832  same top (control)
+     control_no_yarn vs sglang_vanilla     0.4832  same top (control)
+             hicache vs ours               0.0  same top
+             hicache vs ours_engine_main1f68 0.0  same top
+             hicache vs sglang_vanilla     0.0  same top
+                ours vs ours_engine_main1f68 0.0  same top
+                ours vs sglang_vanilla     0.0  same top
+  ours_engine_main1f68 vs sglang_vanilla     0.0  same top
+prompt 36000 tokens: largest logprob difference over shared top tokens (top token agrees?)
+           continuum vs continuum_lmcache  0.0  same top
+           continuum vs control_no_yarn    1.0963  same top (control)
+           continuum vs hicache            0.0518  same top
+           continuum vs ours               0.0518  same top
+           continuum vs ours_engine_main1f68 0.0518  same top
+           continuum vs sglang_vanilla     0.0518  same top
+   continuum_lmcache vs control_no_yarn    1.0963  same top (control)
+   continuum_lmcache vs hicache            0.0518  same top
+   continuum_lmcache vs ours               0.0518  same top
+   continuum_lmcache vs ours_engine_main1f68 0.0518  same top
+   continuum_lmcache vs sglang_vanilla     0.0518  same top
+     control_no_yarn vs hicache            1.0856  same top (control)
+     control_no_yarn vs ours               1.0856  same top (control)
+     control_no_yarn vs ours_engine_main1f68 1.0856  same top (control)
+     control_no_yarn vs sglang_vanilla     1.0856  same top (control)
+             hicache vs ours               0.0  same top
+             hicache vs ours_engine_main1f68 0.0  same top
+             hicache vs sglang_vanilla     0.0  same top
+                ours vs ours_engine_main1f68 0.0  same top
+                ours vs sglang_vanilla     0.0  same top
+  ours_engine_main1f68 vs sglang_vanilla     0.0  same top
+largest difference between engines: 0.0518
+smallest difference from the control: 0.4644
+PASS: the engines agree with each other at least twice as closely as with the control
+2026-12-02T06:16:35Z ALL CHECKS ENDED
+2026-12-02T06:18:25Z check_model.sh qwen3_14b: ours hicache vllm_vanilla vllm_lmcache tokencake continuum continuum_lmcache
+=================== ours   2026-12-02T06:18:25Z   profile qwen3_14b (Qwen/Qwen3-14B)
+retry interval:   'hicache_storage_prefetch_retry_poll_interval': 0   (want 0)
+read order:       'hicache_storage_read_order': 'deadline', 'hicache_storage_prefetch_pin_fraction': 0.3, srs banner 1 retry_poll_interval=0   (want deadline, pin 0.3, banner 1 retry_poll_interval=0)
+write policy:     'hicache_write_policy': 'write_through'   (want write_through)
+eviction policy:  'radix_eviction_policy': 'return_chance'   (want next_use)
+--- run dir: 20261202_061825_three_tier_wc_oracle_v2_nu_owned_custom_L1nat_H30
+server http://127.0.0.1:30000, model Qwen/Qwen3-14B, backend openai, prompt 20000 tokens, salt 18ed5b717c7d0935
+ok    cold       prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 1.425 s
+ok    warm       cached 19968 of 20000 (want all but one block of 64), TTFT 0.025 s against 1.425 s cold, first-token logprobs equal (largest difference 0.0235)
+ok    extend     prompt 22064, cached 19968 (want at least 19936), TTFT 0.170 s
+ok    host       after 150,000 filler tokens (8 s): cached 19968 of 20000 (want all but one block), TTFT 0.087 s against 0.025 s warm and 1.425 s cold, first-token logprobs against warm (19968 cached) equal (largest difference 0.0, tolerance 0.02); by tier {'device': 0, 'host': 19968, 'storage': 0}
+ok    ssd        after 400,000 filler tokens (22 s): cached 19968 of 20000 (want all but one block), TTFT 1.470 s against 0.025 s warm and 1.425 s cold, first-token logprobs against warm (19968 cached) equal (largest difference 0.0, tolerance 0.02); by tier {'device': 0, 'host': 0, 'storage': 19968}
+PASS: 5 of 5 checks passed
+ours: 8000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+ours: 36000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+--- kernels and context in server.log:
+      1 'attention_backend': 'fa3'
+      1 'context_length': 65536
+      1 'json_model_override_args': '{"rope_scaling":{"rope_type":"yarn","factor":4.0,"original_max_position_embeddings":32768},"max_position_embeddings":131072}'
+      1 max_total_num_tokens=99968
+=================== hicache   2026-12-02T06:21:11Z   profile qwen3_14b (Qwen/Qwen3-14B)
+L3 cleaner marks: high=90.0% low=80.0%   (want 90,80)
+re-query cap:     'hicache_storage_prefetch_retry_max_attempts': 8   (want 8)
+next-turn mode:   'hicache_storage_next_turn_prefetch': 'off', prefetcher banner 0   (want off, banner 0)
+retry interval:   'hicache_storage_prefetch_retry_poll_interval': 8   (want 8)
+--- run dir: 20261202_062111_three_tier_wc_custom_L1100000_H30
+server http://127.0.0.1:30000, model Qwen/Qwen3-14B, backend openai, prompt 20000 tokens, salt 18ed5b9832394888
+ok    cold       prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 1.434 s
+ok    warm       cached 19968 of 20000 (want all but one block of 64), TTFT 0.025 s against 1.434 s cold, first-token logprobs equal (largest difference 0.0225)
+ok    extend     prompt 22064, cached 19968 (want at least 19936), TTFT 0.169 s
+ok    host       after 150,000 filler tokens (8 s): cached 19968 of 20000 (want all but one block), TTFT 0.086 s against 0.025 s warm and 1.434 s cold, first-token logprobs against warm (19968 cached) equal (largest difference 0.0, tolerance 0.02); by tier {'device': 0, 'host': 19968, 'storage': 0}
+ok    ssd        after 400,000 filler tokens (22 s): cached 19968 of 20000 (want all but one block), TTFT 1.557 s against 0.025 s warm and 1.434 s cold, first-token logprobs against warm (19968 cached) equal (largest difference 0.0, tolerance 0.02); by tier {'device': 0, 'host': 0, 'storage': 19968}
+PASS: 5 of 5 checks passed
+hicache: 8000 tokens, cached 7936, 5 top logprobs, best 
+
+
+
+
+hicache: 36000 tokens, cached 24576, 5 top logprobs, best 
+
+
+
+
+--- kernels and context in server.log:
+      1 'attention_backend': 'fa3'
+      1 'context_length': 65536
+      1 'json_model_override_args': '{"rope_scaling":{"rope_type":"yarn","factor":4.0,"original_max_position_embeddings":32768},"max_position_embeddings":131072}'
+      1 max_total_num_tokens=99968
+=================== vllm_vanilla   2026-12-02T06:23:57Z   profile qwen3_14b (Qwen/Qwen3-14B)
+max concurrency:  Maximum concurrency for 65,536 tokens per request: 1.53x
+prefix caching:   enable_prefix_caching=True   (want True)
+attention:        Using AttentionBackendEnum.FLASH_ATTN backend,Using FlashAttention version 3   (want FLASH_ATTN, version 3)
+MoE kernel:          (want TRITON unless MOE_BACKEND=auto)
+--- run dir: 20261202_062357_vllm_vanilla
+server http://127.0.0.1:30000, model Qwen/Qwen3-14B, backend vllm, prompt 20000 tokens, salt 18ed5bd0b1275320
+ok    cold       prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 1.341 s
+ok    warm       cached 19984 of 20000 (want all but one block of 64), TTFT 0.040 s against 1.341 s cold, first-token logprobs equal (largest difference 0.051)
+ok    extend     prompt 22064, cached 20000 (want at least 19936), TTFT 0.172 s
+ok    gpu_evicted after 150,000 filler tokens (8 s): cached 0 (want 0: recomputed), TTFT 1.161 s against 1.341 s cold, first-token logprobs equal (largest difference 0.0)
+PASS: 4 of 4 checks passed
+vllm_vanilla: 8000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+vllm_vanilla: 36000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+--- kernels and context in server.log:
+      1 GPU KV cache size: 100,000 tokens
+      1 Using AttentionBackendEnum.FLASH_ATTN backend
+      1 Using FlashAttention version 3
+=================== vllm_lmcache   2026-12-02T06:26:34Z   profile qwen3_14b (Qwen/Qwen3-14B)
+MoE kernel:          (want TRITON unless MOE_BACKEND=auto)
+connector:       kv_connector_module_path='lmcache.integration.vllm.lmcache_mp_connector'   (want lmcache.integration.vllm.lmcache_mp_connector unless CONNECTOR=bundled)
+LMCache L1:       now total is 28672 MB / 28672 MB   (want / 28610 MB: L1 pins memory as it grows)
+LMCache L2:       Created FS native L2 adapter: /mnt/ssd/baselines/lmcache (workers=4, odirect=True
+--- run dir: 20261202_062634_vllm_lmcache
+server http://127.0.0.1:30000, model Qwen/Qwen3-14B, backend vllm, prompt 20000 tokens, salt 18ed5bfb45f97ecd
+ok    cold       prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 1.367 s
+ok    warm       cached 19984 of 20000 (want all but one block of 256), TTFT 0.048 s against 1.367 s cold, first-token logprobs equal (largest difference 0.0757)
+ok    extend     prompt 22064, cached 20000 (want at least 19744), TTFT 0.181 s
+      l1_cpu: metrics moved by the checked request: {'lmcache_mp_l2_load_completed_requests_total{l2_name="fs_native"}': 1.0, 'lmcache_mp_lookup_hit_l2_tokens_total{cache_salt="",model_name="Qwen/Qwen3-14B"}': 19968.0}
+ok    l1_cpu     after 150,000 filler tokens (10 s): cached 19968 of 20000 (want all but one block), TTFT 2.548 s against 0.048 s warm and 1.367 s cold, first-token logprobs against warm (19984 cached) equal (largest difference 0.0856, tolerance 0.25)
+      l2_ssd: metrics moved by the checked request: {'lmcache_mp_l2_load_completed_requests_total{l2_name="fs_native"}': 1.0, 'lmcache_mp_lookup_hit_l2_tokens_total{cache_salt="",model_name="Qwen/Qwen3-14B"}': 19968.0}
+ok    l2_ssd     after 400,000 filler tokens (30 s): cached 19968 of 20000 (want all but one block), TTFT 2.734 s against 0.048 s warm and 1.367 s cold, first-token logprobs against l1_cpu (19968 cached) equal (largest difference 0.0, tolerance 0.02)
+PASS: 5 of 5 checks passed
+vllm_lmcache: 8000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+vllm_lmcache: 36000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+--- kernels and context in server.log:
+      1 GPU KV cache size: 100,000 tokens
+      1 Using AttentionBackendEnum.FLASH_ATTN backend
+      1 Using FlashAttention version 3
+=================== tokencake   2026-12-02T06:30:18Z   profile qwen3_14b (Qwen/Qwen3-14B)
+attention:        Using AttentionBackendEnum.FLASH_ATTN backend,Using FlashAttention version 3   (want FLASH_ATTN, version 3)
+MoE kernel:          (want TRITON unless MOE_BACKEND=auto)
+TokenCake:        additional_config': {'tokencake': {}, TokenCakeConnector   (want {'tokencake': {} in offload-agent mode, and the connector when it offloads)
+events route:     400   (want 400: the route exists and rejects an empty event)
+--- run dir: 20261202_063018_tokencake_offload-agent
+server http://127.0.0.1:30000, model Qwen/Qwen3-14B, backend tokencake, prompt 20000 tokens, salt 18ed5c1c91d4f591
+ok    cold       prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 1.171 s
+ok    warm       cached 19984 of 20000 (want all but one block of 64), TTFT 0.042 s against 1.171 s cold, first-token logprobs equal (largest difference 0.0251)
+ok    extend     prompt 22064, cached 20000 (want at least 19936), TTFT 0.177 s
+ok    gpu_evicted after 150,000 filler tokens (8 s): cached 0 (want 0: recomputed), TTFT 1.158 s against 1.171 s cold, first-token logprobs equal (largest difference 0.0)
+PASS: 4 of 4 checks passed
+tokencake: 8000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+tokencake: 36000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+--- kernels and context in server.log:
+      1 GPU KV cache size: 100,000 tokens
+      1 Using AttentionBackendEnum.FLASH_ATTN backend
+      1 Using FlashAttention version 3
+=================== continuum   2026-12-02T06:32:04Z   profile qwen3_14b (Qwen/Qwen3-14B)
+attention:        Using Flash Attention backend on V1 engine   (want Flash Attention; version 3 by VLLM_FLASH_ATTN_VERSION, not logged)
+MoE kernel:          (want the Triton fused_moe H200 config)
+policy:          'scheduling_policy': 'continuum'   (want continuum; absent when fcfs, vLLM's default)
+LMCache:          
+--- run dir: 20261202_063205_continuum_continuum
+server http://127.0.0.1:30000, model Qwen/Qwen3-14B, backend continuum, prompt 20000 tokens, salt 18ed5c2d0fbc72ab
+ok    cold       prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 1.239 s
+ok    warm       cached 19984 of 20000 (want all but one block of 64), TTFT 0.030 s against 1.239 s cold, first-token logprobs equal (largest difference 0.0329)
+ok    extend     prompt 22064, cached 20000 (want at least 19936), TTFT 0.172 s
+ok    gpu_evicted after 150,000 filler tokens (8 s): cached 0 (want 0: recomputed), TTFT 1.150 s against 1.239 s cold, first-token logprobs equal (largest difference 0.0)
+PASS: 4 of 4 checks passed
+continuum: 8000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+continuum: 36000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+--- kernels and context in server.log:
+      1 GPU KV cache size: 100,000 tokens
+      1 Using Flash Attention backend on V1 engine
+=================== continuum_lmcache   2026-12-02T06:33:11Z   profile qwen3_14b (Qwen/Qwen3-14B)
+attention:        Using Flash Attention backend on V1 engine   (want Flash Attention; version 3 by VLLM_FLASH_ATTN_VERSION, not logged)
+MoE kernel:          (want the Triton fused_moe H200 config)
+policy:          'scheduling_policy': 'continuum'   (want continuum; absent when fcfs, vLLM's default)
+LMCache:          LMCache INFO:[0m Initializing LRUCachePolicy [3m(lru.py:20:lmcache.v1.storage_backe
+--- run dir: 20261202_063311_continuum_continuum_lmcache
+server http://127.0.0.1:30000, model Qwen/Qwen3-14B, backend continuum, prompt 20000 tokens, salt 18ed5c3dfe1b9433
+ok    cold       prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 1.341 s
+ok    warm       cached 19999 of 20000 (want all but one block of 256), TTFT 0.032 s against 1.341 s cold, first-token logprobs equal (largest difference 0.0201)
+ok    extend     prompt 22064, cached 20000 (want at least 19744), TTFT 0.202 s
+ok    l1_cpu     after 150,000 filler tokens (9 s): cached 19999 of 20000 (want all but one block), TTFT 0.100 s against 0.032 s warm and 1.341 s cold, first-token logprobs against warm (19999 cached) equal (largest difference 0.0, tolerance 0.02)
+ok    l2_ssd     after 400,000 filler tokens (23 s): cached 19999 of 20000 (want all but one block), TTFT 5.258 s against 0.032 s warm and 1.341 s cold, first-token logprobs against warm (19999 cached) equal (largest difference 0.0, tolerance 0.02)
+PASS: 5 of 5 checks passed
+continuum_lmcache: 8000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+continuum_lmcache: 36000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+--- kernels and context in server.log:
+      1 GPU KV cache size: 100,000 tokens
+      1 Using Flash Attention backend on V1 engine
+--- rope probes across engines (control_no_yarn: our engine without the override, if probed):
+prompt 8000 tokens: largest logprob difference over shared top tokens (top token agrees?)
+           continuum vs continuum_lmcache  0.0  same top
+           continuum vs control_no_yarn    0.4644  same top (control)
+           continuum vs hicache            0.0546  same top
+           continuum vs ours               0.0501  same top
+           continuum vs ours_engine_main1f68 0.0501  same top
+           continuum vs sglang_vanilla     0.0501  same top
+           continuum vs tokencake          0.0591  same top
+           continuum vs vllm_lmcache       0.0633  same top
+           continuum vs vllm_vanilla       0.0633  same top
+   continuum_lmcache vs control_no_yarn    0.4644  same top (control)
+   continuum_lmcache vs hicache            0.0546  same top
+   continuum_lmcache vs ours               0.0501  same top
+   continuum_lmcache vs ours_engine_main1f68 0.0501  same top
+   continuum_lmcache vs sglang_vanilla     0.0501  same top
+   continuum_lmcache vs tokencake          0.0591  same top
+   continuum_lmcache vs vllm_lmcache       0.0633  same top
+   continuum_lmcache vs vllm_vanilla       0.0633  same top
+     control_no_yarn vs hicache            0.4566  same top (control)
+     control_no_yarn vs ours               0.4832  same top (control)
+     control_no_yarn vs ours_engine_main1f68 0.4832  same top (control)
+     control_no_yarn vs sglang_vanilla     0.4832  same top (control)
+     control_no_yarn vs tokencake          0.4521  same top (control)
+     control_no_yarn vs vllm_lmcache       0.4808  same top (control)
+     control_no_yarn vs vllm_vanilla       0.4808  same top (control)
+             hicache vs ours               0.0422  same top
+             hicache vs ours_engine_main1f68 0.0422  same top
+             hicache vs sglang_vanilla     0.0422  same top
+             hicache vs tokencake          0.0201  same top
+             hicache vs vllm_lmcache       0.0555  same top
+             hicache vs vllm_vanilla       0.0555  same top
+                ours vs ours_engine_main1f68 0.0  same top
+                ours vs sglang_vanilla     0.0  same top
+                ours vs tokencake          0.0467  same top
+                ours vs vllm_lmcache       0.0133  same top
+                ours vs vllm_vanilla       0.0133  same top
+  ours_engine_main1f68 vs sglang_vanilla     0.0  same top
+  ours_engine_main1f68 vs tokencake          0.0467  same top
+  ours_engine_main1f68 vs vllm_lmcache       0.0133  same top
+  ours_engine_main1f68 vs vllm_vanilla       0.0133  same top
+      sglang_vanilla vs tokencake          0.0467  same top
+      sglang_vanilla vs vllm_lmcache       0.0133  same top
+      sglang_vanilla vs vllm_vanilla       0.0133  same top
+           tokencake vs vllm_lmcache       0.06  same top
+           tokencake vs vllm_vanilla       0.06  same top
+        vllm_lmcache vs vllm_vanilla       0.0  same top
+prompt 36000 tokens: largest logprob difference over shared top tokens (top token agrees?)
+           continuum vs continuum_lmcache  0.0  same top
+           continuum vs control_no_yarn    1.0963  same top (control)
+           continuum vs hicache            0.0518  same top
+           continuum vs ours               0.0518  same top
+           continuum vs ours_engine_main1f68 0.0518  same top
+           continuum vs sglang_vanilla     0.0518  same top
+           continuum vs tokencake          0.0469  same top
+           continuum vs vllm_lmcache       0.0361  same top
+           continuum vs vllm_vanilla       0.0361  same top
+   continuum_lmcache vs control_no_yarn    1.0963  same top (control)
+   continuum_lmcache vs hicache            0.0518  same top
+   continuum_lmcache vs ours               0.0518  same top
+   continuum_lmcache vs ours_engine_main1f68 0.0518  same top
+   continuum_lmcache vs sglang_vanilla     0.0518  same top
+   continuum_lmcache vs tokencake          0.0469  same top
+   continuum_lmcache vs vllm_lmcache       0.0361  same top
+   continuum_lmcache vs vllm_vanilla       0.0361  same top
+     control_no_yarn vs hicache            1.0856  same top (control)
+     control_no_yarn vs ours               1.0856  same top (control)
+     control_no_yarn vs ours_engine_main1f68 1.0856  same top (control)
+     control_no_yarn vs sglang_vanilla     1.0856  same top (control)
+     control_no_yarn vs tokencake          1.1432  same top (control)
+     control_no_yarn vs vllm_lmcache       1.1323  same top (control)
+     control_no_yarn vs vllm_vanilla       1.1323  same top (control)
+             hicache vs ours               0.0  same top
+             hicache vs ours_engine_main1f68 0.0  same top
+             hicache vs sglang_vanilla     0.0  same top
+             hicache vs tokencake          0.0674  same top
+             hicache vs vllm_lmcache       0.0626  same top
+             hicache vs vllm_vanilla       0.0626  same top
+                ours vs ours_engine_main1f68 0.0  same top
+                ours vs sglang_vanilla     0.0  same top
+                ours vs tokencake          0.0674  same top
+                ours vs vllm_lmcache       0.0626  same top
+                ours vs vllm_vanilla       0.0626  same top
+  ours_engine_main1f68 vs sglang_vanilla     0.0  same top
+  ours_engine_main1f68 vs tokencake          0.0674  same top
+  ours_engine_main1f68 vs vllm_lmcache       0.0626  same top
+  ours_engine_main1f68 vs vllm_vanilla       0.0626  same top
+      sglang_vanilla vs tokencake          0.0674  same top
+      sglang_vanilla vs vllm_lmcache       0.0626  same top
+      sglang_vanilla vs vllm_vanilla       0.0626  same top
+           tokencake vs vllm_lmcache       0.0264  same top
+           tokencake vs vllm_vanilla       0.0264  same top
+        vllm_lmcache vs vllm_vanilla       0.0  same top
+largest difference between engines: 0.0674
+smallest difference from the control: 0.4521
+PASS: the engines agree with each other at least twice as closely as with the control
+2026-12-02T06:35:02Z ALL CHECKS ENDED

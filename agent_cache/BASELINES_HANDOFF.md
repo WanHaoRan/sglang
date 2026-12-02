@@ -5,19 +5,22 @@ records, the scripts and the box. Corrected the same day for the requests Contin
 stopped (§0 to §6). The author's plan for a fixed-workload rerun was added on 2026-12-01 (the header, §0, §1's
 caveats, §2, §3, §4.2 and §5). The same day, an audit of the baselines settled why vLLM + LMCache trails. It also made
 TokenCake's tier size a TODO, beside one for TokenCake's MoE kernel; both TODOs are in `baselines/TODOS.md`. This
-file's header, §0, §1, §2 and §5 were updated for it.
+file's header, §0, §1, §2 and §5 were updated for it. Later on 2026-12-01 the author froze the baselines: every
+system runs our arms' kernels (FlashAttention 3, Triton fused MoE) in one default configuration, untuned
+(`baselines/FROZEN.md`). Only TokenCake's kernel changed, so its campaign 30 arm needs a rerun at the frozen
+configuration; TODOS.md's timing check and larger tier are dropped. That rerun ran the same evening (2026-12-01,
+GPU-dfe98332) and replaced campaign 30's TokenCake arm in the record, the figures and this file (§1, §5).
 
 Six baseline arms run under our trace replay: stock vLLM, vLLM + LMCache, TokenCake and Continuum (GPU only and
 with LMCache) from their official code, and stock SGLang on this fork's engine (§1, caveats). Campaign 30 ran them for
 2 h at campaign 34's setting, on the same users and requests as our arms. The comparison is done, recorded, verified and drawn. What is
 left:
-- two open questions, both in §5: why TokenCake's 219 stall notifications were answered 404, and how long
+- one open question in §5 (TokenCake's 404s were explained on 2026-12-01: its own lifecycle expiry): how long
   Continuum's unanswered requests really waited;
-- TokenCake's two TODOs, its MoE kernel and its CPU tier (`baselines/TODOS.md`);
-- two decisions for the author, also in §5: whether to put compare_arms.py into git, and whether to update the stale
-  copies of the old Continuum numbers in the report doc, its figures and the deck;
+- one decision for the author, also in §5: whether to put compare_arms.py into git (the report doc, its figures and
+  the deck's standings slide were brought up to date on 2026-12-01, §5);
 - a TraceLab campaign, prepared but not run;
-- a rerun the author plans, in which every system finishes the same 768 users (§5). The 4,916 requests every arm sent
+- a rerun the author plans, in which every system finishes the same 768 users (§5). The 4,945 requests every arm sent
   come mostly from the start of our runs, while most of our arms' prefixes were still on the GPU;
 - a few caveats;
 - uncommitted files for the author to commit (§3).
@@ -35,9 +38,9 @@ Paths are under `/home/wanhr/sglang/agent_cache/` unless they start with `/`. In
 | 4 | Check the paired numbers against the record | §4.3 | under 1 min | no |
 | 5 | Re-run one baseline arm (only to test a change) | §4.4 | about 2 h 5 min an arm (measured) | yes |
 | 6 | Campaign 31, TraceLab: update its queue, then run it | §4.5 | about 12.5 h (derived: 6 arms x 2 h 5 min) | yes |
-| 7 | The open questions (TokenCake's 404s, how long Continuum's unanswered requests waited) and the stale copies of the old Continuum numbers | §5 | none yet | none yet |
+| 7 | The open question: how long Continuum's unanswered requests waited (the client now logs first tokens; TokenCake's 404s are explained) | §5 | none yet | none yet |
 | 8 | A fixed-workload rerun: every system finishes the same 768 users (the author's plan; needs a client change first) | §5 | more than 50 h for the nine systems (estimate) | yes |
-| 9 | TokenCake's MoE kernel and CPU tier: two short checks, then one rerun with what they support | `baselines/TODOS.md` | about 20 min of checks (estimate), then about 2 h 5 min (measured for campaign 30's arms) | yes |
+| 9 | TokenCake at the frozen configuration (Triton MoE): one rerun | `baselines/FROZEN.md`, `baselines/TODOS.md` §3.1 | done 2026-12-01 (2 h 4 min); it replaced campaign 30's TokenCake arm | yes |
 
 ## 1. Where things stand
 
@@ -69,7 +72,7 @@ before the cut only the two Continuum arms have such requests (§5).
 | vLLM 0.33.0 + LMCache 0.5.7.post1 | 11,103 | 31.37 s | +25.24 s [+22.55, +27.99] |
 | SGLang + HiCache (campaign 34 `hicache`; this fork's engine, see caveats) | 9,967 | 31.88 s | +26.71 s [+23.52, +30.28] |
 | Continuum + LMCache 0.3.6 | 10,103 sent, 10,082 recorded | at least 39.99 s (records: 37.90 s) | at least +35.01 s [+30.34, +40.56] (records: +32.95 s [+28.53, +37.98]) |
-| TokenCake (CPU tier 120 GiB, no disk) | 7,501 | 57.94 s | +54.80 s [+49.18, +60.40] |
+| TokenCake (CPU tier 120 GiB, no disk; Triton MoE, rerun 2026-12-01) | 8,233 | 50.10 s | +46.57 s [+41.88, +51.27] |
 | SGLang, GPU only (`hbm_lru`, FA3) | 6,762 | 68.61 s | +65.56 s [+60.30, +70.87] |
 | vLLM 0.33.0, GPU only | 6,775 | 68.73 s | +65.68 s [+60.49, +70.63] |
 | Continuum, GPU only | 5,350 sent, 5,278 recorded | at least 92.81 s (records: 65.84 s) | at least +91.07 s [+75.76, +111.10] (records: +64.21 s [+53.00, +78.12]) |
@@ -101,7 +104,7 @@ What the numbers say:
 - **The baselines group by tier.**
   - Of campaign 30's six systems, the two with a disk tier deliver 99.5 % and 99.7 % of the history. Ours deliver
     99.6 % (the four rules) and 99.8 % (the unified design).
-  - TokenCake, with a CPU tier only, delivers 55 %.
+  - TokenCake, with a CPU tier only, delivers 56 %.
   - The three GPU-only systems deliver 20 to 38 %.
   - SGLang + HiCache has a disk tier too but delivers 71 %: its 8-lookup prefetch budget loses history (campaign 34's
     record).
@@ -117,8 +120,8 @@ What the numbers say:
   wait in LMCache's SSD prefetch queue.
 - **Continuum serves started streams first and starves new ones.** On its own requests its median is the lowest of
   all, 1.4 s, while users' first requests wait at least 1,643 s on average (GPU only) and 751 s with LMCache. It is
-  not faster than ours on returning requests: on the 4,916 requests every arm sent before the cut, their mean is
-  3.83 s (GPU only) and 3.67 s (LMCache) against 1.34 s for the four rules, their median 1.25 and 0.62 s against
+  not faster than ours on returning requests: on the 4,945 requests every arm sent before the cut, their mean is
+  3.82 s (GPU only) and 3.66 s (LMCache) against 1.38 s for the four rules, their median 1.25 and 0.62 s against
   0.10 s (`results/compare_c30_baselines/common_requests.csv`).
   - Its means count every request sent. 68 requests sent before the cut (21 with LMCache) had no answer when the
     client stopped: 67 of them (all 21 with LMCache) left no client record and Continuum's scheduler log places them,
@@ -138,8 +141,8 @@ Caveats that every reader of these numbers must hear:
 - **Continuum's numbers are lower bounds** (§5): its unanswered requests count with their wait until the client
   stopped, or until Continuum first admitted them, and the one first request the client gave up on at its 3,600 s read
   timeout counts at 3,600 s.
-- **The 4,916 requests every arm sent come mostly from the start of our runs** (§5).
-  - They are the early part of the first 288 users' sessions: 4,916 of the 7,987 requests the four rules answered for
+- **The 4,945 requests every arm sent come mostly from the start of our runs** (§5).
+  - They are the early part of the first 288 users' sessions: 4,945 of the 7,987 requests the four rules answered for
     those users.
   - Our arms sent half of them by minute 19, GPU-only Continuum by minute 41
     (`results/compare_c30_baselines/common_requests.csv`).
@@ -154,10 +157,10 @@ Caveats that every reader of these numbers must hear:
     first request was answered.
   - Slower arms keep sessions open longer, so fewer users get in and fewer requests are sent before the cut. The
     request counts are not dropped requests.
-- **The arms ran on four H200 units.**
+- **The arms ran on five H200 units.**
   - Campaign 34's `ec_full` ran on GPU-0f61782e.
   - SGLang + HiCache and stock SGLang ran on GPU-36746535.
-  - The five vLLM-based arms ran on GPU-42ffbe53.
+  - Four vLLM-based arms ran on GPU-42ffbe53, and TokenCake's rerun on GPU-dfe98332, not compared with the others.
   - The unified design ran on GPU-b1c6de25.
   The checks behind comparing across units:
   - SGLang's median cold prefill and decode time per token agree within 0.7 % between the first two units
@@ -170,8 +173,11 @@ Caveats that every reader of these numbers must hear:
   - This is the author's decision ("no need to fix it").
   - vLLM 0.22 pins the tier as one tensor, and torch rounds a pinned request up to a power of two, which would ask for
     256 GiB of the host's 196 GiB.
-  - A 128 GiB tier should take the same pinned allocation and hold 6.7 % more (derived, untested). On 2026-12-01 the
-    author added it as a TODO, with TokenCake's MoE kernel (`baselines/TODOS.md`; §5).
+  - A 128 GiB tier should take the same pinned allocation and hold 6.7 % more (derived, untested). The frozen
+    configuration keeps 120 GiB: the baselines are not tuned (`baselines/FROZEN.md`).
+- **Campaign 30's TokenCake ran vLLM 0.22's FlashInfer CUTLASS MoE**; every other system ran Triton fused MoE.
+  Since 2026-12-01 its start script pins Triton (`baselines/FROZEN.md`), so its campaign 30 arm is not the frozen
+  configuration until it is rerun. Every system ran FlashAttention 3.
 - **SGLang + HiCache and stock SGLang are this fork's engine** (`frozen/engine_fa3fix_20261122`), not upstream code.
   - HiCache ran with campaign 34's four engine-fix switches on: two on SSD writes, a read hold on the write backlog and
     a read retry (`results/campaign34/DECISIONS.md`). They are off by default. On HiCache they act on the write path,
@@ -201,9 +207,9 @@ This section is the map.
 | `results/compare_c30_baselines/` | Figures in the campaign style, with both our designs; `common_requests.png` puts every arm on the same requests; README there | yes, all but `*.pdf`; the 2026-11-30 redraw not yet (§3) |
 | `scripts/c30_baseline_figures.py` | Draws that folder | yes; the 2026-11-30 rewrite not yet (§3) |
 | `scripts/c30_records.py` | What the figure script and `all_sent.py` read: every request each client sent, with Continuum's unanswered ones placed from its scheduler log; stands in for the three `frozen/` scripts below | not yet: untracked (§3) |
-| `scripts/c30_tiers_and_load.py` | Prints §5's numbers for the fixed-workload rerun: where the SGLang-based arms' returning requests found their prefix (on the 4,916 requests every arm sent, and on the rest of each run); how far each arm's pairs with the four rules reach; the seeded arrival schedule; each arm's users in session and sessions finished; the hours to finish 768 users. `cd /home/wanhr/sglang/agent_cache/scripts && ../baselines/tokencake/.venv/bin/python -B c30_tiers_and_load.py` (ignore any `findfont` lines); any Python with matplotlib and numpy does, as for §4.2. No GPU; 16 s on the author's laptop (measured 2026-12-01) | not yet: untracked (§3) |
-| `results/campaign30/figs/` | The two figures of the report doc, drawn 2026-11-25 from the client's records only: their Continuum numbers are the old ones (§5) | yes, except `*.pdf` |
-| Doc "KV Cache Tiering vs Baselines" | The report for others, written 2026-11-25 before the unified design ran: campaign 30 against campaign 34, so its "ours" is the four rules and it has no unified-design row; its Continuum numbers are the old records-only ones (§5): https://claude.ai/artifact/9NEdRRREvmJ1bmXKdPPc1L | claude.ai |
+| `scripts/c30_tiers_and_load.py` | Prints §5's numbers for the fixed-workload rerun: where the SGLang-based arms' returning requests found their prefix (on the 4,945 requests every arm sent, and on the rest of each run); how far each arm's pairs with the four rules reach; the seeded arrival schedule; each arm's users in session and sessions finished; the hours to finish 768 users. `cd /home/wanhr/sglang/agent_cache/scripts && ../baselines/tokencake/.venv/bin/python -B c30_tiers_and_load.py` (ignore any `findfont` lines); any Python with matplotlib and numpy does, as for §4.2. No GPU; 16 s on the author's laptop (measured 2026-12-01) | not yet: untracked (§3) |
+| `results/campaign30/figs/` | Static copies of the report doc's two charts (`report_figures.py`, a port of the doc's widgets), redrawn 2026-12-01 with TokenCake's rerun and Continuum's lower bounds over every request sent (§5) | yes, except `*.pdf` |
+| Doc "KV Cache Tiering vs Baselines" | The report for others, written 2026-11-25 before the unified design ran: campaign 30 against campaign 34, so its "ours" is the four rules and it has no unified-design row; updated 2026-12-01 to TokenCake's rerun and to Continuum's lower bounds over every request sent (§5): https://claude.ai/artifact/9NEdRRREvmJ1bmXKdPPc1L | claude.ai |
 | `results/campaign31/` | TraceLab: `settings.env`, `queue.txt` and the harness cache `checks/tree_systems.json`; not launched (§4.5) | yes |
 | `results/<run>/` | One folder per arm: `server.log`, `programs_*/client.jsonl`, the systems' metric dumps | yes; some files as `.xz` (§7) |
 | `data/converted/freeinference_16w.programs.jsonl.gz` (662 MB), `data/converted/tracelab_v0.0.2.programs.jsonl.gz` (19 MB) | The traces of campaigns 30 and 31. `run_baselines.sh` stops without them | no: `data/` is ignored |
@@ -380,8 +386,10 @@ D=$(mktemp -d) && cp -r /home/wanhr/sglang/agent_cache/results/campaign30/checks
 # host: the vLLM + LMCache pair in the record
 grep '^ec_full  *vllm_lmcache ' /home/wanhr/sglang/agent_cache/results/campaign30/checks/vs_c34/compare_arms.out
 ```
--> prints one line reading `ec_full vllm_lmcache | 11103 481 | 6.13 31.37 | +25.24 [+22.55, +27.99] | 14.7%`
-(column spacing aside).
+-> prints one line reading `ec_full vllm_lmcache | 11103 481 | 6.13 31.37 | +25.24 [+22.52, +28.11] | 14.7%`
+(column spacing aside). Since TokenCake's rerun (2026-12-01) the interval differs from the record's [+22.55, +27.99]:
+the record keeps the 2026-11-25 draws for the pairs without TokenCake (`compare_arms.superseded_1125.out` beside it),
+and the re-pair moved 38 of those 45 intervals by up to 1.04 s, with the same counts and means.
 
 **Expected result:** the copy's output equals the record's.
 **If it differs:**
@@ -548,15 +556,15 @@ Campaign 31's `settings.env` equals campaign 33's (checked 2026-11-30).
 
 Each item gives what is known and what would settle it. None has been worked on beyond what is written here.
 
-- **The 4,916 requests every arm sent come mostly from the start of our runs, so the author plans a fixed-workload
+- **The 4,945 requests every arm sent come mostly from the start of our runs, so the author plans a fixed-workload
   rerun** (2026-12-01; not prepared).
   - **What is known**, measured 2026-12-01 by `scripts/c30_tiers_and_load.py`:
     - The script reads the client records, plus both Continuum arms' scheduler logs for their unanswered requests,
       as §1 does. It uses `timeline.py`'s tier rule; its whole-run shares equal `compare.csv`'s.
-    - The 4,916 requests every arm sent before the cut (§1's Continuum bullet, `common_requests.png`) are the early
+    - The 4,945 requests every arm sent before the cut (§1's Continuum bullet, `common_requests.png`) are the early
       part of the first 288 users' sessions; the four rules answered 7,987 requests for those users.
     - Our arms sent half of them by minute 19, GPU-only Continuum by minute 41 (`common_requests.csv`).
-    - Of the four rules' 4,623 returning requests among them:
+    - Of the four rules' 4,652 returning requests among them:
       - 61 % found their prefix on the GPU, 32 % in host memory and 5 % on the SSD, and 2 % were recomputed (under
         half of the prompt cached);
       - over the rest of its run, the shares are 2 %, 79 %, 18 % and 2 %;
@@ -566,7 +574,7 @@ Each item gives what is known and what would settle it. None has been worked on 
     - §1's pairs with a single baseline reach further into the run. The share of the four rules' pairs sent after
       minute 40 is:
       - 42 to 48 % with SGLang + HiCache, vLLM + LMCache and Continuum + LMCache;
-      - 27 % with TokenCake;
+      - 32 % with TokenCake;
       - 6 to 20 % with the GPU-only systems.
     - The vLLM-based servers do not report the tier.
   - **The plan:** every system replays the first 768 users of campaign 30's seeded order on the same arrival
@@ -641,7 +649,7 @@ Each item gives what is known and what would settle it. None has been worked on 
     hour (campaign 30, 34 or 40):
     - about 2.7 to 2.8 h for each of our arms;
     - 4.3 h (Continuum + LMCache) to about 9.5 h (GPU-only Continuum) for each baseline;
-    - about 44 h for the seven baselines, 22 h of it on the three GPU-only ones;
+    - about 43 h for the seven baselines, 22 h of it on the three GPU-only ones;
     - plus about 5 min an arm to boot (§4.4).
 
     The formula is low because it ignores how long the last users' sessions run.
@@ -686,20 +694,22 @@ Each item gives what is known and what would settle it. None has been worked on 
     without the disk tier (`baselines/TODOS.md` §4).
   - **The GPU unit, the other candidate, does not explain the gap.**
     - From minute 35 the arm used 45 % of its pool while its waiting requests were deferred on LMCache.
-    - The four other vLLM-based arms filled 95 to 97 % of the pool on the same unit.
+    - The four other vLLM-based arms filled 95 to 97 % of the pool, three of them on the same unit (TokenCake's rerun
+      ran on another; `results/compare_c30_baselines/stats_*.csv`).
     - The unit's 13 to 16 % higher mean cold prefill (§1, caveats) still applies to its absolute numbers.
   - **Stale copies:** the record's open item (`results/campaign30/DECISIONS.md`, "Open after campaign 30") and
     `results/compare_c30_baselines/README.txt` still give the old lead. Updating them is the author's call.
-- **TokenCake's 219 stall notifications answered 404** (of 15,163; 219 lifecycles marked "unknown"). Not looked into.
-- **TokenCake's tier size: a TODO since 2026-12-01** (`baselines/TODOS.md` §2).
+- **TokenCake's 235 stall notifications answered 404** (of 16,577): explained 2026-12-01. TokenCake expires a stalled
+  lifecycle at max(60 s, 4 x its predicted stall) and deletes it 60 s later; a `stall_finished` after a longer human wait
+  finds no record. Its own rule, not a client fault (`evaluations/EVAL_PLAN.md` §2.1).
+- **TokenCake's tier size: settled 2026-12-01, kept at 120 GiB** (`baselines/FROZEN.md`; `baselines/TODOS.md` §2).
   - **Why 120 GiB:** vLLM 0.22 pins the tier as one tensor, and torch rounds a pinned request up to a power of two
     (§1, caveats; §6). On 2026-11-21 a 122 GiB allocation worked and a 130 GiB one failed; 128 GiB was not tried.
-  - **The TODO:** a 128 GiB tier should take the same 2^37-byte allocation and hold 6.7 % more (derived, untested).
-    - `baselines/TODOS.md` §2.1 checks that it boots.
-    - §3.1 there reruns TokenCake with it if §2.1 passes, and with Triton MoE if its §1.2 finds Triton faster. If
-      Triton is no faster, the author decides whether the tier alone is worth a 2 h arm.
+  - **Not taken:** a 128 GiB tier should take the same 2^37-byte allocation and hold 6.7 % more (derived,
+    untested), but the frozen configuration does not tune the baselines. TokenCake's rerun (`baselines/TODOS.md`
+    §3.1) changes only its MoE kernel, to Triton.
   - **160 GB** would need a change to vLLM's allocator, which would no longer be the released code.
-  - **The tier was likely a real limit.** TokenCake delivered only 55 % of the history (§1).
+  - **The tier was likely a real limit.** TokenCake delivered only 56 % of the history (§1).
     - In the run it was written 33.9 times over: 4.369e12 B from GPU to CPU, against 120 GiB
       (`results/20261124_183305_tokencake_offload-agent/metrics_end_vllm.txt`, measured 2026-12-01).
     - Its benefit test's 0 `cpu_capacity` counts only retained blocks, so it never showed that the tier sufficed.
@@ -721,18 +731,16 @@ Each item gives what is known and what would settle it. None has been worked on 
   because `scripts/c30_records.py` stands in for them. The traces live only in `data/`. Copying compare_arms.py into
   `scripts/` would let a fresh clone reproduce the record's tables after two edits: it takes `agent_cache` to be three
   folders above its own file, and `update_compare.sh` calls it by its `frozen/` path. That is the author's call.
-- **Copies of the old Continuum numbers.** Three places made before 2026-11-30 still give Continuum's records-only
-  gaps. Those given as bounds ("or more", "at least") still hold but are loose against §1; the deck slide's notes
-  also state two plain values that no longer hold (below). Updating them is the author's call.
-  - The report doc (§2): its table's "37.9 or more" and "65.8 or more", "25 to 66 s", "33 to 64 s or more above
-    ours", a first request waiting "at least 25 minutes on average (12 with LMCache)", and the caveat's "at least
-    10 s and 1.2 s". Counting every request sent: at least 40.0 and 92.8 s, 25 to 91 s, 35 to 91 s, at least 27 and
-    12.5 minutes, and +27 s and +2.1 s.
-  - Its figures, `results/campaign30/figs/` (`report_figures.py` hard-codes +32.945 and +64.21 s, and
-    `wait_over_time.png` draws Continuum's records-only bins).
-  - The unified deck's `results/design_unified_1126/deck/project/slides/stands.html`: "+33.0 s or more" and "+64.2 s
-    or more" (at least +35.0 and +91.1 s), and in its notes "25 to 66 seconds" longer for the six systems and "about
-    65 seconds" for the three GPU-only ones, which GPU-only Continuum's at least +91 s now contradicts.
+- **Copies of the old numbers: updated 2026-12-01** at the author's request, with TokenCake's rerun and Continuum's
+  lower bounds over every request sent (`results/campaign30/checks/all_sent.out`):
+  - the report doc (§2), doc rev 25: TokenCake's row (8,233 requests, 50.1 s, 44 % recomputed) and its prose (151 s,
+    about 36 refills); Continuum's rows over every request sent (10,103 and 5,350 requests, 40.0 and 92.8 s or
+    more), "25 s to at least 91 s", "at least 35 to 91 s above ours", first requests "at least 27 minutes (12.5 with
+    LMCache)", the caveat's +27 s and +2.1 s, four GPU cards, and both widgets (the paired gaps on a 0 to 120 s axis;
+    the over-time panels with TokenCake's rerun and Continuum's bins as lower bounds, dotted);
+  - its static copies, `results/campaign30/figs/` (`report_figures.py`, `rows_chart2.txt`);
+  - the unified deck's standings slide, `results/design_unified_1126/deck/project/slides/stands.html`, republished as
+    version 58: +35.0 s or more, +46.6 s (TokenCake), +91.1 s or more, bars rescaled, and the notes' ranges.
 - **Campaign 31** (§4.5) is not run.
 
 ## 6. Traps
@@ -757,8 +765,8 @@ Each item gives what is known and what would settle it. None has been worked on 
   folder runs stops its next arm (§4.4).
 - **A single pinned allocation over 128 GiB fails on this host.** Torch rounds it up to a power of two, 256 GiB, more
   than the host's 196 GiB. This is why TokenCake gets 120 GiB (§1).
-- **TokenCake's first boot builds FlashInfer kernels for about 35 min** (measured 2026-11-21). They are cached after
-  that.
+- **TokenCake's first boot builds FlashInfer kernels for about 35 min** (measured 2026-11-21) when it runs vLLM 0.22's
+  own MoE pick (`MOE_BACKEND=auto`). They are cached after that.
 - **LMCache's server listens on ports 6555 and 6580**, because port 5555 was once taken on this box.
 - **The host is preemptible.** Campaign 30 was preempted twice. After a restart:
   1. Do §4.1 and record the new GPU unit.

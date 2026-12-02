@@ -1,0 +1,136 @@
+
+=================== vllm_vanilla   2026-12-01T22:00:31Z
+vllm version:     0.33.0
+GPU KV cache:     GPU KV cache size: 100,000 tokens   (want 100000 tokens)
+max concurrency:  Maximum concurrency for 65,536 tokens per request: 1.53x
+prefix caching:   enable_prefix_caching=True   (want True)
+attention:        Using FlashAttention version 3   (want FLASH_ATTN, version 3)
+MoE kernel:       Using TRITON Unquantized MoE backend   (want TRITON unless MOE_BACKEND=auto)
+server http://127.0.0.1:30000, model Qwen/Qwen3-30B-A3B-Instruct-2507, backend vllm, prompt 20000 tokens, salt 18ed40762e63b482
+ok    cold       prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 0.750 s
+ok    warm       cached 19984 of 20000 (want all but one block of 64), TTFT 0.035 s against 0.750 s cold, first-token logprobs equal (largest difference 0.0909)
+ok    extend     prompt 22064, cached 20000 (want at least 19936), TTFT 1.017 s
+ok    gpu_evicted after 150,000 filler tokens (4 s): cached 0 (want 0: recomputed), TTFT 0.561 s against 0.750 s cold, first-token logprobs equal (largest difference 0.0)
+PASS: 4 of 4 checks passed
+stopped: 20261201_220031_vllm_vanilla (pid 15225); port 30000 free; GPU used 0 MiB
+--- exit 0   run dir: /home/wanhr/sglang/agent_cache/results/20261201_220031_vllm_vanilla
+--- kernels in server.log:
+      1 Using FlashAttention version 3
+      1 Using TRITON Unquantized MoE backend
+      1 fused_moe/configs/E=128,N=768,device_name=NVIDIA_H200.json for MoE layer
+--- command line:
+--attention-config \{\"backend\":\"FLASH_ATTN\"\,\"flash_attn_version\":3\}
+--moe-backend triton
+attention=FLASH_ATTN fa3
+moe_backend=triton
+--- TTFT by check:
+[('cold', 0.75), ('warm', 0.035), ('extend', 1.017), ('gpu_evicted', 0.561)]
+
+=================== vllm_lmcache   2026-12-01T22:05:10Z
+GPU KV cache:     GPU KV cache size: 100,000 tokens   (want 100000 tokens)
+attention:        Using FlashAttention version 3   (want FLASH_ATTN, version 3)
+MoE kernel:       Using TRITON Unquantized MoE backend   (want TRITON unless MOE_BACKEND=auto)
+connector:       kv_connector_module_path='lmcache.integration.vllm.lmcache_mp_connector'   (want lmcache.integration.vllm.lmcache_mp_connector unless CONNECTOR=bundled)
+LMCache L1:       now total is 28672 MB / 28672 MB   (want / 28610 MB: L1 pins memory as it grows)
+LMCache L2:       Created FS native L2 adapter: /mnt/ssd/baselines/lmcache (workers=4, odirect=True
+server http://127.0.0.1:30000, model Qwen/Qwen3-30B-A3B-Instruct-2507, backend vllm, prompt 20000 tokens, salt 18ed4098ef5d8ce3
+ok    cold       prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 0.755 s
+ok    warm       cached 19984 of 20000 (want all but one block of 256), TTFT 0.043 s against 0.755 s cold, first-token logprobs equal (largest difference 0.002)
+ok    extend     prompt 22064, cached 20000 (want at least 19744), TTFT 1.040 s
+      l1_cpu: metrics moved by the checked request: {'lmcache_mp_lookup_hit_l1_tokens_total{cache_salt="",model_name="Qwen/Qwen3-30B-A3B-Instruct-2507"}': 19968.0}
+ok    l1_cpu     after 150,000 filler tokens (6 s): cached 19968 of 20000 (want all but one block), TTFT 0.082 s against 0.043 s warm and 0.755 s cold, first-token logprobs against warm (19984 cached) equal (largest difference 0.0728, tolerance 0.25)
+      l2_ssd: metrics moved by the checked request: {'lmcache_mp_l2_load_completed_requests_total{l2_name="fs_native"}': 1.0, 'lmcache_mp_lookup_hit_l2_tokens_total{cache_salt="",model_name="Qwen/Qwen3-30B-A3B-Instruct-2507"}': 19968.0}
+ok    l2_ssd     after 400,000 filler tokens (18 s): cached 19968 of 20000 (want all but one block), TTFT 1.968 s against 0.043 s warm and 0.755 s cold, first-token logprobs against l1_cpu (19968 cached) equal (largest difference 0.0, tolerance 0.02)
+PASS: 5 of 5 checks passed
+stopped: 20261201_220510_vllm_lmcache (pid 17267); port 30000 free; GPU used 0 MiB
+--- exit 0   run dir: /home/wanhr/sglang/agent_cache/results/20261201_220510_vllm_lmcache
+--- kernels in server.log:
+      1 Using FlashAttention version 3
+      1 Using TRITON Unquantized MoE backend
+      1 fused_moe/configs/E=128,N=768,device_name=NVIDIA_H200.json for MoE layer
+--- command line:
+--attention-config \{\"backend\":\"FLASH_ATTN\"\,\"flash_attn_version\":3\}
+--moe-backend triton
+attention=FLASH_ATTN fa3
+moe_backend=triton
+--- TTFT by check:
+[('cold', 0.755), ('warm', 0.043), ('extend', 1.04), ('l1_cpu', 0.082), ('l2_ssd', 1.968)]
+
+=================== tokencake   2026-12-01T22:08:05Z
+versions:         vllm=0.22.0+precompiled torch=2.11.0+cu130 transformers=4.57.6 
+GPU KV cache:     GPU KV cache size: 100,000 tokens   (want 100000 tokens)
+attention:        Using FlashAttention version 3   (want FLASH_ATTN, version 3)
+MoE kernel:       Using TRITON Unquantized MoE backend   (want TRITON unless MOE_BACKEND=auto)
+TokenCake:       TokenCake/vllm/model_executor/layers/fused_moe/configs/E=128,
+events route:     400   (want 400: the route exists and rejects an empty event)
+server http://127.0.0.1:30000, model Qwen/Qwen3-30B-A3B-Instruct-2507, backend tokencake, prompt 20000 tokens, salt 18ed40b57eb4df46
+ok    cold       prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 1.320 s
+ok    warm       cached 19984 of 20000 (want all but one block of 64), TTFT 0.034 s against 1.320 s cold, first-token logprobs equal (largest difference 0.0636)
+ok    extend     prompt 22064, cached 20000 (want at least 19936), TTFT 1.079 s
+ok    gpu_evicted after 150,000 filler tokens (4 s): cached 0 (want 0: recomputed), TTFT 0.568 s against 1.320 s cold, first-token logprobs equal (largest difference 0.0)
+PASS: 4 of 4 checks passed
+stopped: 20261201_220805_tokencake_offload-agent (pid 18209); port 30000 free; GPU used 0 MiB
+--- exit 0   run dir: /home/wanhr/sglang/agent_cache/results/20261201_220805_tokencake_offload-agent
+--- kernels in server.log:
+      1 Using FlashAttention version 3
+      1 Using TRITON Unquantized MoE backend
+      1 fused_moe/configs/E=128,N=768,device_name=NVIDIA_H200.json for MoE layer
+--- command line:
+--attention-config \{\"backend\":\"FLASH_ATTN\"\,\"flash_attn_version\":3\}
+--moe-backend triton
+attention=FLASH_ATTN fa3
+moe_backend=triton
+--- TTFT by check:
+[('cold', 1.32), ('warm', 0.034), ('extend', 1.079), ('gpu_evicted', 0.568)]
+
+=================== continuum_lmcache   2026-12-01T22:09:45Z
+versions:         vllm=0.10.2+precompiled lmcache=0.3.6 transformers=4.56.1 
+GPU KV cache:     GPU KV cache size: 100,000 tokens   (want 100000 tokens)
+attention:        Using Flash Attention backend on V1 engine   (want Flash Attention; version 3 by VLLM_FLASH_ATTN_VERSION, not logged)
+MoE kernel:       fused_moe/configs/E=128,N=768,device_name=NVIDIA_H200.json for MoE layer   (want the Triton fused_moe H200 config)
+policy:          'scheduling_policy': 'continuum'   (want continuum; absent when fcfs, vLLM's default)
+LMCache:          LMCache INFO:[0m Initializing LRUCachePolicy [3m(lru.py:20:lmcache.v1.storage_backe
+server http://127.0.0.1:30000, model Qwen/Qwen3-30B-A3B-Instruct-2507, backend continuum, prompt 20000 tokens, salt 18ed40d235f76495
+ok    cold       prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 1.209 s
+ok    warm       cached 19999 of 20000 (want all but one block of 256), TTFT 0.023 s against 1.209 s cold, first-token logprobs equal (largest difference 0.0804)
+ok    extend     prompt 22064, cached 20000 (want at least 19744), TTFT 1.229 s
+ok    l1_cpu     after 150,000 filler tokens (4 s): cached 19999 of 20000 (want all but one block), TTFT 0.067 s against 0.023 s warm and 1.209 s cold, first-token logprobs against warm (19999 cached) equal (largest difference 0.0, tolerance 0.02)
+ok    l2_ssd     after 400,000 filler tokens (11 s): cached 19999 of 20000 (want all but one block), TTFT 4.758 s against 0.023 s warm and 1.209 s cold, first-token logprobs against warm (19999 cached) equal (largest difference 0.0, tolerance 0.02)
+PASS: 5 of 5 checks passed
+stopped: 20261201_220945_continuum_continuum_lmcache (pid 19281); port 30000 free; GPU used 0 MiB
+--- exit 0   run dir: /home/wanhr/sglang/agent_cache/results/20261201_220945_continuum_continuum_lmcache
+--- kernels in server.log:
+      1 Using Flash Attention backend on V1 engine
+      1 fused_moe/configs/E=128,N=768,device_name=NVIDIA_H200.json for MoE layer
+--- command line:
+VLLM_ATTENTION_BACKEND=FLASH_ATTN
+VLLM_FLASH_ATTN_VERSION=3
+attention=FLASH_ATTN fa3
+moe_backend=triton
+--- TTFT by check:
+[('cold', 1.209), ('warm', 0.023), ('extend', 1.229), ('l1_cpu', 0.067), ('l2_ssd', 4.758)]
+
+=================== sglang_vanilla   2026-12-01T22:12:10Z
+launched hbm_lru: pid 197   (watch: tail -f /sgl-workspace/sglang/agent_cache/results/20261201_221210_hbm_lru_custom_L1100000_H160/server.log)
+READY: hbm_lru after 65s
+template loaded:  0   (want 0: stock template)
+device pool:      max_total_num_tokens=99968   (want 100000)
+weight kernel:    mem usage=57.02 GB   marlin lines: 0 (want 0 on SM90)
+profiled warning: 0   (want 0)
+server http://127.0.0.1:30000, model Qwen/Qwen3-30B-A3B-Instruct-2507, backend openai, prompt 20000 tokens, salt 18ed40edca5188f7
+ok    cold       prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 0.638 s
+ok    warm       cached 19968 of 20000 (want all but one block of 64), TTFT 0.022 s against 0.638 s cold, first-token logprobs equal (largest difference 0.1407)
+ok    extend     prompt 22064, cached 19968 (want at least 19936), TTFT 0.103 s
+ok    gpu_evicted after 150,000 filler tokens (4 s): cached 0 (want 0: recomputed), TTFT 0.565 s against 0.638 s cold, first-token logprobs equal (largest difference 0.0)
+PASS: 4 of 4 checks passed
+stopped: 20261201_221210_hbm_lru_custom_L1100000_H160 (pid 197); port 30000 free
+--- exit 0   run dir: /home/wanhr/sglang/agent_cache/results/20261201_221210_hbm_lru_custom_L1100000_H160
+--- kernels in server.log:
+      1 'attention_backend': 'fa3'
+      1 'moe_runner_backend': 'auto'
+      1 Fallback to triton version 3.6.0
+--- command line:
+--- TTFT by check:
+[('cold', 0.638), ('warm', 0.022), ('extend', 0.103), ('gpu_evicted', 0.565)]
+
+ALL CHECKS ENDED 2026-12-01T22:13:45Z

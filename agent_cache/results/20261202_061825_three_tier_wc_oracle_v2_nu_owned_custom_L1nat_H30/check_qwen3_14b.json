@@ -1,0 +1,65 @@
+{
+ "url": "http://127.0.0.1:30000",
+ "backend": "openai",
+ "model": "Qwen/Qwen3-14B",
+ "prompt_tokens": 20000,
+ "stages": [
+  "host:150000:cached",
+  "ssd:400000:cached"
+ ],
+ "failed": 0,
+ "checks": [
+  {
+   "check": "cold",
+   "ok": true,
+   "text": "prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 1.425 s",
+   "ttft": 1.425120545005484,
+   "cached": 0
+  },
+  {
+   "check": "warm",
+   "ok": true,
+   "text": "cached 19968 of 20000 (want all but one block of 64), TTFT 0.025 s against 1.425 s cold, first-token logprobs equal (largest difference 0.0235)",
+   "ttft": 0.024811105999106076,
+   "cached": 19968,
+   "logprob_diff": 0.0235
+  },
+  {
+   "check": "extend",
+   "ok": true,
+   "text": "prompt 22064, cached 19968 (want at least 19936), TTFT 0.170 s",
+   "ttft": 0.17033059100504033,
+   "cached": 19968
+  },
+  {
+   "check": "host",
+   "ok": true,
+   "text": "after 150,000 filler tokens (8 s): cached 19968 of 20000 (want all but one block), TTFT 0.087 s against 0.025 s warm and 1.425 s cold, first-token logprobs against warm (19968 cached) equal (largest difference 0.0, tolerance 0.02); by tier {'device': 0, 'host': 19968, 'storage': 0}",
+   "ttft": 0.08683132900478086,
+   "cached": 19968,
+   "logprob_diff": 0.0,
+   "fill_s": 8.281030314996315,
+   "metrics_moved": {},
+   "tiers": {
+    "device": 0,
+    "host": 19968,
+    "storage": 0
+   }
+  },
+  {
+   "check": "ssd",
+   "ok": true,
+   "text": "after 400,000 filler tokens (22 s): cached 19968 of 20000 (want all but one block), TTFT 1.470 s against 0.025 s warm and 1.425 s cold, first-token logprobs against warm (19968 cached) equal (largest difference 0.0, tolerance 0.02); by tier {'device': 0, 'host': 0, 'storage': 19968}",
+   "ttft": 1.4704607039966504,
+   "cached": 19968,
+   "logprob_diff": 0.0,
+   "fill_s": 22.00002194300032,
+   "metrics_moved": {},
+   "tiers": {
+    "device": 0,
+    "host": 0,
+    "storage": 19968
+   }
+  }
+ ]
+}

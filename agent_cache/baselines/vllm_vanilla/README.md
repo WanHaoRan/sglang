@@ -21,13 +21,14 @@ docker exec sglang_hicache bash -c 'cd /sgl-workspace/sglang/agent_cache/baselin
 
 | flag | value | why |
 |---|---|---|
-| `--kv-cache-memory-bytes` | 65,676,066,816 (668,096 tokens x 98,304 B) | the GPU KV pool our SGLang arms profile on this H200 |
+| `--kv-cache-memory-bytes` | 65,676,509,184 (668,096 tokens x 98,304 B) | the GPU KV pool our SGLang arms profile on this H200 |
 | `--max-num-batched-tokens` | 8,192 | SGLang's `--chunked-prefill-size` |
 | `--max-num-seqs` | 64 | SGLang's `--max-running-requests` |
 | `--max-model-len` | 262,144 | the model's window, as SGLang's `--context-length` |
 | `--enable-prompt-tokens-details` | on | the client reads `usage.prompt_tokens_details.cached_tokens` |
 | `--generation-config` | `vllm` | sampling from the request alone (temperature 0, forced length) |
-| everything else | vLLM 0.33.0's defaults | block size 16, FlashAttention, prefix caching on, FCFS |
+| `--attention-config`, `--moe-backend` | `{"backend":"FLASH_ATTN","flash_attn_version":3}`, `triton` (since 2026-12-01) | our SGLang arms' kernels, pinned; vLLM 0.33.0 picks the same on this H200 (`../FROZEN.md`) |
+| everything else | vLLM 0.33.0's defaults | block size 16, prefix caching on, FCFS |
 
 ## Checks (2026-11-21, GPU)
 

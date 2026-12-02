@@ -87,8 +87,8 @@ class BaselineReplayer(rp.Replayer):
             raise RuntimeError(f"stream error: {json.dumps(d['error'])[:200]}")
         for ch in d.get("choices") or []:
             ids = self.backend.reply_ids(ch)
-            if (ch.get("text") or ids) and rec.get("ttft") is None:
-                rec["ttft"] = round(self.clock.now() - t_send, 4)
+            if ch.get("text") or ids:
+                self._first_token(rec, t_send)
             res["output_ids"] += ids
         if d.get("usage"):
             res["usage"] = d["usage"]
@@ -127,7 +127,7 @@ async def replay(args: argparse.Namespace, backend) -> None:
           f"--max-context: {dropped}; backend {backend.name} {args.backend_opts or ''}; "
           + (f"{args.lanes} lanes" if args.lanes else f"arrivals {args.arrival_rate:g}/s, max active "
              f"{args.max_active or 'uncapped'}") + f", duration {args.duration or 'until done'}", flush=True)
-    timeout = aiohttp.ClientTimeout(total=None, sock_read=3600)
+    timeout = aiohttp.ClientTimeout(total=None, sock_read=args.read_timeout)
     async with aiohttp.ClientSession(timeout=timeout, connector=aiohttp.TCPConnector(limit=0),
                                      read_bufsize=1 << 24) as http:
         model = await rp.served_model(http, args.url)

@@ -1,0 +1,28 @@
+=================== ours   2026-12-02T06:18:25Z   profile qwen3_14b (Qwen/Qwen3-14B)
+retry interval:   'hicache_storage_prefetch_retry_poll_interval': 0   (want 0)
+read order:       'hicache_storage_read_order': 'deadline', 'hicache_storage_prefetch_pin_fraction': 0.3, srs banner 1 retry_poll_interval=0   (want deadline, pin 0.3, banner 1 retry_poll_interval=0)
+write policy:     'hicache_write_policy': 'write_through'   (want write_through)
+eviction policy:  'radix_eviction_policy': 'return_chance'   (want next_use)
+--- run dir: 20261202_061825_three_tier_wc_oracle_v2_nu_owned_custom_L1nat_H30
+server http://127.0.0.1:30000, model Qwen/Qwen3-14B, backend openai, prompt 20000 tokens, salt 18ed5b717c7d0935
+ok    cold       prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 1.425 s
+ok    warm       cached 19968 of 20000 (want all but one block of 64), TTFT 0.025 s against 1.425 s cold, first-token logprobs equal (largest difference 0.0235)
+ok    extend     prompt 22064, cached 19968 (want at least 19936), TTFT 0.170 s
+ok    host       after 150,000 filler tokens (8 s): cached 19968 of 20000 (want all but one block), TTFT 0.087 s against 0.025 s warm and 1.425 s cold, first-token logprobs against warm (19968 cached) equal (largest difference 0.0, tolerance 0.02); by tier {'device': 0, 'host': 19968, 'storage': 0}
+ok    ssd        after 400,000 filler tokens (22 s): cached 19968 of 20000 (want all but one block), TTFT 1.470 s against 0.025 s warm and 1.425 s cold, first-token logprobs against warm (19968 cached) equal (largest difference 0.0, tolerance 0.02); by tier {'device': 0, 'host': 0, 'storage': 19968}
+PASS: 5 of 5 checks passed
+ours: 8000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+ours: 36000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+--- kernels and context in server.log:
+      1 'attention_backend': 'fa3'
+      1 'context_length': 65536
+      1 'json_model_override_args': '{"rope_scaling":{"rope_type":"yarn","factor":4.0,"original_max_position_embeddings":32768},"max_position_embeddings":131072}'
+      1 max_total_num_tokens=99968

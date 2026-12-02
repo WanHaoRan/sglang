@@ -1,0 +1,29 @@
+=================== vllm_lmcache   2026-12-02T06:26:34Z   profile qwen3_14b (Qwen/Qwen3-14B)
+MoE kernel:          (want TRITON unless MOE_BACKEND=auto)
+connector:       kv_connector_module_path='lmcache.integration.vllm.lmcache_mp_connector'   (want lmcache.integration.vllm.lmcache_mp_connector unless CONNECTOR=bundled)
+LMCache L1:       now total is 28672 MB / 28672 MB   (want / 28610 MB: L1 pins memory as it grows)
+LMCache L2:       Created FS native L2 adapter: /mnt/ssd/baselines/lmcache (workers=4, odirect=True
+--- run dir: 20261202_062634_vllm_lmcache
+server http://127.0.0.1:30000, model Qwen/Qwen3-14B, backend vllm, prompt 20000 tokens, salt 18ed5bfb45f97ecd
+ok    cold       prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 1.367 s
+ok    warm       cached 19984 of 20000 (want all but one block of 256), TTFT 0.048 s against 1.367 s cold, first-token logprobs equal (largest difference 0.0757)
+ok    extend     prompt 22064, cached 20000 (want at least 19744), TTFT 0.181 s
+      l1_cpu: metrics moved by the checked request: {'lmcache_mp_l2_load_completed_requests_total{l2_name="fs_native"}': 1.0, 'lmcache_mp_lookup_hit_l2_tokens_total{cache_salt="",model_name="Qwen/Qwen3-14B"}': 19968.0}
+ok    l1_cpu     after 150,000 filler tokens (10 s): cached 19968 of 20000 (want all but one block), TTFT 2.548 s against 0.048 s warm and 1.367 s cold, first-token logprobs against warm (19984 cached) equal (largest difference 0.0856, tolerance 0.25)
+      l2_ssd: metrics moved by the checked request: {'lmcache_mp_l2_load_completed_requests_total{l2_name="fs_native"}': 1.0, 'lmcache_mp_lookup_hit_l2_tokens_total{cache_salt="",model_name="Qwen/Qwen3-14B"}': 19968.0}
+ok    l2_ssd     after 400,000 filler tokens (30 s): cached 19968 of 20000 (want all but one block), TTFT 2.734 s against 0.048 s warm and 1.367 s cold, first-token logprobs against l1_cpu (19968 cached) equal (largest difference 0.0, tolerance 0.02)
+PASS: 5 of 5 checks passed
+vllm_lmcache: 8000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+vllm_lmcache: 36000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+--- kernels and context in server.log:
+      1 GPU KV cache size: 100,000 tokens
+      1 Using AttentionBackendEnum.FLASH_ATTN backend
+      1 Using FlashAttention version 3

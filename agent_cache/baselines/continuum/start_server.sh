@@ -10,6 +10,7 @@
 #   LMCACHE (on | off: GPU only), HOST_GB (160: LMCache's CPU tier), SSD_CAP_GB (1800: its disk tier, LRU-evicted;
 #   0 = no disk tier), ODIRECT (true), CHUNK (256, LMCache's default), GPU_KV_TOKENS (668096), MAX_SEQS (64),
 #   BATCH_TOKENS (8192), CTX (262144), MEM_CAP_GB, SERVER_EXTRA, VENV (this directory's .venv, built by setup.sh).
+# Kernels are pinned to the level of our SGLang arms, FlashAttention 3 and Triton fused MoE (baselines/FROZEN.md).
 # The client sends job_id, is_last_step and this_func_call (baselines/common/backends.py, ContinuumBackend).
 # Continuum writes its per-job record (scheduler_timestamps) into the run dir at shutdown (RUN_OUTPUT_DIR).
 # The disk tier /mnt/ssd/baselines/lmcache_inproc is not wiped here; run_baselines.sh wipes it before each arm.
@@ -35,6 +36,9 @@ ARGS=(
   --scheduling-policy "$POLICY"
 )
 ENVV=(VLLM_LOGGING_LEVEL=INFO PATH="$VENV/bin:$PATH" VIRTUAL_ENV="$VENV")
+# FlashAttention 3, vLLM 0.10.2's own pick on this H200, pinned (it asserts FA3 is supported). Its MoE needs no pin:
+# an unquantized MoE has only the Triton fused_moe path on CUDA in 0.10.2, and this venv has no FlashInfer.
+ENVV+=(VLLM_ATTENTION_BACKEND=FLASH_ATTN VLLM_FLASH_ATTN_VERSION=3)
 if [ "$LMCACHE" = on ]; then
   ARGS+=(--kv-transfer-config '{"kv_connector":"LMCacheConnectorV1","kv_role":"kv_both"}')
   # LMCache 0.3.6 reads its configuration from LMCACHE_* variables (lmcache/v1/config.py); sizes in GB
@@ -55,7 +59,7 @@ FORK=$(git -C "$HERE/src/vllm-continuum" rev-parse --short HEAD 2>/dev/null)
 PATCHED=$(git -C "$HERE/src/vllm-continuum" diff --stat 2>/dev/null | tail -1)
 echo "system: continuum (fork $FORK; ${PATCHED:-unpatched})  policy: $POLICY  LMCache: $LMCACHE (CPU $HOST_GB GB = $HOST_GIB GiB, disk ${SSD_CAP_GB} GB)  run dir: $RUN"
 bl_launch "$RUN" "${ENVV[@]}" -- "$VENV/bin/vllm" "${ARGS[@]}"
-printf 'system=continuum\npolicy=%s\nlmcache=%s\nfork_commit=%s\nfork_diff=%s\n%s\nmodel=%s\ngpu_kv_tokens=%s\ngpu_kv_bytes=%s\nbatch_tokens=%s\nmax_seqs=%s\nhost_gb=%s\nssd_cap_gb=%s\nssd_dir=%s\nodirect=%s\nchunk=%s\nmem_cap_gb=%s\nstarted_utc=%s\nserver_extra=%s\n' \
+printf 'system=continuum\npolicy=%s\nlmcache=%s\nfork_commit=%s\nfork_diff=%s\n%s\nmodel=%s\ngpu_kv_tokens=%s\ngpu_kv_bytes=%s\nbatch_tokens=%s\nmax_seqs=%s\nhost_gb=%s\nssd_cap_gb=%s\nssd_dir=%s\nodirect=%s\nchunk=%s\nattention=FLASH_ATTN fa3\nmoe_backend=triton\nmem_cap_gb=%s\nstarted_utc=%s\nserver_extra=%s\n' \
   "$POLICY" "$LMCACHE" "$FORK" "${PATCHED:-none}" "$VERSIONS" "$BL_MODEL" "$BL_GPU_KV_TOKENS" "$KV_BYTES" \
   "${BATCH_TOKENS:-8192}" "${MAX_SEQS:-64}" "$HOST_GB" "$SSD_CAP_GB" "$L2_DIR" "$ODIRECT" "$CHUNK" "${MEM_CAP_GB:-none}" \
   "$(date -u +%FT%TZ)" "${SERVER_EXTRA:-}" > "$RUN/run.txt"
@@ -65,5 +69,7 @@ bl_wait_ready "$RUN" 1800 || { bl_stop; exit 1; }
 # startup facts, each labelled
 echo "versions:         $(echo "$VERSIONS" | tr '\n' ' ')"
 echo "GPU KV cache:     $(grep -aoE 'GPU KV cache size: [0-9,]+ tokens' "$RUN/server.log" | head -1)   (want $BL_GPU_KV_TOKENS tokens)"
-echo "policy:           $(grep -aoE "'scheduling_policy': '[a-z]+'" "$RUN/server.log" | head -1)   (want $POLICY; absent when fcfs, vLLM's default)"
+echo "attention:        $(grep -aoE 'Using [A-Za-z ]+ backend on V1 engine' "$RUN/server.log" | head -1)   (want Flash Attention; version 3 by VLLM_FLASH_ATTN_VERSION, not logged)"
+echo "MoE kernel:       $(grep -aoE 'fused_moe/configs/[^ ]+ for MoE layer' "$RUN/server.log" | head -1)   (want the Triton fused_moe H200 config)"
+echo "policy:          $(grep -aoE "'scheduling_policy': '[a-z]+'" "$RUN/server.log" | head -1)   (want $POLICY; absent when fcfs, vLLM's default)"
 echo "LMCache:          $(grep -aoE "LMCache[^\n]{0,40}(initialized|Initializing|engine)[^\n]{0,60}" "$RUN/server.log" | head -1)"

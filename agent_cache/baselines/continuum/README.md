@@ -41,6 +41,7 @@ the release runs unpatched, and Continuum is then its queue order alone.
 |---|---|---|
 | vLLM flags | as `vllm_vanilla` (GPU pool in bytes, 8,192, 64, 262,144) | the same pools and batching |
 | `--scheduling-policy` | `continuum` | the system |
+| `VLLM_ATTENTION_BACKEND`, `VLLM_FLASH_ATTN_VERSION` | `FLASH_ATTN`, `3` (since 2026-12-01) | our SGLang arms' attention, pinned; vLLM 0.10.2 picks the same on this H200, and its MoE has only the Triton path (`../FROZEN.md`) |
 | LMCache | 0.3.6 in-process, `LMCACHE_MAX_LOCAL_CPU_SIZE=149.01` (GiB), local disk `/mnt/ssd/baselines/lmcache_inproc` capped at 1,800 GiB, `use_odirect` | our host pool in bytes; an SSD tier read from the disk |
 | dependencies | resolved as PyPI stood on 2025-09-16 (transformers 4.56.1, torch 2.8.0) | vLLM 0.10.2's time; today's resolution brings transformers 5.x |
 | `RUN_OUTPUT_DIR` | the run dir | the scheduler writes its per-job record (`scheduler_timestamps`) there at shutdown |

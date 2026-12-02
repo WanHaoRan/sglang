@@ -1,0 +1,27 @@
+=================== sglang_vanilla   2026-12-02T06:11:02Z   profile qwen3_14b (Qwen/Qwen3-14B)
+template loaded:  0   (want 0: stock template)
+device pool:      max_total_num_tokens=99968   (want 100000)
+weight kernel:    mem usage=27.57 GB   marlin lines: 0 (want 0 on SM90)
+profiled warning: 0   (want 0)
+--- run dir: 20261202_061102_hbm_lru_custom_L1100000_H160
+server http://127.0.0.1:30000, model Qwen/Qwen3-14B, backend openai, prompt 20000 tokens, salt 18ed5b07f7cd145a
+ok    cold       prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 1.177 s
+ok    warm       cached 19968 of 20000 (want all but one block of 64), TTFT 0.026 s against 1.177 s cold, first-token logprobs equal (largest difference 0.0193)
+ok    extend     prompt 22064, cached 19968 (want at least 19936), TTFT 0.167 s
+ok    gpu_evicted after 150,000 filler tokens (8 s): cached 0 (want 0: recomputed), TTFT 1.158 s against 1.177 s cold, first-token logprobs equal (largest difference 0.0)
+PASS: 4 of 4 checks passed
+sglang_vanilla: 8000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+sglang_vanilla: 36000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+--- kernels and context in server.log:
+      1 'attention_backend': 'fa3'
+      1 'context_length': 65536
+      1 'json_model_override_args': '{"rope_scaling":{"rope_type":"yarn","factor":4.0,"original_max_position_embeddings":32768},"max_position_embeddings":131072}'
+      1 max_total_num_tokens=99968

@@ -1,8 +1,10 @@
 # SGLang, radix cache only
 
-Our engine as campaigns 28 and 29 ran it (`frozen/engine_ec_20261111d`), arm `hbm_lru` of `scripts/start_server.sh`:
-no HiCache, so an evicted prefix is recomputed. Model settings as those campaigns: bf16 KV (`KV_DTYPE=auto`), the
-stock chat template, context 262,144, Triton attention, 64-token pages, chunked prefill 8,192, 64 running requests.
+Our engine as campaign 30's `sglang_vanilla` line runs it (`frozen/engine_fa3fix_20261122`, `--attention-backend fa3`;
+the start script used campaigns 28 and 29's `engine_ec_20261111d` on Triton attention until 2026-12-01), arm `hbm_lru`
+of `scripts/start_server.sh`: no HiCache, so an evicted prefix is recomputed. Model settings: bf16 KV
+(`KV_DTYPE=auto`), the stock chat template, context 262,144, FlashAttention 3, Triton fused MoE, 64-token pages,
+chunked prefill 8,192, 64 running requests. Kernels and the frozen configuration: `../FROZEN.md`.
 
 | step | host command (from `agent_cache/baselines/`) | takes |
 |---|---|---|

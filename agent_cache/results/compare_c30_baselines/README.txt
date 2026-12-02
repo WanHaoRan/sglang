@@ -5,7 +5,9 @@ requests in every arm: FreeInference sessions as users, 0.1 users/s, at most 128
 same 668,096-token GPU pool; record and caveats in ../campaign30/DECISIONS.md, and for the unified design
 ../campaign35/DECISIONS.md (it ran on another H200 unit, where ec_full repeats within 0.01 s).
 
-Redrawn on 2026-11-30 with the corrections below. Redraw (any host, no GPU, any python3 with matplotlib), from
+Redrawn on 2026-11-30 with the corrections below, and on 2026-12-01 with campaign 30's TokenCake rerun on Triton MoE,
+which replaced its first run (../campaign30/DECISIONS.md, top): every TokenCake number here is the rerun's, and every
+system runs FlashAttention 3 and Triton fused MoE (../../baselines/FROZEN.md). Redraw (any host, no GPU, any python3 with matplotlib), from
 agent_cache/scripts/:
   python3 -B c30_baseline_figures.py
 It imports scripts/c30_records.py and no longer needs frozen/oracle_scripts_staging: c30_records.adapt_client writes the
@@ -43,7 +45,7 @@ What the corrected figures count
     did (a first token cannot come earlier): a lower bound, marked with an open triangle in the TTFT panels and with
     ">=" in the footnote. A lower bound cannot exceed the time left before the stop, so late bins understate most.
   - The other seven arms have no per-request server log here. Their requests in flight at the stop (ec_full 4,
-    unified_load 11, hicache 68, vllm_lmcache 61, tokencake 81, sglang_vanilla 74, vllm_vanilla 68, all sent after
+    unified_load 11, hicache 68, vllm_lmcache 61, tokencake 83, sglang_vanilla 74, vllm_vanilla 68, all sent after
     minute 111; the client's in-flight count places them by minute) count as sent but carry no TTFT: some were already
     decoding (SGLang's logs show all of ec_full's 4 and unified_load's 11 streaming). So every TTFT curve ends at the
     110-minute cut, and the panels shade what comes after.
@@ -59,14 +61,14 @@ What the corrected figures count
     waited, and the faster arms' own requests include the many they sent under heavy load late in the run. So
     Continuum's own returning-request ECDF looked fastest. compare.png's ECDFs and common_requests.png now use the
     same requests in every arm; there ours are faster on returning requests too (median 0.10 s against 1.25 s, mean
-    1.34 s against 3.83 s). GPU-only Continuum is lower only between the 85th and 96th percentiles (95th: 6.7 s
-    against 7.6 s); above them its tail is much longer (99th percentile 53.8 s against 13.5 s, 28 requests over 100 s
+    1.38 s against 3.82 s). GPU-only Continuum is lower only between the 85th and 96th percentiles (95th: 6.7 s
+    against 7.7 s); above them its tail is much longer (99th percentile 53.6 s against 14.2 s, 28 requests over 100 s
     against none, the longest 879 s against 29 s).
 
 Files
-  common_requests.png / .csv          every arm on the same requests: the 4,916 every arm sent before minute 110, from the
+  common_requests.png / .csv          every arm on the same requests: the 4,945 every arm sent before minute 110, from the
                                       288 users every arm let in by then (293 first requests, a user's or a subagent
-                                      stream's, and 4,623 returning). Mean TTFT with a 95 % interval from resampling
+                                      stream's, and 4,652 returning). Mean TTFT with a 95 % interval from resampling
                                       users (2,000 draws, random.Random(0)); box plots of first and returning requests
                                       (25th to 75th percentile, median, whiskers at the 1st and 99th, diamond = mean);
                                       the users' mean wait for a session slot, which TTFT leaves out. GPU-only
@@ -82,7 +84,7 @@ Files
                                       (GPU-only Continuum: minute 41), so this compares the same work under different
                                       loads; each arm's own window is in baselines_vs_ours.png
   compare.png / .csv                  requests done over time; TTFT ECDFs of the same returning and first requests in
-                                      every arm (common_requests.png's 4,623 and 293; GPU-only Continuum's 66 first
+                                      every arm (common_requests.png's 4,652 and 293; GPU-only Continuum's 66 first
                                       requests at their lower bounds, noted under the panel); where each arm's own
                                       answered returning requests of the whole run found their prefix (not the ECDFs'
                                       set). compare.csv keeps timeline.py's columns

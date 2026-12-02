@@ -34,6 +34,8 @@
 #
 # Every boot gets its own directory  agent_cache/results/<UTC yyyymmdd_HHMMSS>_<ARM>_<LEVEL>/  holding server.log, server.pid,
 # server_args.txt, run.txt (+ l3_extra.json); agent_cache/results/.current_run names the latest one (start_client.sh writes into it).
+# RUN_PATH (env, relative to agent_cache/results/, e.g. ../evaluations/headline/<cell>/<method>/<point>) names it instead;
+# run_baselines.sh sets it from an evaluation point's RUNS and POINT.
 # Stop the server with:  bash stop_server.sh
 set -uo pipefail
 
@@ -62,7 +64,7 @@ if [ -n "${L1_TOKENS:-}" ] || [ -n "${HOST_GB:-}" ]; then
   L1=${L1_TOKENS:-$L1}; HSIZE=${HOST_GB:-$HSIZE}; LEVEL="custom_L1${L1:-nat}_H${HSIZE}"
 fi
 case "$ARM" in three_tier) ARM=three_tier_to ;; esac
-RUN="$RESULTS/$(date -u +%Y%m%d_%H%M%S)_${ARM}_${LEVEL}"
+RUN="$RESULTS/${RUN_PATH:-$(date -u +%Y%m%d_%H%M%S)_${ARM}_${LEVEL}}"
 
 # A pid counts as running unless it is gone or a zombie: the container's PID 1 (a bare /bin/zsh, no init) does not
 # reap orphans, so an exited server stays a zombie that kill -0 still reports alive.
@@ -75,7 +77,7 @@ if [ -s "$RESULTS/.current_run" ] && [ -f "$RESULTS/$(cat "$RESULTS/.current_run
    && alive "$(cat "$RESULTS/$(cat "$RESULTS/.current_run")/server.pid")"; then
   echo "STOP: a server is already running: $(cat "$RESULTS/.current_run") (bash stop_server.sh first)"; exit 1
 fi
-mkdir -p "$RUN"; basename "$RUN" > "$RESULTS/.current_run"
+mkdir -p "$RUN"; echo "${RUN_PATH:-$(basename "$RUN")}" > "$RESULTS/.current_run"
 
 COMMON=(
   # no --reasoning-parser: under ignore_eos the reply tail can contain <think>, and a parser would move the rest of the

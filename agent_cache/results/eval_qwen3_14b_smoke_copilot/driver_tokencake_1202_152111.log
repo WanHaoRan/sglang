@@ -1,0 +1,33 @@
+stopped: 20261202_150900_continuum_continuum_lmcache (pid 205400); port 30000 free; GPU used 0 MiB
+already stopped: 20261202_150900_continuum_continuum_lmcache (pid 205400)
+SSD stores wiped: 0 files left
+system: tokencake (fork 1901ebf)  mode: offload-agent  CPU KV: 120.00 GiB (HOST_GB 160, capped at CPU_GIB_MAX 120 GiB)  run dir: /home/wanhr/sglang/agent_cache/results/20261202_152116_tokencake_offload-agent
+launched: pid 207181   (watch: tail -f /home/wanhr/sglang/agent_cache/results/20261202_152116_tokencake_offload-agent/server.log)
+READY after 109s
+versions:         vllm=0.22.0+precompiled torch=2.11.0+cu130 transformers=4.57.6 
+GPU KV cache:     GPU KV cache size: 593,984 tokens   (want 593984 tokens)
+attention:        Using AttentionBackendEnum.FLASH_ATTN backend,Using FlashAttention version 3   (want FLASH_ATTN, version 3)
+MoE kernel:          (want TRITON unless MOE_BACKEND=auto)
+TokenCake:        additional_config': {'tokencake': {}, TokenCakeConnector   (want {'tokencake': {} in offload-agent mode, and the connector when it offloads)
+events route:     400   (want 400: the route exists and rejects an empty event)
+client: --backend tokencake --trace /sgl-workspace/sglang/agent_cache/data/eval/copilot2026_span90m_vs.programs.jsonl.gz --recipe none --hints none --max-context 131072 --seed 0 --tag tokencake --arrival-rate 0.119 --max-active 4 --duration 600 --gap-scale 1 --gap-cap 1200 --trees 8 --read-timeout 14400 -> /sgl-workspace/sglang/agent_cache/results/20261202_152116_tokencake_offload-agent/programs_152305_tokencake
+8 trees from /sgl-workspace/sglang/agent_cache/data/eval/copilot2026_span90m_vs.programs.jsonl.gz (copilot2026, lengths); dropped over --max-context: 0; backend tokencake ; arrivals 0.119/s, max active 4, duration 600.0
+[60 s] live 4, in flight 1, requests 29 (+0 warmup), errors 0, idle skipped 0 s
+[120 s] live 4, in flight 0, requests 33 (+0 warmup), errors 0, idle skipped 0 s
+[180 s] live 4, in flight 0, requests 34 (+0 warmup), errors 0, idle skipped 0 s
+[240 s] live 4, in flight 0, requests 34 (+0 warmup), errors 0, idle skipped 0 s
+[300 s] live 4, in flight 1, requests 44 (+0 warmup), errors 0, idle skipped 0 s
+[360 s] live 4, in flight 0, requests 47 (+0 warmup), errors 0, idle skipped 0 s
+[420 s] live 4, in flight 0, requests 53 (+0 warmup), errors 0, idle skipped 0 s
+[480 s] live 4, in flight 1, requests 66 (+0 warmup), errors 0, idle skipped 0 s
+[540 s] live 4, in flight 0, requests 81 (+0 warmup), errors 0, idle skipped 0 s
+summary: {"kind": "summary", "tag": "tokencake", "elapsed_s": 600.0, "wall_s": 600.0, "profile": 95, "warmup": 0, "errors": 0, "skipped": 155, "plays": 5, "releases": 0, "mean_ttft_s": 0.1609, "idle_jumps": 0, "idle_skipped_s": 0.0}
+run | requests | errors | TTFT mean | p50 | p90 | p99 | out tok/s | req/min | device | host | storage | recomp | ideal | deliv/ideal
+/sgl-workspace/sglang/agent_cache/results/20261202_152116_tokencake_offload-agent/programs_152305_tokencake/client.jsonl | 95 | 0 | 0.1609 | 0.101 | 0.3002 | 1.327 | 51.8 | 9.57 | 0.944 | 0.0 | 0.0 | 0.056 | 0.9442 | 0.9997
+
+/sgl-workspace/sglang/agent_cache/results/20261202_152116_tokencake_offload-agent/programs_152305_tokencake/client.jsonl: TTFT by wait {"0-1s": 0.1798, "1-10s": 0.1237, "10-60s": 0.1271, "60-300s": 0.0626, "300-1800s": 0.4042, "1800s+": null}
+client rc=0
+ssd used: 1%; baseline store: 4.0K
+saved /home/wanhr/sglang/agent_cache/results/20261202_152116_tokencake_offload-agent/metrics_end_vllm.txt (771 lines)
+stopped: 20261202_152116_tokencake_offload-agent (pid 207181); port 30000 free; GPU used 0 MiB
+already stopped: 20261202_152116_tokencake_offload-agent (pid 207181)

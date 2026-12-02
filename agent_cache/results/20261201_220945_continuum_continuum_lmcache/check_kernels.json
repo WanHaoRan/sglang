@@ -1,0 +1,57 @@
+{
+ "url": "http://127.0.0.1:30000",
+ "backend": "continuum",
+ "model": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+ "prompt_tokens": 20000,
+ "stages": [
+  "l1_cpu:150000:cached",
+  "l2_ssd:400000:cached"
+ ],
+ "failed": 0,
+ "checks": [
+  {
+   "check": "cold",
+   "ok": true,
+   "text": "prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 1.209 s",
+   "ttft": 1.2092198400005145,
+   "cached": 0
+  },
+  {
+   "check": "warm",
+   "ok": true,
+   "text": "cached 19999 of 20000 (want all but one block of 256), TTFT 0.023 s against 1.209 s cold, first-token logprobs equal (largest difference 0.0804)",
+   "ttft": 0.022830365000118036,
+   "cached": 19999,
+   "logprob_diff": 0.0804
+  },
+  {
+   "check": "extend",
+   "ok": true,
+   "text": "prompt 22064, cached 20000 (want at least 19744), TTFT 1.229 s",
+   "ttft": 1.2290036610002062,
+   "cached": 20000
+  },
+  {
+   "check": "l1_cpu",
+   "ok": true,
+   "text": "after 150,000 filler tokens (4 s): cached 19999 of 20000 (want all but one block), TTFT 0.067 s against 0.023 s warm and 1.209 s cold, first-token logprobs against warm (19999 cached) equal (largest difference 0.0, tolerance 0.02)",
+   "ttft": 0.06716837000021769,
+   "cached": 19999,
+   "logprob_diff": 0.0,
+   "fill_s": 4.277707804999409,
+   "metrics_moved": {},
+   "tiers": null
+  },
+  {
+   "check": "l2_ssd",
+   "ok": true,
+   "text": "after 400,000 filler tokens (11 s): cached 19999 of 20000 (want all but one block), TTFT 4.758 s against 0.023 s warm and 1.209 s cold, first-token logprobs against warm (19999 cached) equal (largest difference 0.0, tolerance 0.02)",
+   "ttft": 4.757746546999442,
+   "cached": 19999,
+   "logprob_diff": 0.0,
+   "fill_s": 11.444749252000292,
+   "metrics_moved": {},
+   "tiers": null
+  }
+ ]
+}

@@ -40,13 +40,14 @@ TokenCake learn per kind); `stall_finished` when the wait is over, just before t
 |---|---|---|
 | vLLM flags | as `vllm_vanilla` (GPU pool in bytes, 8,192, 64, 262,144) | the same pools and batching |
 | `--additional-config` | `{"tokencake":{}}` (scheduling and offload on) | its full system |
+| `--attention-config`, `--moe-backend` | `{"backend":"FLASH_ATTN","flash_attn_version":3}`, `triton` (since 2026-12-01; `MOE_BACKEND=auto` restores vLLM 0.22's FlashInfer CUTLASS, which campaign 30 ran) | our SGLang arms' kernels; the MoE kernel is a version default, not TokenCake's design (`../FROZEN.md`) |
 | `--kv-offloading-size`, `--kv-offloading-backend` | 120 (GiB, 129 GB), `native` | the largest CPU tier this host can give it (below); the backend its driver uses |
 | environment | `VLLM_USE_SIMPLE_KV_OFFLOAD=0`, `VLLM_WORKER_MULTIPROC_METHOD=spawn`, `TOKENIZERS_PARALLELISM=false`, `VLLM_SERVER_DEV_MODE=1`, `VLLM_USE_V1=1` | its driver's server environment |
 | dependencies | resolved as PyPI stood on 2026-09-29 (torch 2.11.0, transformers 4.57.6) | its commit day |
 
 ## Checks (2026-11-21, GPU)
 
-- First boot: vLLM 0.22.0 picks FlashInfer's CUTLASS MoE backend for this model and JIT-builds its kernels (182
+- First boot (before the 2026-12-01 Triton pin; again with `MOE_BACKEND=auto`): vLLM 0.22.0 picks FlashInfer's CUTLASS MoE backend for this model and JIT-builds its kernels (182
   objects, about 35 minutes on this box's 16 cores); they are cached in `~/.cache/flashinfer/0.6.11.post2/` and later
   boots take about a minute. pip's FlashInfer ships no prebuilt kernels; the vLLM Docker image would.
 - `check_server.py` (GPU 100K tokens, CPU 30 GB; `results/20261121_192707_tokencake_offload-agent/`): cold 0 cached

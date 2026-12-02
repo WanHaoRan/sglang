@@ -1,0 +1,60 @@
+WARNING 12-02 06:16:23 [config.py:70] Support for Transformers v4 is deprecated. The Transformers v4 codepath will become unmaintained in vLLM v0.22.0 and will be removed in vLLM v0.24.0. Please upgrade to Transformers v5: pip install --upgrade transformers
+(APIServer pid=137941) INFO 12-02 06:16:25 [utils.py:344] 
+(APIServer pid=137941) INFO 12-02 06:16:25 [utils.py:344]        █     █     █▄   ▄█
+(APIServer pid=137941) INFO 12-02 06:16:25 [utils.py:344]  ▄▄ ▄█ █     █     █ ▀▄▀ █  version 0.22.0
+(APIServer pid=137941) INFO 12-02 06:16:25 [utils.py:344]   █▄█▀ █     █     █     █  model   Qwen/Qwen3-14B
+(APIServer pid=137941) INFO 12-02 06:16:25 [utils.py:344]    ▀▀  ▀▀▀▀▀ ▀▀▀▀▀ ▀     ▀
+(APIServer pid=137941) INFO 12-02 06:16:25 [utils.py:344] 
+(APIServer pid=137941) INFO 12-02 06:16:25 [utils.py:278] non-default args: {'model_tag': 'Qwen/Qwen3-14B', 'enable_prompt_tokens_details': True, 'host': '127.0.0.1', 'port': 30000, 'model': 'Qwen/Qwen3-14B', 'max_model_len': 65536, 'hf_overrides': {'rope_scaling': {'rope_type': 'yarn', 'factor': 4.0, 'original_max_position_embeddings': 32768}}, 'generation_config': 'vllm', 'kv_cache_memory_bytes': 16384000000, 'kv_offloading_size': 27.94, 'max_num_batched_tokens': 8192, 'max_num_seqs': 64, 'moe_backend': 'triton', 'attention_config': AttentionConfig(backend=<AttentionBackendEnum.FLASH_ATTN: 'vllm.v1.attention.backends.flash_attn.FlashAttentionBackend'>, flash_attn_version=3, use_prefill_decode_attention=False, flash_attn_max_num_splits_for_cuda_graph=32, tq_max_kv_splits_for_cuda_graph=32, use_trtllm_attention=None, disable_flashinfer_q_quantization=False, mla_prefill_backend=None, use_prefill_query_quantization=False, use_fp4_indexer_cache=False, use_non_causal=False, flex_attn_block_m=None, flex_attn_block_n=None, flex_attn_q_block_size=None, flex_attn_kv_block_size=None), 'additional_config': {'tokencake': {}}}
+(APIServer pid=137941) WARNING 12-02 06:16:25 [envs.py:2057] Unknown vLLM environment variable detected: VLLM_MODEL_FLAGS
+(APIServer pid=137941) WARNING 12-02 06:16:25 [envs.py:2057] Unknown vLLM environment variable detected: VLLM_USE_V1
+(APIServer pid=137941) INFO 12-02 06:16:33 [model.py:617] Resolved architecture: Qwen3ForCausalLM
+(APIServer pid=137941) Traceback (most recent call last):
+(APIServer pid=137941)   File "/home/wanhr/sglang/agent_cache/baselines/tokencake/.venv/bin/vllm", line 10, in <module>
+(APIServer pid=137941)     sys.exit(main())
+(APIServer pid=137941)              ^^^^^^
+(APIServer pid=137941)   File "/home/wanhr/sglang/agent_cache/baselines/tokencake/src/TokenCake/vllm/entrypoints/cli/main.py", line 92, in main
+(APIServer pid=137941)     args.dispatch_function(args)
+(APIServer pid=137941)   File "/home/wanhr/sglang/agent_cache/baselines/tokencake/src/TokenCake/vllm/entrypoints/cli/serve.py", line 148, in cmd
+(APIServer pid=137941)     uvloop.run(run_server(args))
+(APIServer pid=137941)   File "/home/wanhr/sglang/agent_cache/baselines/tokencake/.venv/lib/python3.12/site-packages/uvloop/__init__.py", line 96, in run
+(APIServer pid=137941)     return __asyncio.run(
+(APIServer pid=137941)            ^^^^^^^^^^^^^^
+(APIServer pid=137941)   File "/home/wanhr/.local/share/uv/python/cpython-3.12.14-linux-x86_64-gnu/lib/python3.12/asyncio/runners.py", line 195, in run
+(APIServer pid=137941)     return runner.run(main)
+(APIServer pid=137941)            ^^^^^^^^^^^^^^^^
+(APIServer pid=137941)   File "/home/wanhr/.local/share/uv/python/cpython-3.12.14-linux-x86_64-gnu/lib/python3.12/asyncio/runners.py", line 118, in run
+(APIServer pid=137941)     return self._loop.run_until_complete(task)
+(APIServer pid=137941)            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=137941)   File "uvloop/loop.pyx", line 1518, in uvloop.loop.Loop.run_until_complete
+(APIServer pid=137941)   File "/home/wanhr/sglang/agent_cache/baselines/tokencake/.venv/lib/python3.12/site-packages/uvloop/__init__.py", line 48, in wrapper
+(APIServer pid=137941)     return await main
+(APIServer pid=137941)            ^^^^^^^^^^
+(APIServer pid=137941)   File "/home/wanhr/sglang/agent_cache/baselines/tokencake/src/TokenCake/vllm/entrypoints/openai/api_server.py", line 678, in run_server
+(APIServer pid=137941)     await run_server_worker(listen_address, sock, args, **uvicorn_kwargs)
+(APIServer pid=137941)   File "/home/wanhr/sglang/agent_cache/baselines/tokencake/src/TokenCake/vllm/entrypoints/openai/api_server.py", line 692, in run_server_worker
+(APIServer pid=137941)     async with build_async_engine_client(
+(APIServer pid=137941)                ^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=137941)   File "/home/wanhr/.local/share/uv/python/cpython-3.12.14-linux-x86_64-gnu/lib/python3.12/contextlib.py", line 210, in __aenter__
+(APIServer pid=137941)     return await anext(self.gen)
+(APIServer pid=137941)            ^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=137941)   File "/home/wanhr/sglang/agent_cache/baselines/tokencake/src/TokenCake/vllm/entrypoints/openai/api_server.py", line 100, in build_async_engine_client
+(APIServer pid=137941)     async with build_async_engine_client_from_engine_args(
+(APIServer pid=137941)                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=137941)   File "/home/wanhr/.local/share/uv/python/cpython-3.12.14-linux-x86_64-gnu/lib/python3.12/contextlib.py", line 210, in __aenter__
+(APIServer pid=137941)     return await anext(self.gen)
+(APIServer pid=137941)            ^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=137941)   File "/home/wanhr/sglang/agent_cache/baselines/tokencake/src/TokenCake/vllm/entrypoints/openai/api_server.py", line 124, in build_async_engine_client_from_engine_args
+(APIServer pid=137941)     vllm_config = engine_args.create_engine_config(usage_context=usage_context)
+(APIServer pid=137941)                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=137941)   File "/home/wanhr/sglang/agent_cache/baselines/tokencake/src/TokenCake/vllm/engine/arg_utils.py", line 1730, in create_engine_config
+(APIServer pid=137941)     model_config = self.create_model_config()
+(APIServer pid=137941)                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=137941)   File "/home/wanhr/sglang/agent_cache/baselines/tokencake/src/TokenCake/vllm/engine/arg_utils.py", line 1560, in create_model_config
+(APIServer pid=137941)     return ModelConfig(
+(APIServer pid=137941)            ^^^^^^^^^^^^
+(APIServer pid=137941)   File "/home/wanhr/sglang/agent_cache/baselines/tokencake/.venv/lib/python3.12/site-packages/pydantic/_internal/_dataclasses.py", line 121, in __init__
+(APIServer pid=137941)     s.__pydantic_validator__.validate_python(ArgsKwargs(args, kwargs), self_instance=s)
+(APIServer pid=137941) pydantic_core._pydantic_core.ValidationError: 1 validation error for ModelConfig
+(APIServer pid=137941)   Value error, User-specified max_model_len (65536) is greater than the derived max_model_len (max_position_embeddings=40960.0 or model_max_length=None in model's config.json). To allow overriding this maximum, set the env var VLLM_ALLOW_LONG_MAX_MODEL_LEN=1. VLLM_ALLOW_LONG_MAX_MODEL_LEN must be used with extreme caution. If the model uses relative position encoding (RoPE), positions exceeding derived_max_model_len lead to nan. If the model uses absolute position encoding, positions exceeding derived_max_model_len will cause a CUDA array out-of-bounds error. [type=value_error, input_value=ArgsKwargs((), {'model': ...nderer_num_workers': 1}), input_type=ArgsKwargs]
+(APIServer pid=137941)     For further information visit https://errors.pydantic.dev/2.13/v/value_error

@@ -1,0 +1,11 @@
+# The frozen baseline configuration (baselines/FROZEN.md, 2026-12-01): one arm per system in the format of
+# baselines/common/run_baselines.sh, <label> <system> <hints> <client flags or -> [arguments]. Copy the lines a
+# campaign needs into its queue.txt. Every system runs FlashAttention 3 and Triton fused MoE; every server listens on
+# 127.0.0.1 only. The six lines after the first are campaign 30's, unchanged; TokenCake's runs Triton MoE since the freeze.
+hicache sglang none - three_tier_wc engine_fa3fix_20261122 --attention-backend fa3 --max-total-tokens 668096 --host 127.0.0.1
+sglang_vanilla sglang none - hbm_lru engine_fa3fix_20261122 --attention-backend fa3 --max-total-tokens 668096 --host 127.0.0.1
+vllm_vanilla vllm_vanilla - - SERVER_EXTRA=--host=127.0.0.1
+vllm_lmcache vllm_lmcache - - SERVER_EXTRA=--host=127.0.0.1
+tokencake tokencake - - MODE=offload-agent SERVER_EXTRA=--host=127.0.0.1
+continuum continuum - - POLICY=continuum LMCACHE=off SERVER_EXTRA=--host=127.0.0.1
+continuum_lmcache continuum - - POLICY=continuum LMCACHE=on SERVER_EXTRA=--host=127.0.0.1

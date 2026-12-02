@@ -508,7 +508,9 @@ folder's number). `<NEW>/manifest.txt` has one line.
 - The GPU unit has changed since the baselines ran (§5.1). On our engine the units checked so far agree: the +0.01 s
   repeat of §2 (GPU-0f61782e, then GPU-b1c6de25), and median cold prefill and decode per token within 0.7 % across
   GPU-0f61782e and GPU-36746535 (`results/campaign34/checks/gpu_unit.out`). On vLLM, GPU-42ffbe53's mean cold
-  prefill was 13 to 16 % higher than on two other units, so a new unit can differ. A difference well above 0.1 s on a
+  prefill was 13 to 16 % higher than on two other units, so a new unit can differ. On GPU-dfe98332 (in use since
+  2026-12-01) campaign 46 measured 1.6 % fewer requests a minute than GPU-b1c6de25 at setting A, decode steps 1 to 2 %
+  slower under load, and +0.70 s of saturated TTFT with the same mechanisms (`results/campaign46/README.txt`). A difference well above 0.1 s on a
   new unit can be read with that caveat; a smaller one needs one baseline arm on the new unit, which is the author's
   call.
 - A change to the trace or to a pinned script in `scripts/` (`start_server.sh`, `stop_server.sh`, `start_programs.sh`,
@@ -574,6 +576,9 @@ findings.
 - The sources, `results/design_unified_1126/deck/project/slides/results.html` and `plan.html`, are corrected and
   were republished to the deck on 2026-11-30 (version 52; each file at its served path, `project/slides/<file>`,
   root `results/design_unified_1126/deck`).
+- The standings slide, `stands.html`, was updated on 2026-12-01 with campaign 30's TokenCake rerun and Continuum's
+  lower bounds and republished as version 58 (`BASELINES_HANDOFF.md` §5). Versions 53 to 57 came from elsewhere and
+  include a `bridge.html` slide that `results/design_unified_1126/deck/` does not hold.
 
 ## 7. Traps
 

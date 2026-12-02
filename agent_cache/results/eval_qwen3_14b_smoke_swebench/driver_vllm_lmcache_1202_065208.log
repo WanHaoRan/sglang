@@ -1,0 +1,32 @@
+nothing to stop here: 20261202_064405_three_tier_wc_custom_L1nat_H160 is not a host-side baseline boot
+already stopped: 20261202_064405_three_tier_wc_custom_L1nat_H160 (pid 15609)
+SSD stores wiped: 0 files left
+system: vllm_lmcache  model: Qwen/Qwen3-14B  GPU KV: 593984 tokens  L1: 160 GB (149.01 GiB)  L2: 1800 GB on /mnt/ssd/baselines/lmcache (O_DIRECT true)  run dir: /home/wanhr/sglang/agent_cache/results/20261202_065243_vllm_lmcache
+port 6555 open after 13s
+launched: vLLM pid 153271, LMCache server 152938 lmcache_server   (watch: tail -f /home/wanhr/sglang/agent_cache/results/20261202_065243_vllm_lmcache/server.log /home/wanhr/sglang/agent_cache/results/20261202_065243_vllm_lmcache/lmcache_server.log)
+READY after 113s
+versions:         vllm=0.33.0 lmcache=0.5.7.post1 
+GPU KV cache:     GPU KV cache size: 593,984 tokens   (want 593984 tokens)
+attention:        Using AttentionBackendEnum.FLASH_ATTN backend,Using FlashAttention version 3   (want FLASH_ATTN, version 3)
+MoE kernel:          (want TRITON unless MOE_BACKEND=auto)
+connector:       kv_connector_module_path='lmcache.integration.vllm.lmcache_mp_connector'   (want lmcache.integration.vllm.lmcache_mp_connector unless CONNECTOR=bundled)
+LMCache L1:       now total is 152640 MB / 152640 MB   (want / 152586 MB: L1 pins memory as it grows)
+LMCache L2:       Created FS native L2 adapter: /mnt/ssd/baselines/lmcache (workers=4, odirect=True
+client: --backend vllm --trace /sgl-workspace/sglang/agent_cache/data/eval/freeinference_swebench.programs.jsonl.gz --recipe none --hints none --max-context 65536 --seed 0 --tag vllm_lmcache --arrival-rate 0.75 --max-active 8 --duration 1200 --gap-scale 1 --gap-cap 1200 --trees 16 --read-timeout 14400 -> /sgl-workspace/sglang/agent_cache/results/20261202_065243_vllm_lmcache/programs_065456_vllm_lmcache
+16 trees from /sgl-workspace/sglang/agent_cache/data/eval/freeinference_swebench.programs.jsonl.gz (freeinference, blocks); dropped over --max-context: 93; backend vllm ; arrivals 0.75/s, max active 8, duration 1200.0
+[60 s] live 8, in flight 7, requests 153 (+0 warmup), errors 0, idle skipped 0 s
+[120 s] live 8, in flight 5, requests 291 (+0 warmup), errors 0, idle skipped 0 s
+[180 s] live 4, in flight 3, requests 421 (+0 warmup), errors 0, idle skipped 0 s
+[240 s] live 2, in flight 1, requests 469 (+0 warmup), errors 0, idle skipped 0 s
+[300 s] live 1, in flight 0, requests 501 (+0 warmup), errors 0, idle skipped 0 s
+summary: {"kind": "summary", "tag": "vllm_lmcache", "elapsed_s": 341.8, "wall_s": 341.8, "profile": 513, "warmup": 0, "errors": 0, "skipped": 0, "plays": 16, "releases": 0, "mean_ttft_s": 0.1305, "idle_jumps": 0, "idle_skipped_s": 0.0}
+run | requests | errors | TTFT mean | p50 | p90 | p99 | out tok/s | req/min | device | host | storage | recomp | ideal | deliv/ideal
+/sgl-workspace/sglang/agent_cache/results/20261202_065243_vllm_lmcache/programs_065456_vllm_lmcache/client.jsonl | 513 | 0 | 0.1305 | 0.0903 | 0.1485 | 1.2919 | 214.8 | 90.06 | 0.9649 | 0.0 | 0.0 | 0.0351 | 0.9649 | 1.0
+
+/sgl-workspace/sglang/agent_cache/results/20261202_065243_vllm_lmcache/programs_065456_vllm_lmcache/client.jsonl: TTFT by wait {"0-1s": 0.1186, "1-10s": 0.1464, "10-60s": 0.321, "60-300s": null, "300-1800s": null, "1800s+": null}
+client rc=0
+ssd used: 3%; baseline store: 50G
+saved /home/wanhr/sglang/agent_cache/results/20261202_065243_vllm_lmcache/metrics_end_vllm.txt (681 lines)
+saved /home/wanhr/sglang/agent_cache/results/20261202_065243_vllm_lmcache/metrics_end_lmcache.txt (195 lines)
+stopped: 20261202_065243_vllm_lmcache (pid 153271); port 30000 free; GPU used 0 MiB
+already stopped: 20261202_065243_vllm_lmcache (pid 153271)

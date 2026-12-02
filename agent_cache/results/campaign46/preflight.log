@@ -1,0 +1,29 @@
+2026-12-02T03:06:14Z pre-flight of frozen/engine_main1f68_20261201; new switches: SGLANG_HICACHE_PREFILL_LOAD_HOLD_STEPS=16 SGLANG_LOG_HICACHE_PRICES_INTERVAL=10 SGLANG_HICACHE_NEXT_TURN_MEASURED_PRICES=1 SGLANG_HICACHE_NEXT_TURN_LATENESS_WEIGHT=1 SGLANG_HICACHE_NEXT_TURN_READ_LINE=1 SGLANG_HICACHE_NEXT_TURN_HOLD_QUANTILE=1 SGLANG_HICACHE_NEXT_TURN_FREE_EMPTY_LOOKUPS=1 SGLANG_HICACHE_STORAGE_TRACK_STORED=1 SGLANG_HICACHE_STORAGE_SKIP_ENDED_WRITES=1 SGLANG_HICACHE_NIXL_TOUCH_INTERVAL_S=300 SGLANG_HICACHE_NIXL_RETIRE_ENDED_PAGES=1 
+2026-12-02T03:06:27Z unit tests managers/scheduler_components/test_prefill_load_hold: rc=0: 5 passed, 15 warnings, 10 subtests passed in 10.59s
+2026-12-02T03:06:41Z unit tests mem_cache/test_storage_read_scheduler: rc=0: 11 passed, 15 warnings in 10.78s
+2026-12-02T03:06:55Z unit tests mem_cache/test_storage_read_dispatch: rc=0: 41 passed, 15 warnings, 11 subtests passed in 11.23s
+2026-12-02T03:07:16Z unit tests mem_cache/test_next_turn_prefetch: rc=0: 153 passed, 15 warnings, 99 subtests passed in 18.07s
+2026-12-02T03:07:31Z unit tests mem_cache/test_next_turn_estimators: rc=0: 40 passed, 15 warnings in 11.93s
+2026-12-02T03:07:45Z unit tests mem_cache/test_hicache_nixl_cleaner: rc=0: 19 passed, 15 warnings, 17 subtests passed in 11.19s
+2026-12-02T03:07:59Z unit tests mem_cache/test_next_use_eviction: rc=0: 44 passed, 15 warnings, 14 subtests passed in 11.24s
+2026-12-02T03:08:13Z unit tests mem_cache/test_host_census: rc=0: 7 passed, 15 warnings, 9 subtests passed in 10.62s
+2026-12-02T03:08:21Z unit tests mem_cache/test_evict_policy: rc=0: 23 passed, 1 warning in 6.91s
+2026-12-02T03:08:37Z unit tests mem_cache/test_hicache_nixl_storage: rc=0: 28 passed, 1 skipped, 15 warnings, 6 subtests passed in 12.38s
+2026-12-02T03:08:50Z unit tests mem_cache/test_oracle_v2_flags: rc=0: 12 passed, 15 warnings, 34 subtests passed in 10.72s
+2026-12-02T03:09:07Z unit tests unified_radix_cache l3 (GPU): rc=0: 43 passed, 34 skipped, 2692 deselected, 15 warnings in 14.17s
+2026-12-02T03:09:07Z tier check: three_tier_wc_oracle_v2_nu_owned on frozen/engine_main1f68_20261201, unified flags and switches, GPU 100,000 tokens, host 30 GB
+2026-12-02T03:10:34Z tier check server: run 20261202_030908_three_tier_wc_oracle_v2_nu_owned_custom_L1nat_H30; acheNixl: touch_interval_s=300 retire_ended_pages=True;ache retention: track_stored=1 skip_ended_writes=1 touch_interval_s=300 retire_ended_pages=1;
+2026-12-02T03:11:51Z tier check quiet: rc=0: PASS: 5 of 5 checks passed; holds 0; tracebacks 0
+2026-12-02T03:13:13Z tier check with six generations decoding: rc=0: PASS: 5 of 5 checks passed; holds 2, landed 2, steps       2 steps=7 ; tracebacks 0
+2026-12-02T03:13:42Z tier check with six generations decoding: host and SSD stages ok: 2 of 2; cold against warm: logprobs equal (largest difference 0.1714)
+2026-12-02T03:13:42Z smoke off: three_tier_wc_oracle_v2_nu_owned, GPU 200,000 tokens, host 48 GB, 64 users, 600 s
+2026-12-02T03:26:41Z smoke off: client rc=0, run 20261202_031342_three_tier_wc_oracle_v2_nu_owned_custom_L1nat_H48; requests 904, errors 0; tracebacks while serving 0, in all 0; cleaner passes 17
+2026-12-02T03:26:41Z smoke off events: load_hold=0 prices=0 l3_touch=0 l3_retire=0 l3_retire_ack=0 l3_kept=3 h2s_skip=0 h2s_short=0 ntp_lookup=0 ntp_starve=0 srs_write_hold=70 ec_start=178 srs_pin=304 host_census=74  ends explicit=0 implicit=0 failed_pages=141
+2026-12-02T03:26:41Z smoke off: requests with a first token 904, TTFT mean 22.56 s, p50 23.02, p90 41.49
+2026-12-02T03:26:47Z smoke on: three_tier_wc_oracle_v2_nu_owned, GPU 200,000 tokens, host 48 GB, 64 users, 600 s
+2026-12-02T03:39:44Z smoke on: client rc=0, run 20261202_032648_three_tier_wc_oracle_v2_nu_owned_custom_L1nat_H48; requests 911, errors 0; tracebacks while serving 0, in all 0; cleaner passes 18
+2026-12-02T03:39:44Z smoke on events: load_hold=238 prices=70 l3_touch=48 l3_retire=17 l3_retire_ack=0 l3_kept=3 h2s_skip=49 h2s_short=0 ntp_lookup=670 ntp_starve=0 srs_write_hold=74 ec_start=276 srs_pin=294 host_census=74  ends explicit=17 implicit=177 failed_pages=173
+2026-12-02T03:39:44Z smoke on: requests with a first token 911, TTFT mean 22.17 s, p50 22.29, p90 38.43
+2026-12-02T03:39:44Z smoke on: last prices line: ] HICACHE_EVT prices rid=- c=0.022 mu=45.00 waiting=45 ready=1 queued=4 plans=45 kappa=0.009 late=0 parked=0 pend_w=25472 lam=3.38e-07 evict_tok=171072 k_us=1.30 rec_a_us=19.71 rec_b_ns=0.564 rec_n=115 read_ms_page=3.72 err_n=543 err_q10_ms=-7087 err_q50_ms=1142 err_q90_ms=8466 rd_lag_ms=1637 q20k=0.23 margin_ms=3923 lookup_ms=108 lag_ms=398 whold_ms=8355 win_holds=229 budget_holds=0 held=2064
+2026-12-02T03:39:51Z pre-flight passed for frozen/engine_main1f68_20261201
+PREFLIGHT_EXIT 0

@@ -1,0 +1,26 @@
+=================== continuum_lmcache   2026-12-02T06:33:11Z   profile qwen3_14b (Qwen/Qwen3-14B)
+attention:        Using Flash Attention backend on V1 engine   (want Flash Attention; version 3 by VLLM_FLASH_ATTN_VERSION, not logged)
+MoE kernel:          (want the Triton fused_moe H200 config)
+policy:          'scheduling_policy': 'continuum'   (want continuum; absent when fcfs, vLLM's default)
+LMCache:          LMCache INFO:[0m Initializing LRUCachePolicy [3m(lru.py:20:lmcache.v1.storage_backe
+--- run dir: 20261202_063311_continuum_continuum_lmcache
+server http://127.0.0.1:30000, model Qwen/Qwen3-14B, backend continuum, prompt 20000 tokens, salt 18ed5c3dfe1b9433
+ok    cold       prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 1.341 s
+ok    warm       cached 19999 of 20000 (want all but one block of 256), TTFT 0.032 s against 1.341 s cold, first-token logprobs equal (largest difference 0.0201)
+ok    extend     prompt 22064, cached 20000 (want at least 19744), TTFT 0.202 s
+ok    l1_cpu     after 150,000 filler tokens (9 s): cached 19999 of 20000 (want all but one block), TTFT 0.100 s against 0.032 s warm and 1.341 s cold, first-token logprobs against warm (19999 cached) equal (largest difference 0.0, tolerance 0.02)
+ok    l2_ssd     after 400,000 filler tokens (23 s): cached 19999 of 20000 (want all but one block), TTFT 5.258 s against 0.032 s warm and 1.341 s cold, first-token logprobs against warm (19999 cached) equal (largest difference 0.0, tolerance 0.02)
+PASS: 5 of 5 checks passed
+continuum_lmcache: 8000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+continuum_lmcache: 36000 tokens, cached 0, 5 top logprobs, best 
+
+
+
+
+--- kernels and context in server.log:
+      1 GPU KV cache size: 100,000 tokens
+      1 Using Flash Attention backend on V1 engine

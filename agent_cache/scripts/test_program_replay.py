@@ -316,6 +316,22 @@ class ReplayTest(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(req[(0, 0)]["hint"]["reply_key"])
         self.assertEqual(req[(0, 1)]["cached_tokens"], 12)   # root[0]'s three blocks, page-aligned
 
+    async def test_first_token_record_is_written_on_arrival(self):
+        tree = _blocks_tree([0] + [0.05] * 3, sizes=[2, 3, 4, 5])
+        rows = await self.run_client(tree, ["--lanes", "1", "--plays", "1", "--duration", "30"])
+        req_at = {r["rid"]: i for i, r in enumerate(rows) if r["kind"] == "req"}
+        first = [(i, r) for i, r in enumerate(rows) if r["kind"] == "first_token"]
+        self.assertEqual(sorted(r["rid"] for _, r in first), sorted(req_at))   # one per request
+        for i, r in first:
+            self.assertLess(i, req_at[r["rid"]])   # written before the request's own record
+            self.assertEqual(r["ttft"], rows[req_at[r["rid"]]]["ttft"])
+
+    def test_read_timeout_flag(self):
+        import replay_programs
+        base = ["--trace", "t", "--output", "o", "--lanes", "1"]
+        self.assertEqual(replay_programs.parse_args(base).read_timeout, 3600.0)
+        self.assertEqual(replay_programs.parse_args(base + ["--read-timeout", "14400"]).read_timeout, 14400.0)
+
     async def test_dist_hints_carry_keys_and_learn_online(self):
         rows = await self.run_client(_subagent_tree(), ["--lanes", "1", "--plays", "2", "--duration", "30",
                                                         "--hints", "dist"])

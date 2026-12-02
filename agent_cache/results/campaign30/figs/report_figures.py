@@ -1,7 +1,8 @@
 """The two charts of the report "KV Cache Tiering vs Baselines" (campaign 30 against campaign 34) as static figures,
 drawn with matplotlib in the doc widgets' viewBox units (a port of their geometry by the report review).
-Chart 1: each baseline's mean extra wait for the first token over ours, paired on the requests both answered
-(numbers: checks/vs_c34/compare_arms.out, the ec_full pairs). Chart 2: mean wait by send time, 5-minute bins
+Chart 1: each baseline's mean extra wait for the first token over ours, paired on the requests both were sent
+(numbers: checks/vs_c34/compare_arms.out, the ec_full pairs; the two Continuum rows over every request sent,
+checks/all_sent.out, with ours on them from c30_records; TokenCake's rerun of 2026-12-01). Chart 2: mean wait by send time, 5-minute bins
 (rows_chart2.txt, from each run's client.jsonl). Writes extra_wait_vs_ours.{png,pdf} and wait_over_time.{png,pdf}
 next to this file. Run: python3 -I -B report_figures.py"""
 import json, os, re
@@ -67,12 +68,12 @@ class Canvas:
 def chart1():
     rows = [("vLLM + LMCache", "cpu", 25.24, 22.55, 27.99, 11103, 6.13, False),
             ("SGLang + HiCache", "cpu", 26.71, 23.52, 30.28, 9967, 5.17, False),
-            ("Continuum + LMCache", "cpu", 32.945, 28.53, 37.98, 10081, 4.96, True),
-            ("TokenCake", "cpu", 54.8, 49.18, 60.4, 7501, 3.14, False),
-            ("Continuum", "gpu", 64.21, 53, 78.12, 5278, 1.63, True),
+            ("Continuum + LMCache", "cpu", 35.01, 30.34, 40.56, 10102, 4.98, True),
+            ("TokenCake", "cpu", 46.57, 41.88, 51.27, 8233, 3.53, False),
+            ("Continuum", "gpu", 91.07, 75.76, 111.1, 5350, 1.74, True),
             ("SGLang (GPU only)", "gpu", 65.56, 60.3, 70.87, 6762, 3.04, False),
             ("vLLM (GPU only)", "gpu", 65.68, 60.49, 70.63, 6775, 3.05, False)]
-    left, right, xmax, rowH, cpuHead = 250, 600, 80, 40, 86
+    left, right, xmax, rowH, cpuHead = 250, 600, 120, 40, 86
     x = lambda v: left + v / xmax * (right - left)
     cpu = sorted([r for r in rows if r[1] == "cpu"], key=lambda r: r[2])
     gpu = sorted([r for r in rows if r[1] == "gpu"], key=lambda r: r[2])
@@ -80,11 +81,11 @@ def chart1():
     yb = gpu0 + len(gpu) * rowH
     placed = [(r, cpu0 + i * rowH + rowH / 2) for i, r in enumerate(cpu)] + [(r, gpu0 + i * rowH + rowH / 2) for i, r in enumerate(gpu)]
     cv = Canvas(760, 500)
-    cv.text(24, 30, "On the requests both answered, every baseline waits 25 to 66 s longer than ours", 16, weight="bold")
+    cv.text(24, 30, "On the same requests, every baseline waits 25 s to at least 91 s longer than ours", 16, weight="bold")
     cv.text(24, 52, "Mean extra wait for the first token, baseline minus ours; whiskers: 95 % interval from resampling users", 13, "text-secondary")
     cv.text(left - 14, cpuHead, "Keep history in CPU memory too", 11, "text-secondary", "end", "bold")
     cv.text(left - 14, gpuHead, "Keep history in GPU memory only", 11, "text-secondary", "end", "bold")
-    for t in (0, 20, 40, 60, 80):
+    for t in (0, 30, 60, 90, 120):
         if t:
             cv.line(x(t), x(t), cpu0, yb, "chart-grid")
         cv.text(x(t), yb + 18, f"{t}", 11, "text-secondary", "middle")
@@ -102,8 +103,8 @@ def chart1():
             cv.line(x(hi), x(hi), yc - 4, yc + 4, "text-secondary", 1.6)
         cv.circle(x(gap), yc, 5, "text-secondary")
         cv.text(x(hi) + (13 if lower else 9), yc + 4, ("≥ " if lower else "") + f"+{gap:.1f} s", 13)
-    cv.text(24, yb + 62, "Each row pairs ours with one baseline on the requests both answered, so each row has its own set; ours = our mean on it.", 11, "text-secondary")
-    cv.text(24, yb + 77, "≥: lower bound; requests still waiting when the run ended are not counted.", 11, "text-secondary")
+    cv.text(24, yb + 62, "Each row pairs ours with one baseline on the requests both were sent, so each row has its own set; ours = our mean on it.", 11, "text-secondary")
+    cv.text(24, yb + 77, "≥: lower bound; requests still unanswered when the run ended count with their wait so far.", 11, "text-secondary")
     cv.save("extra_wait_vs_ours")
 
 
@@ -112,8 +113,8 @@ def chart2():
     rows = [dict(slug=s, minute=int(m), ttft=float(t), n=int(n)) for s, m, t, n in
             re.findall(r"slug:'([^']+)',minute:(\d+),ttft:([\d.]+),n:(\d+)", raw)]
     systems = [("ours", "Ours", "ours", None), ("vllm-lmcache", "vLLM + LMCache", "offload", None),
-               ("hicache", "SGLang + HiCache", "offload", None), ("continuum-lmcache", "Continuum + LMCache", "offload", 95),
-               ("tokencake", "TokenCake", "offload", None), ("continuum", "Continuum", "gpu", 70),
+               ("hicache", "SGLang + HiCache", "offload", None), ("continuum-lmcache", "Continuum + LMCache", "offload", 90),
+               ("tokencake", "TokenCake", "offload", None), ("continuum", "Continuum", "gpu", 55),
                ("sglang", "SGLang (GPU only)", "gpu", None), ("vllm", "vLLM (GPU only)", "gpu", None)]
     cap, behind, pw, ph, gx, x00, rowY = 150, 2, 154, 100, 20, 60, [128, 318]
     ours = [r for r in rows if r["slug"] == "ours"]
@@ -180,7 +181,7 @@ def chart2():
         if pk["ttft"] > cap:
             cv.path(f"M{f(X(p, pk['minute']) - 4)},{f(p['y0'] + 7)}L{f(X(p, pk['minute']))},{f(p['y0'])}L{f(X(p, pk['minute']) + 4)},{f(p['y0'] + 7)}Z",
                     None, fill="text-secondary")
-            cv.text(X(p, pk["minute"]) + 24, p["y0"] + 12, f"peak {round(pk['ttft'])} s", 10, "text-secondary")
+            cv.text(X(p, pk["minute"]) + 8, p["y0"] + 56, f"peak {round(pk['ttft'])} s", 10, "text-secondary")
         if on:
             cv.circle(X(p, on["minute"]), Y(p, on["ttft"]), 3.5, "text-primary")
     kx, ky = x00 + 3 * (pw + gx), rowY[1] + 6
@@ -189,10 +190,10 @@ def chart2():
     cv.rect(kx, ky + 29, 22, 10, "chart-muted", 0.45); cv.text(kx + 28, ky + 38, "Extra wait vs ours", 10.5, "text-secondary")
     cv.circle(kx + 11, ky + 51, 3.5, "text-primary"); cv.text(kx + 28, ky + 55, "Falls behind: first 5-min bin", 10.5, "text-secondary")
     cv.text(kx + 28, ky + 68, "more than 2 s above ours", 10.5, "text-secondary")
-    cv.line(kx, kx + 22, ky + 81, ky + 81, "text-secondary", 1.6, dash=(1.5, 2.5)); cv.text(kx + 28, ky + 85, "Mostly returning users †", 10.5, "text-secondary")
+    cv.line(kx, kx + 22, ky + 81, ky + 81, "text-secondary", 1.6, dash=(1.5, 2.5)); cv.text(kx + 28, ky + 85, "Lower bounds †", 10.5, "text-secondary")
     cv.text((x00 + kx + pw) / 2, rowY[1] + ph + 34, "Minutes into the run (when the request was sent)", 12, "text-secondary", "middle")
-    cv.text(24, rowY[1] + ph + 58, "† Means count answered requests only. Continuum answered no new user's first request sent after minute 70", 11, "text-secondary")
-    cv.text(24, rowY[1] + ph + 73, "before the run ended, Continuum + LMCache few after minute 95; from there these lines show mostly returning users.", 11, "text-secondary")
+    cv.text(24, rowY[1] + ph + 58, "† Dotted: lower bounds. These bins hold requests still unanswered when the run ended, counted with their", 11, "text-secondary")
+    cv.text(24, rowY[1] + ph + 73, "wait so far: mostly new users' first requests, which Continuum serves after the sessions it has already started.", 11, "text-secondary")
     cv.save("wait_over_time")
 
 

@@ -6,12 +6,15 @@ Started 2026-11-21. `results/` paths are under `agent_cache/results/`.
 
 | folder | system | official code | engine | tiers |
 |---|---|---|---|---|
-| `sglang_vanilla` | SGLang, radix cache only | our frozen engine `frozen/engine_ec_20261111d` | SGLang | GPU |
-| `sglang_hicache` | SGLang + HiCache (stock policy) | the same; arm `three_tier_wc` of campaigns 28 and 29 | SGLang | GPU, host, SSD |
+| `sglang_vanilla` | SGLang, radix cache only | our frozen engine `frozen/engine_fa3fix_20261122` on FA3 (campaign 30's line) | SGLang | GPU |
+| `sglang_hicache` | SGLang + HiCache (stock policy) | the same; arm `three_tier_wc` (campaign 34's `hicache`) | SGLang | GPU, host, SSD |
 | `vllm_vanilla` | vLLM, prefix cache only | `vllm==0.33.0` from PyPI | vLLM 0.33.0 | GPU |
 | `vllm_lmcache` | vLLM + LMCache, multiprocess mode | `vllm==0.33.0`, `lmcache==0.5.7.post1` from PyPI | vLLM 0.33.0 | GPU, CPU, SSD |
 | `continuum` | Continuum (released rule: a 2 s pin for short tools) + LMCache | github.com/Hanchenli/vllm-continuum `316a587`, `lmcache==0.3.6` | its vLLM 0.10.2 fork | GPU, CPU, SSD |
 | `tokencake` | TokenCake (scheduling + tool-window preservation) | github.com/pku-lemonade/TokenCake `1901ebf` | its vLLM 0.22.0 fork | GPU, CPU |
+
+Since 2026-12-01 every system runs our arms' kernels, FlashAttention 3 and Triton fused MoE, in one frozen
+configuration: `FROZEN.md`, its arm lines in `frozen_queue.txt`.
 
 ## 0. The short version
 

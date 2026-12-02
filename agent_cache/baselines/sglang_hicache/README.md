@@ -1,7 +1,8 @@
 # SGLang + HiCache (GPU, host and SSD tiers, stock policy)
 
-Our engine as campaigns 28 and 29 ran it (`frozen/engine_ec_20261111d`), arm `three_tier_wc` of
-`scripts/start_server.sh` (the `hicache` arm of those campaigns): a 160 GB write-through host pool, the nixl SSD
+Our engine as campaign 34's `hicache` line runs it (`frozen/engine_fa3fix_20261122`, `--attention-backend fa3`; the
+start script used campaigns 28 and 29's `engine_ec_20261111d` on Triton attention until 2026-12-01), arm
+`three_tier_wc` of `scripts/start_server.sh`; kernels and the frozen configuration in `../FROZEN.md`: a 160 GB write-through host pool, the nixl SSD
 store on `/mnt/ssd/hicache_l3` with prefetch policy `wait_complete`, its cleaner at 90 and 80 % of the volume.
 
 | step | host command (from `agent_cache/baselines/`) | takes |

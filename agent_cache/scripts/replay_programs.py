@@ -108,6 +108,8 @@ def parse_args(argv=None) -> argparse.Namespace:
     ap.add_argument("--vocab", default="100:30000", help="LO:HI token id range of synthetic tokens")
     ap.add_argument("--token-pool", default=None, help="uint32 file of real-text token ids for the served model")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--read-timeout", type=float, default=3600.0,
+                    help="seconds without data before a request is given up and retried; keep it above the run length")
     ap.add_argument("--url", default="http://127.0.0.1:30000")
     ap.add_argument("--tag", default="prog")
     args = ap.parse_args(argv)
@@ -517,18 +519,25 @@ class Replayer:
             ids = d.get("output_ids") or []
             meta = d.get("meta_info") or {}
             done = int(meta.get("completion_tokens") or 0)
-            if ids and rec.get("ttft") is None:
-                rec["ttft"] = round(self.clock.now() - t_send, 4)
+            if ids:
+                self._first_token(rec, t_send)
             # cumulative output ids by default, deltas under --incremental-streaming-output
             res["output_ids"] = ids if len(ids) == done else res["output_ids"] + ids
             res["meta"] = meta
             return
         for ch in d.get("choices") or []:
-            if (ch.get("text") or ch.get("token_ids")) and rec.get("ttft") is None:
-                rec["ttft"] = round(self.clock.now() - t_send, 4)
+            if ch.get("text") or ch.get("token_ids"):
+                self._first_token(rec, t_send)
             res["output_ids"] += list(ch.get("token_ids") or [])
         if d.get("usage"):
             res["usage"] = d["usage"]
+
+    def _first_token(self, rec: dict, t_send: float) -> None:
+        # A request's record is written when it ends; this one is written now, so a request still running when the
+        # client stops keeps its true TTFT.
+        if rec.get("ttft") is None:
+            rec["ttft"] = round(self.clock.now() - t_send, 4)
+            self.write({"kind": "first_token", "rid": rec["rid"], "t_send": rec["t_send"], "ttft": rec["ttft"]})
 
     def _fill_counts(self, res: dict, rec: dict) -> None:
         if self.args.api == "generate":
@@ -707,7 +716,7 @@ async def replay(args: argparse.Namespace) -> None:
           + (f"{args.lanes} lanes" if args.lanes else f"arrivals {args.arrival_rate:g}/s, max active "
              f"{args.max_active or 'uncapped'}") + f", duration {args.duration or 'until done'}, hints {args.hints}",
           flush=True)
-    timeout = aiohttp.ClientTimeout(total=None, sock_read=3600)
+    timeout = aiohttp.ClientTimeout(total=None, sock_read=args.read_timeout)
     # /generate streams cumulatively: a line carries every output id so far, 250 KB at 20K tokens, past aiohttp's
     # default line limit of twice a 64 KiB buffer.
     async with aiohttp.ClientSession(timeout=timeout, connector=aiohttp.TCPConnector(limit=0), read_bufsize=1 << 24) as http:

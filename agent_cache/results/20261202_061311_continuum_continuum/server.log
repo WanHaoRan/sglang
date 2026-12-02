@@ -1,0 +1,151 @@
+INFO 12-02 06:13:19 [__init__.py:216] Automatically detected platform cuda.
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:13:20 [api_server.py:1896] vLLM API server version 0.10.2
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:13:20 [utils.py:328] non-default args: {'model_tag': 'Qwen/Qwen3-14B', 'host': '127.0.0.1', 'port': 30000, 'enable_prompt_tokens_details': True, 'model': 'Qwen/Qwen3-14B', 'max_model_len': 65536, 'hf_overrides': {'rope_scaling': {'rope_type': 'yarn', 'factor': 4.0, 'original_max_position_embeddings': 32768}}, 'generation_config': 'vllm', 'kv_cache_memory_bytes': 16384000000, 'max_num_batched_tokens': 8192, 'max_num_seqs': 64, 'scheduling_policy': 'continuum'}
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:13:28 [__init__.py:742] Resolved architecture: Qwen3ForCausalLM
+[1;36m(APIServer pid=135689)[0;0m `torch_dtype` is deprecated! Use `dtype` instead!
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:13:28 [__init__.py:1815] Using max model len 65536
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:13:29 [scheduler.py:222] Chunked prefill is enabled with max_num_batched_tokens=8192.
+INFO 12-02 06:13:33 [__init__.py:216] Automatically detected platform cuda.
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:13:34 [core.py:654] Waiting for init message from front-end.
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:13:34 [core.py:76] Initializing a V1 LLM engine (v0.10.2) with config: model='Qwen/Qwen3-14B', speculative_config=None, tokenizer='Qwen/Qwen3-14B', skip_tokenizer_init=False, tokenizer_mode=auto, revision=None, tokenizer_revision=None, trust_remote_code=False, dtype=torch.bfloat16, max_seq_len=65536, download_dir=None, load_format=auto, tensor_parallel_size=1, pipeline_parallel_size=1, data_parallel_size=1, disable_custom_all_reduce=False, quantization=None, enforce_eager=False, kv_cache_dtype=auto, device_config=cuda, decoding_config=DecodingConfig(backend='auto', disable_fallback=False, disable_any_whitespace=False, disable_additional_properties=False, reasoning_backend=''), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None), seed=0, served_model_name=Qwen/Qwen3-14B, enable_prefix_caching=True, chunked_prefill_enabled=True, use_async_output_proc=True, pooler_config=None, compilation_config={"level":3,"debug_dump_path":"","cache_dir":"","backend":"","custom_ops":[],"splitting_ops":["vllm.unified_attention","vllm.unified_attention_with_output","vllm.mamba_mixer2","vllm.mamba_mixer","vllm.short_conv","vllm.linear_attention","vllm.plamo2_mamba_mixer","vllm.gdn_attention"],"use_inductor":true,"compile_sizes":[],"inductor_compile_config":{"enable_auto_functionalized_v2":false},"inductor_passes":{},"cudagraph_mode":1,"use_cudagraph":true,"cudagraph_num_of_warmups":1,"cudagraph_capture_sizes":[128,120,112,104,96,88,80,72,64,56,48,40,32,24,16,8,4,2,1],"cudagraph_copy_inputs":false,"full_cuda_graph":false,"pass_config":{},"max_capture_size":128,"local_cache_dir":null}
+[W1202 06:13:36.332149724 ProcessGroupNCCL.cpp:981] Warning: TORCH_NCCL_AVOID_RECORD_STREAMS is the default now, this environment variable is thus deprecated. (function operator())
+[Gloo] Rank 0 is connected to 0 peer ranks. Expected number of connected peer ranks is : 0
+[Gloo] Rank 0 is connected to 0 peer ranks. Expected number of connected peer ranks is : 0
+[Gloo] Rank 0 is connected to 0 peer ranks. Expected number of connected peer ranks is : 0
+[Gloo] Rank 0 is connected to 0 peer ranks. Expected number of connected peer ranks is : 0
+[Gloo] Rank 0 is connected to 0 peer ranks. Expected number of connected peer ranks is : 0
+[Gloo] Rank 0 is connected to 0 peer ranks. Expected number of connected peer ranks is : 0
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:13:36 [parallel_state.py:1165] rank 0 in world size 1 is assigned as DP rank 0, PP rank 0, TP rank 0, EP rank 0
+[1;36m(EngineCore_DP0 pid=135926)[0;0m WARNING 12-02 06:13:36 [topk_topp_sampler.py:69] FlashInfer is not available. Falling back to the PyTorch-native implementation of top-p & top-k sampling. For the best performance, please install FlashInfer.
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:13:36 [gpu_model_runner.py:2338] Starting to load model Qwen/Qwen3-14B...
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:13:36 [gpu_model_runner.py:2370] Loading model from scratch...
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:13:36 [cuda.py:322] Using Flash Attention backend on V1 engine.
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:13:37 [weight_utils.py:348] Using model weights format ['*.safetensors']
+[1;36m(EngineCore_DP0 pid=135926)[0;0m Loading safetensors checkpoint shards:   0% Completed | 0/8 [00:00<?, ?it/s]
+[1;36m(EngineCore_DP0 pid=135926)[0;0m Loading safetensors checkpoint shards:  12% Completed | 1/8 [00:00<00:04,  1.67it/s]
+[1;36m(EngineCore_DP0 pid=135926)[0;0m Loading safetensors checkpoint shards:  25% Completed | 2/8 [00:01<00:03,  1.57it/s]
+[1;36m(EngineCore_DP0 pid=135926)[0;0m Loading safetensors checkpoint shards:  38% Completed | 3/8 [00:01<00:03,  1.56it/s]
+[1;36m(EngineCore_DP0 pid=135926)[0;0m Loading safetensors checkpoint shards:  50% Completed | 4/8 [00:02<00:02,  1.90it/s]
+[1;36m(EngineCore_DP0 pid=135926)[0;0m Loading safetensors checkpoint shards:  62% Completed | 5/8 [00:02<00:01,  1.79it/s]
+[1;36m(EngineCore_DP0 pid=135926)[0;0m Loading safetensors checkpoint shards:  75% Completed | 6/8 [00:03<00:01,  1.69it/s]
+[1;36m(EngineCore_DP0 pid=135926)[0;0m Loading safetensors checkpoint shards:  88% Completed | 7/8 [00:04<00:00,  1.64it/s]
+[1;36m(EngineCore_DP0 pid=135926)[0;0m Loading safetensors checkpoint shards: 100% Completed | 8/8 [00:04<00:00,  1.58it/s]
+[1;36m(EngineCore_DP0 pid=135926)[0;0m Loading safetensors checkpoint shards: 100% Completed | 8/8 [00:04<00:00,  1.65it/s]
+[1;36m(EngineCore_DP0 pid=135926)[0;0m 
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:13:42 [default_loader.py:268] Loading weights took 4.92 seconds
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:13:42 [gpu_model_runner.py:2392] Model loading took 27.5400 GiB and 5.461760 seconds
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:13:49 [backends.py:539] Using cache directory: /home/wanhr/.cache/vllm/torch_compile_cache/424f9599ee/rank_0_0/backbone for vLLM's torch.compile
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:13:49 [backends.py:550] Dynamo bytecode transform time: 6.28 s
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:13:52 [backends.py:194] Cache the graph for dynamic shape for later use
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:13 [backends.py:215] Compiling a graph for dynamic shape takes 24.65 s
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:15 [monitor.py:34] torch.compile takes 30.93 s in total
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:16 [gpu_worker.py:251] Initial free memory 139.1964111328125 GiB, reserved 15.26GiB memory for KV Cache as specified by kv_cache_memory_bytes config and skipped memory profiling. This does does not respect the gpu_memory_utilization config. Only use kv_cache_memory_bytes config when you want manual control of KV cache memory size. If OOM'ed, check the difference of initial free memory between the current run and the previous run where kv_cache_memory_bytes is suggested and update it correspondingly.
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:16 [kv_cache_utils.py:864] GPU KV cache size: 100,000 tokens
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:16 [kv_cache_utils.py:868] Maximum concurrency for 65,536 tokens per request: 1.53x
+[1;36m(EngineCore_DP0 pid=135926)[0;0m Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):   0%|          | 0/19 [00:00<?, ?it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  11%|█         | 2/19 [00:00<00:00, 17.72it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  26%|██▋       | 5/19 [00:00<00:00, 21.35it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  42%|████▏     | 8/19 [00:00<00:00, 21.65it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  58%|█████▊    | 11/19 [00:00<00:00, 22.51it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  74%|███████▎  | 14/19 [00:00<00:00, 22.80it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  89%|████████▉ | 17/19 [00:00<00:00, 23.65it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE): 100%|██████████| 19/19 [00:00<00:00, 22.78it/s]
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:18 [gpu_model_runner.py:3118] Graph capturing finished in 2 secs, took 0.13 GiB
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:18 [core.py:218] init engine (profile, create kv cache, warmup model) took 35.66 seconds
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:19 [estimate_with_func.py:120] Initialized tokenizer for model: Qwen/Qwen3-14B
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:19 [loggers.py:142] Engine 000: vllm cache_config_info with initialization after num_gpu_blocks is: 6250
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:19 [async_llm.py:180] Torch profiler disabled. AsyncLLM CPU traces will not be collected.
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [api_server.py:1692] Supported_tasks: ['generate']
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [api_server.py:1971] Starting vLLM API server 0 on http://127.0.0.1:30000
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:36] Available routes are:
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /openapi.json, Methods: GET, HEAD
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /docs, Methods: GET, HEAD
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /docs/oauth2-redirect, Methods: GET, HEAD
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /redoc, Methods: GET, HEAD
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /health, Methods: GET
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /load, Methods: GET
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /ping, Methods: POST
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /ping, Methods: GET
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /tokenize, Methods: POST
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /detokenize, Methods: POST
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /v1/models, Methods: GET
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /version, Methods: GET
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /v1/responses, Methods: POST
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /v1/responses/{response_id}, Methods: GET
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /v1/responses/{response_id}/cancel, Methods: POST
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /v1/chat/completions, Methods: POST
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /v1/completions, Methods: POST
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /v1/embeddings, Methods: POST
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /pooling, Methods: POST
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /classify, Methods: POST
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /score, Methods: POST
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /v1/score, Methods: POST
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /v1/audio/transcriptions, Methods: POST
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /v1/audio/translations, Methods: POST
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /rerank, Methods: POST
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /v1/rerank, Methods: POST
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /v2/rerank, Methods: POST
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /scale_elastic_ep, Methods: POST
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /is_scaling_elastic_ep, Methods: POST
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /invocations, Methods: POST
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:20 [launcher.py:44] Route: /metrics, Methods: GET
+[1;36m(APIServer pid=135689)[0;0m INFO:     Started server process [135689]
+[1;36m(APIServer pid=135689)[0;0m INFO:     Waiting for application startup.
+[1;36m(APIServer pid=135689)[0;0m INFO:     Application startup complete.
+[1;36m(APIServer pid=135689)[0;0m INFO:     127.0.0.1:59950 - "GET /health HTTP/1.1" 200 OK
+[1;36m(APIServer pid=135689)[0;0m INFO:     127.0.0.1:59952 - "GET /v1/models HTTP/1.1" 200 OK
+[1;36m(APIServer pid=135689)[0;0m INFO:     127.0.0.1:59960 - "GET /v1/models HTTP/1.1" 200 OK
+[1;36m(APIServer pid=135689)[0;0m INFO:     127.0.0.1:59960 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:21 [estimate_with_func.py:162] Request job id arriving: chk-18ed5b29cfb366e0-A, time is 1796192061.5511956
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:22 [estimate_with_func.py:178] Request job id finishing: chk-18ed5b29cfb366e0-A, time is 1796192062.9294703
+[1;36m(APIServer pid=135689)[0;0m INFO:     127.0.0.1:59960 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:22 [estimate_with_func.py:162] Request job id arriving: chk-18ed5b29cfb366e0-A, time is 1796192062.9392467
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:22 [estimate_with_func.py:170] Request job id: chk-18ed5b29cfb366e0-A, last func call: None
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:23 [estimate_with_func.py:178] Request job id finishing: chk-18ed5b29cfb366e0-A, time is 1796192063.1153455
+[1;36m(APIServer pid=135689)[0;0m INFO:     127.0.0.1:59960 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:23 [estimate_with_func.py:162] Request job id arriving: chk-18ed5b29cfb366e0-A, time is 1796192063.1301248
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:23 [estimate_with_func.py:170] Request job id: chk-18ed5b29cfb366e0-A, last func call: None
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:23 [estimate_with_func.py:178] Request job id finishing: chk-18ed5b29cfb366e0-A, time is 1796192063.4467287
+[1;36m(APIServer pid=135689)[0;0m INFO:     127.0.0.1:59960 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:23 [estimate_with_func.py:162] Request job id arriving: chk-18ed5b29cfb366e0-fill-gpu_evicted-0, time is 1796192063.4572933
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:24 [estimate_with_func.py:178] Request job id finishing: chk-18ed5b29cfb366e0-fill-gpu_evicted-0, time is 1796192064.3260453
+[1;36m(APIServer pid=135689)[0;0m INFO:     127.0.0.1:59960 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:24 [estimate_with_func.py:162] Request job id arriving: chk-18ed5b29cfb366e0-fill-gpu_evicted-1, time is 1796192064.338858
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:25 [estimate_with_func.py:178] Request job id finishing: chk-18ed5b29cfb366e0-fill-gpu_evicted-1, time is 1796192065.217577
+[1;36m(APIServer pid=135689)[0;0m INFO:     127.0.0.1:59960 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:25 [estimate_with_func.py:162] Request job id arriving: chk-18ed5b29cfb366e0-fill-gpu_evicted-2, time is 1796192065.2302952
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:26 [estimate_with_func.py:178] Request job id finishing: chk-18ed5b29cfb366e0-fill-gpu_evicted-2, time is 1796192066.115495
+[1;36m(APIServer pid=135689)[0;0m INFO:     127.0.0.1:59960 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:26 [estimate_with_func.py:162] Request job id arriving: chk-18ed5b29cfb366e0-fill-gpu_evicted-3, time is 1796192066.127651
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:27 [estimate_with_func.py:178] Request job id finishing: chk-18ed5b29cfb366e0-fill-gpu_evicted-3, time is 1796192067.0077202
+[1;36m(APIServer pid=135689)[0;0m INFO:     127.0.0.1:59960 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:27 [estimate_with_func.py:162] Request job id arriving: chk-18ed5b29cfb366e0-fill-gpu_evicted-4, time is 1796192067.0199707
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:27 [estimate_with_func.py:178] Request job id finishing: chk-18ed5b29cfb366e0-fill-gpu_evicted-4, time is 1796192067.9048579
+[1;36m(APIServer pid=135689)[0;0m INFO:     127.0.0.1:59960 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:27 [estimate_with_func.py:162] Request job id arriving: chk-18ed5b29cfb366e0-fill-gpu_evicted-5, time is 1796192067.9174886
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:28 [estimate_with_func.py:178] Request job id finishing: chk-18ed5b29cfb366e0-fill-gpu_evicted-5, time is 1796192068.8028936
+[1;36m(APIServer pid=135689)[0;0m INFO:     127.0.0.1:59960 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:28 [estimate_with_func.py:162] Request job id arriving: chk-18ed5b29cfb366e0-fill-gpu_evicted-6, time is 1796192068.8352783
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:29 [estimate_with_func.py:178] Request job id finishing: chk-18ed5b29cfb366e0-fill-gpu_evicted-6, time is 1796192069.7108762
+[1;36m(APIServer pid=135689)[0;0m INFO:     127.0.0.1:59960 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:29 [estimate_with_func.py:162] Request job id arriving: chk-18ed5b29cfb366e0-fill-gpu_evicted-7, time is 1796192069.723558
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:30 [loggers.py:123] Engine 000: Avg prompt throughput: 16830.6 tokens/s, Avg generation throughput: 5.2 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 8.2%, Prefix cache hit rate: 20.7%
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:30 [estimate_with_func.py:178] Request job id finishing: chk-18ed5b29cfb366e0-fill-gpu_evicted-7, time is 1796192070.6079671
+[1;36m(APIServer pid=135689)[0;0m INFO:     127.0.0.1:59960 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:30 [estimate_with_func.py:162] Request job id arriving: chk-18ed5b29cfb366e0-fill-gpu_evicted-8, time is 1796192070.620587
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:31 [estimate_with_func.py:178] Request job id finishing: chk-18ed5b29cfb366e0-fill-gpu_evicted-8, time is 1796192071.5023909
+[1;36m(APIServer pid=135689)[0;0m INFO:     127.0.0.1:59960 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:31 [estimate_with_func.py:162] Request job id arriving: chk-18ed5b29cfb366e0-fill-gpu_evicted-9, time is 1796192071.5115542
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:31 [estimate_with_func.py:178] Request job id finishing: chk-18ed5b29cfb366e0-fill-gpu_evicted-9, time is 1796192071.6358316
+[1;36m(APIServer pid=135689)[0;0m INFO:     127.0.0.1:59960 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:31 [estimate_with_func.py:162] Request job id arriving: chk-18ed5b29cfb366e0-A, time is 1796192071.645308
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:31 [estimate_with_func.py:170] Request job id: chk-18ed5b29cfb366e0-A, last func call: None
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:32 [estimate_with_func.py:178] Request job id finishing: chk-18ed5b29cfb366e0-A, time is 1796192072.9432743
+[1;36m(APIServer pid=135689)[0;0m INFO:     127.0.0.1:47708 - "GET /v1/models HTTP/1.1" 200 OK
+[1;36m(APIServer pid=135689)[0;0m INFO:     127.0.0.1:47708 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:33 [estimate_with_func.py:162] Request job id arriving: rope-rope-check-1-continuum, time is 1796192073.1858993
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:33 [estimate_with_func.py:178] Request job id finishing: rope-rope-check-1-continuum, time is 1796192073.561368
+[1;36m(APIServer pid=135689)[0;0m INFO:     127.0.0.1:47708 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:33 [estimate_with_func.py:162] Request job id arriving: rope-rope-check-1-continuum, time is 1796192073.5822165
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:33 [estimate_with_func.py:170] Request job id: rope-rope-check-1-continuum, last func call: None
+[1;36m(EngineCore_DP0 pid=135926)[0;0m INFO 12-02 06:14:36 [estimate_with_func.py:178] Request job id finishing: rope-rope-check-1-continuum, time is 1796192076.0281363
+[1;36m(APIServer pid=135689)[0;0m WARNING 12-02 06:14:36 [launcher.py:98] port 30000 is used by process psutil.Process(pid=135689, name='vllm', status='running', started='06:13:11') launched with command:
+[1;36m(APIServer pid=135689)[0;0m WARNING 12-02 06:14:36 [launcher.py:98] /home/wanhr/sglang/agent_cache/baselines/continuum/src/vllm-continuum/../../.venv/bin/python /home/wanhr/sglang/agent_cache/baselines/continuum/.venv/bin/vllm serve Qwen/Qwen3-14B --host 0.0.0.0 --port 30000 --max-model-len 65536 --kv-cache-memory-bytes 16384000000 --max-num-batched-tokens 8192 --max-num-seqs 64 --enable-prompt-tokens-details --generation-config vllm --scheduling-policy continuum --host=127.0.0.1 --hf-overrides {"rope_scaling":{"rope_type":"yarn","factor":4.0,"original_max_position_embeddings":32768}}
+[1;36m(APIServer pid=135689)[0;0m INFO 12-02 06:14:36 [launcher.py:101] Shutting down FastAPI HTTP server.
+[rank0]:[W1202 06:14:36.919748852 ProcessGroupNCCL.cpp:1538] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())
+[1;36m(APIServer pid=135689)[0;0m INFO:     Shutting down
+[1;36m(APIServer pid=135689)[0;0m INFO:     Waiting for application shutdown.
+[1;36m(APIServer pid=135689)[0;0m INFO:     Application shutdown complete.
