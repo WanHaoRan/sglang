@@ -674,6 +674,8 @@ def draw_vllm_timeline(title, cl, stats, out_png, missing=(), stop=None, missing
                    label="prompt tokens computed (client: prompt - cached, at the first token)")
     a_tps.plot(ts, [(s["gen_tps"] or 0) / 1000 for s in stats], color=tl.ORANGE, linewidth=1.2, label="tokens generated")
     a_tps.set_ylim(bottom=0)
+    if computed_prompt is not None:   # headroom for the legend above the client's spikier line
+        a_tps.set_ylim(top=1.35 * max([v / 1000 for _, v in computed_prompt] + [(s["gen_tps"] or 0) / 1000 for s in stats] + [1]))
     tl.style(a_tps, "throughput (10-s averages, vLLM stats)" if computed_prompt is None else
              "throughput (10-s averages; prompt tokens from the client, since this vLLM's own count includes cached "
              "tokens; generated tokens from vLLM stats)", "K tokens/s")
@@ -695,8 +697,13 @@ def timelines(loaded, out):
             if a.campaign != 34:
                 tl.write_csvs(a.key, cl, sv, out)
         else:
+            # the 3,600 s clause only where the client gave up on a first attempt (GPU-only Continuum)
+            note = MISSING_NOTE if d["notes"].get("timeouts") else \
+                "red = no client record: requests cancelled at the client's stop (placed from Continuum's scheduler log)"
+            label = MISSING_LABEL if d["notes"].get("timeouts") else \
+                "no record: thick = not yet admitted, thin = admitted, first token not logged"
             draw_vllm_timeline(f"{a.name}, {trace}", cl, stats, out_png, missing_segments(d["sent"], d["stop"]), d["stop"],
-                               computed_prompt=d["computed_prompt"])
+                               missing_note=note, missing_label=label, computed_prompt=d["computed_prompt"])
             table(os.path.join(out, f"turns_{a.key}.csv"), cl["turns"])
             table(os.path.join(out, f"stats_{a.key}.csv"), stats)
         print(f"{a.key}: {m['turns']} requests / {m['conversations']} streams recorded, {len(d['sent'])} sent; returning TTFT "
