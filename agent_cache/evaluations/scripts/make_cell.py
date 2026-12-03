@@ -32,8 +32,10 @@ CAC = "/sgl-workspace/sglang/agent_cache"
 # Columns (EVAL_PLAN.md section 3.2, D4): the folder name, the trace as the container sees it, lambda_b (section 3.1),
 # the context limit.
 COLUMNS = {
-    "swe-bench": {"name": "FreeInference", "trace": "data/eval/freeinference_swebench.programs.jsonl.gz", "rate": 0.75,
-                  "max_context": 65536},
+    # the author chose 128K on 2026-12-02 (1,033 of 1,035 sessions fit; 942 fit 64K); the rate rule then gives
+    # 192 / 295.78 s = 0.65 (it gave 0.75 over the 942 sessions within 64K)
+    "swe-bench": {"name": "FreeInference", "trace": "data/eval/freeinference_swebench.programs.jsonl.gz", "rate": 0.65,
+                  "max_context": 131072},
     # LMCache's agentic traces: scripts/convert_lmcache_programs.py, verified sound 2026-12-02 (evaluations/columns/lmcache.md)
     "lmcache": {"name": "LMCache", "trace": "data/eval/lmcache_agentic.programs.jsonl.gz", "rate": 1.6,
                 "max_context": 131072},
@@ -139,7 +141,7 @@ def main() -> int:
         os.makedirs(os.path.join(AC, runs, s), exist_ok=True)
     os.makedirs(pd, exist_ok=True)
     with open(os.path.join(pd, "settings.env"), "w") as f:
-        f.write(f"# Evaluation point {runs}/{point}: {prof['MODEL']} x {a.column}, cap {a.cap}, {k} sessions, seed {a.seed}.\n"
+        f.write(f"# Evaluation point {runs}/points/{point}: {prof['MODEL']} x {a.column}, cap {a.cap}, {k} sessions, seed {a.seed}.\n"
                 f"# Written by evaluations/scripts/make_cell.py; run with baselines/common/run_baselines.sh {pd}.\n"
                 f"MODEL_PROFILE={prof['path']}\nTRACE={CAC}/{col['trace']}\nRATE={col['rate']}\nCAP={a.cap}\n"
                 f"HOST_GB=160\nDURATION={a.wall_s}\nMAX_CONTEXT={col['max_context']}\nGAP=1\nGAP_CAP=1200\nSEED={a.seed}\n"

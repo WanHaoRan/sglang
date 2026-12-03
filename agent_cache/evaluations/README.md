@@ -14,7 +14,7 @@ the same tree at `/sgl-workspace/sglang/agent_cache/`.
 | 3 | The column traces (SWE-bench now; Copilot 2026 and LMCache's after their converters) | §2.3 | minutes | idle |
 | 4 | Write a point folder per (model, column, cap, seed) | §2.4 | seconds | idle |
 | 5 | Run points, one method at a time, five methods a point | §2.5 | about 1 h a method (estimate) | busy |
-| 6 | Summarize a point | §2.6 | a minute | idle |
+| 6 | Summarize a point: its table and its TTFT figure | §2.6 | a minute | idle |
 
 ## 1. What is where
 
@@ -27,6 +27,8 @@ the same tree at `/sgl-workspace/sglang/agent_cache/`.
   - `make_cell.py`: writes a point folder from the validated and frozen queue lines (§2.4).
   - `check_model.sh`, `check_rope.py`: the check boots and the cross-engine rope probe (§2.2).
   - `cell_summary.py`: one table per point (§2.6).
+  - `plot_ttft_over_time.py`: a point's TTFT over the run, one line per method, in the campaign figures' style
+    (§2.6).
   - `trace_profile.py`, `knees_c30.py`: planning profiles (`EVAL_PLAN.md` §3).
 - `checks/<model>/`: check-boot logs, `summary.txt`, `rope/` probes.
 - `columns/<column>.md`: how each column trace was converted (written with its converter).
@@ -37,6 +39,7 @@ the same tree at `/sgl-workspace/sglang/agent_cache/`.
   - `<method>/n<N>_s<seed>/`: that method's run at that point: the server's folder (server.log, run.txt, ...) with
     the client's `programs_<UTC>_<method>/` inside (client.jsonl, summary.txt). The five methods: `unified` (ours),
     `sglang_hicache`, `vllm_lmcache`, `continuum_lmcache`, `tokencake`;
+  - `figures/`: the cell's figures, each as PNG, PDF and a CSV table view (e.g. `n24_s0_ttft_over_time.png`);
   - `runner.log`: the launcher's output; `README.md`: the cell's settings and status.
 - Outside this folder:
   - `baselines/common/run_baselines.sh`: the launcher, shared with the baselines' records. It runs our arms and the
@@ -165,8 +168,9 @@ cd /home/wanhr/sglang/agent_cache && python3 -B evaluations/scripts/make_cell.py
 -> prints the point's folder, its five methods in a seeded random order, and where their runs go.
 
 What it writes:
-- `settings.env`: `MODEL_PROFILE`, the column's trace, rate (`EVAL_PLAN.md` §3.1: 0.75 sessions a second for
-  SWE-bench), context limit, `CAP=N`, `SEED`, `DURATION=10800` (the wall cap: no request is sent after it), and
+- `settings.env`: `MODEL_PROFILE`, the column's trace, rate (`EVAL_PLAN.md` §3.1: 0.65 sessions a second for
+  SWE-bench at its 128K limit, the author's choice of 2026-12-02), context limit, `CAP=N`, `SEED`, `DURATION=10800`
+  (the wall cap: no request is sent after it), and
   `RUNS`/`POINT`, which put each method's run at `headline/<model>_<benchmark>/<method>/n<N>_s<seed>/`.
 - `queue.txt`: `unified` is campaign 46's `unified_load` line (engine `frozen/engine_main1f68_20261201`) with
   `SWITCHES=evaluations/systems/unified.env`; the four baselines are `baselines/frozen_queue.txt`'s lines. Only the
@@ -179,8 +183,8 @@ What it writes:
 ### 2.5 Running points
 
 **Status:** verified 2026-12-02 with the smoke cell `results/eval_qwen3_14b_smoke_swebench` (Qwen3-14B, SWE-bench,
-cap 8, 16 sessions, 20 min wall cap): five arms DONE, 06:35 to 07:19 UTC. The 14B FreeInference pilot launched
-2026-12-02 18:23 UTC (`headline/14B_FreeInference/README.md`).
+cap 8, 16 sessions, 20 min wall cap): five arms DONE, 06:35 to 07:19 UTC. The 14B FreeInference pilot (caps 24 and
+128) launched 2026-12-02 18:31 UTC (`headline/14B_FreeInference/README.md`).
 **Goal:** run a point's methods back to back on wiped SSD stores, each on a fresh boot.
 **Runs on:** host (the launcher boots SGLang in the container and the baselines on the host)
 **Touches:** the point folder (launcher.log, manifest.txt, inputs.sha256, driver logs), one run folder a method
@@ -191,13 +195,15 @@ cap 8, 16 sessions, 20 min wall cap): five arms DONE, 06:35 to 07:19 UTC. The 14
 # host: run a cell's points in order (absolute paths); watch each point's launcher.log
 H=/home/wanhr/sglang/agent_cache/evaluations/headline/14B_FreeInference
 setsid nohup bash /home/wanhr/sglang/agent_cache/baselines/common/run_baselines.sh \
-  $H/points/n24_s0 $H/points/n48_s0 $H/points/n96_s0 $H/points/n128_s0 >> $H/runner.log 2>&1 < /dev/null &
+  $H/points/n24_s0 $H/points/n128_s0 >> $H/runner.log 2>&1 < /dev/null &
 ```
 -> each point's `launcher.log` gets a `LAUNCH` and a `DONE` line a method; stop with the lines in `run_baselines.sh`'s
 header. After an interruption, delete the interrupted method's run folder (the launcher refuses to reuse it) and
 note it in the cell's README; the same command then resumes with that method.
 
-**Expected result:** every arm `DONE` with 0 errors, every session of K finished before the wall cap. The smoke cell
+**Expected result:** every arm `DONE` with 0 errors. Below the knee every session of K finishes before the wall cap;
+past it a method may end at the wall cap with fewer (a result of load: at cap 128 the pilot's `tokencake` finished
+166 of 384, measured 2026-12-03, `headline/14B_FreeInference/README.md`). The smoke cell
 (measured 2026-12-02, `results/eval_qwen3_14b_smoke_swebench/cell_summary.csv`):
 - every system: 16 of 16 sessions, 513 requests, 0 errors, cached share 0.964 to 0.965, the same 231 requests in the
   steady third;
@@ -211,29 +217,46 @@ note it in the cell's README; the same command then resumes with that method.
   (`results/eval_qwen3_14b_smoke_copilot`, cap 4, 8 sessions, a 10 min wall cap on purpose, 2026-12-02 14:31 to
   15:33 UTC): every system 94 or 95 requests, 0 errors, cached share 0.943 to 0.944, the same 42 or 43 steady-third
   requests. Five of eight sessions ended inside 10 min (Copilot sessions average 27 min), so `cell_summary.py`
-  prints NOT CLEAN for the short cap; its 155 skipped requests are those due after the cap.
+  prints WALL CAP for the short cap (NOT CLEAN before 2026-12-03); its 155 skipped requests are those due after the
+  cap.
 **If it differs:** `STOP` names the driver log; an arm stops when over 1 % of its requests failed.
 **Expected lessons:** one arm at a time here (port 30000 and the SSD are shared); a multi-GPU host needs §5.1's
 launcher.
 
 ### 2.6 Summarizing a point
 
-**Status:** done (the script); results with the smoke cell
+**Status:** done (the scripts); results with the smoke cell; the figure since 2026-12-03 (the pilot's cap 24)
 **Goal:** per method: sessions finished, requests and errors, TTFT over all K and over the steady third, cached share,
-slot waits.
-**Runs on:** host, CPU only
-**Touches:** `<point>/cell_summary.csv` with `--csv`
+slot waits; and a figure of TTFT over the run, one line per method.
+**Runs on:** host, CPU only; the figure in the container `sglang_hicache` (it has matplotlib), as the host user
+**Touches:** `<point>/cell_summary.csv` with `--csv`; `<cell>/figures/<point>_ttft_over_time.png`, `.pdf` and `.csv`
 **Takes:** seconds
 
 ```bash
 # host: one table for a point (a path relative to agent_cache/, or a name under results/ for the smoke cells)
 cd /home/wanhr/sglang/agent_cache && python3 -B evaluations/scripts/cell_summary.py evaluations/headline/14B_FreeInference/points/n24_s0 --csv
 ```
--> one row an arm; ends `NOT CLEAN: [...]` when an arm had errors or fewer sessions than K.
+-> one row an arm (sessions finished of K, sessions started, how the run ended); `WALL CAP: [...]` names arms that
+finished fewer than K sessions before the wall cap, `NOT CLEAN: [...]` arms with errors or fewer than K sessions for
+another reason (exit 1), `CHECK: [...]` arms that started sessions out of arrival order (exit 1).
 
-**Expected result:** on campaign 46 (a test), it reproduces the client's own mean TTFT, 10.987 s.
-**If it differs:** none.
+```bash
+# host: the point's TTFT over the run, drawn in the container as the host user (so the files stay the host user's)
+docker exec -u "$(id -u):$(id -g)" -e MPLCONFIGDIR=/tmp/mpl sglang_hicache python3 -B /sgl-workspace/sglang/agent_cache/evaluations/scripts/plot_ttft_over_time.py evaluations/headline/14B_FreeInference/points/n24_s0
+```
+-> prints `wrote .../headline/14B_FreeInference/figures/n24_s0_ttft_over_time.png, .pdf and .csv`; a `findfont`
+line about the semibold weight is harmless (the container's font falls back to bold).
+
+**Expected result:** on campaign 46 (a test), it reproduces the client's own mean TTFT, 10.987 s. The 2026-12-03
+change (steady third by play id) left the pilot's cap-24 values unchanged. The figure: four panels over 5-minute bins
+of send time (mean, median and p99 TTFT, requests sent per second); its footnote's whole-run numbers come from
+`cell_summary.py`, so they equal the point's table (pilot cap 24, 2026-12-03).
+**If it differs:** `CHECK` means play ids no longer follow arrival order (a client change); the steady third then
+needs each session's arrival rank from its trace position.
 **Expected lessons:** the steady third (sessions N to 2N - 1) is the same users in every system, the fair pairing.
+In a wall-capped run it counts these sessions' requests up to the cap, including sessions the cap cut; taking only
+finished sessions would keep the luckier ones (the pilot's `tokencake` at cap 128: 48.15 s over 801 requests, against
+97.59 s over all 4,962).
 
 ## 3. Traps
 
@@ -249,4 +272,14 @@ cd /home/wanhr/sglang/agent_cache && python3 -B evaluations/scripts/cell_summary
   refuses a method's run folder that an earlier attempt left (§2.5).
 - **Root-owned run folders.** The SGLang methods' run folders are made in the container, as root; delete one with
   `docker exec sglang_hicache rm -rf /sgl-workspace/sglang/agent_cache/evaluations/...` (§2.5).
+- **A stale run folder stops the queue when its turn comes, not at launch** (review of 2026-12-02). Before
+  relaunching a point, check that no `<method>/n<N>_s<seed>/` remains for a method missing from its manifest.
+  Pending fix, after the pilot's runner exits (never edit a running bash script): the launcher's pre-flight checks
+  every unfinished method's folder. Also refuse `sglang_*` wrapper systems in a point, since they do not pass
+  `RUN_PATH`; `make_cell.py` never writes them.
+- **The campaign figure tools cannot read a point's manifest yet.** `scripts/timeline.py`, `campaign_summary.py`,
+  `gapclass.py`, `live_timeline.py` and others look for runs two levels above the manifest. A point lists them
+  relative to `results/`. Pending fix, before drawing `timeline.py`'s per-run figures for a point: resolve against
+  `agent_cache/results`. This is the same for every manifest under `results/`. `cell_summary.py` and
+  `plot_ttft_over_time.py` already read points correctly.
 - **Wall cap and read timeout.** `DURATION=10800` stops new requests at 3 h; `--read-timeout 14400` stays above it.

@@ -97,7 +97,7 @@ the freeze; D2 follows from D1 and the pilot (§4.1); D8 declined by the author 
 | D1 | Load control | **Decided 2026-12-01:** a fixed arrival rate per benchmark with caps 24, 48, 96, 128, realistic open arrivals, and fewer sessions per run: K = 3N, all finished (§3.1). |
 | D2 | Run length | Set by K = 3N sessions with a 3 h wall cap; about 1 h a run on one H200 and about 1.5 h for the 70B on four RTX PRO 6000 (estimate; the pilot measures both, the 70B's at P1, §4.1). |
 | D3 | Models | **Decided 2026-12-02 (revised the same day):** Qwen3-30B-A3B and Qwen3-14B on one H200 each; Llama-3.3-70B in bf16 off the H200s (platform: D5). GLM-4.7 was dropped by the author. Qwen3-14B is the newest 14B that all five systems run (Ministral 3 14B is newer, but Continuum's vLLM 0.10.2 lacks its config type and attention scaling) (§3.3). With a 14B and a 70B the set now also covers Strata's levels (§3.9). These are the paper's three models (the author, 2026-12-02). |
-| D4 | Benchmarks | **Decided 2026-12-02:** three columns: FreeInference SWE-bench, GitHub Copilot 2026 and LMCache's agentic traces (§3.2). Two need a converter (§5.3). tau2-bench was dropped by the author on 2026-12-02: its trajectories carry no licence of their own. Copilot's settings (2026-12-02): sessions of at most 1.5 h capped span (1,836 of 2,000, rate 0.119 sessions a second), the lengths prefix rule, one system for the hint tables. |
+| D4 | Benchmarks | **Decided 2026-12-02:** three columns: FreeInference SWE-bench, GitHub Copilot 2026 and LMCache's agentic traces (§3.2). Two need a converter (§5.3). tau2-bench was dropped by the author on 2026-12-02: its trajectories carry no licence of their own. Copilot's settings (2026-12-02): sessions of at most 1.5 h capped span (1,836 of 2,000, rate 0.119 sessions a second), the lengths prefix rule, one system for the hint tables. SWE-bench's context limit: 128K, the author's choice of 2026-12-02 (1,033 of 1,035 sessions; rate 0.65 by §3.1's rule). §3.2's SWE-bench profile is still the 64K one. |
 | D5 | Hardware | **Decided 2026-12-02:** Qwen3-30B-A3B and Qwen3-14B on the current server setting, one H200 a run (160 GB host tier, FA3, and Triton MoE for the 30B, as every measured campaign). Llama-3.3-70B on 8 x RTX PRO 6000 (96 GB each, 1,744 GB of host memory) at TP 4, two runs a box. The box arrives later, so every 70B run is P1, after §5.8. Its row needs one common attention kernel that runs on sm_120 (no FA3 build here does): FlashInfer's FA2 template in all five. Continuum + LMCache also needs an LMCache that runs on sm_120 and addresses vLLM 0.10.2's FlashInfer KV layout (§3.7, §5.8). |
 | D6 | Seeds | **Decided 2026-12-02:** every model: 3 seeds at two caps (the knee and the top), 1 at the other two (40 runs a column). |
 | D7 | Session completion time (the agent papers' headline metric) | Comes from the headline runs: every session finishes (§3.1, §4.13); no separate fixed-workload cells. |
@@ -134,14 +134,15 @@ binds.
     the 3 h wall cap; `scripts/replay_programs.py:73-75, 90, 111`).
 - **The rate.** lambda_b is set so that the sessions offered (lambda_b x the capped mean span, §3.2) are about 1.5
   times the largest cap, so every cap binds:
-  - SWE-bench agents: 0.75 sessions a second;
+  - SWE-bench agents: 0.65 sessions a second at the 128K context limit the author chose on 2026-12-02 (192 / 295.78 s
+    over the 1,033 sessions within 128K; it was 0.75 over the 942 within 64K, derived);
   - GitHub Copilot 2026 and LMCache's traces: set by the same rule from their profiles once converted (§5.3);
   - for reference, FreeInference's interactive subset: 0.2, and TraceLab: 0.57 (derived).
   - At campaign 30's 0.1, SWE-bench offers only 26 sessions, so caps above that would not bind (derived).
 - **Fewer sessions.** Each run replays the first K = 3N sessions of the seeded order: 72, 144, 288 or 384. All K finish
   in every system, so:
   - every system serves the same requests, with no survivorship;
-  - the pool never runs out (K is at most 384, against 942 SWE-bench sessions and 767 of LMCache's). Arrival mode
+  - the pool never runs out (K is at most 384, against 1,033 SWE-bench sessions and 767 of LMCache's). Arrival mode
     sends each session once (`scripts/replay_programs.py:169-170, 626-638`).
 - **A wall cap.** A run that has not finished its K sessions after 3 h stops, and the point is reported as beyond that
   system's capacity.
@@ -152,8 +153,8 @@ binds.
     last arrival, and they are the same sessions in every system. A difference that holds on all K but not on the
     steady third comes from the ramp or the drain.
 - **Run time: about 1 h (estimate).**
-  - At N = 128 on SWE-bench, arrivals take about 8.5 min (384 / 0.75 a second, derived) and three rounds of 256 s
-    sessions about 13 min, plus TTFT.
+  - At N = 128 on SWE-bench, arrivals take about 10 min (384 / 0.65 a second, derived) and three rounds of 296 s
+    sessions about 15 min, plus TTFT.
   - GitHub Copilot 2026's rate and span follow once it is converted (§5.3). Until then the estimate leans on the
     nearest human-paced profile, FreeInference's interactive subset: 32 min of arrivals at 0.2 a second, and three
     rounds of 987 s sessions.
@@ -691,10 +692,10 @@ pairing unless stated.
 
 ### 4.1 Pilot
 
-**Status:** changed by the author 2026-12-02: the pilot is the 14B's headline cell on FreeInference SWE-bench (the
-five methods at N = 24, 48, 96, 128, seed 0), launched 2026-12-02 18:23 UTC
-(`evaluations/headline/14B_FreeInference/README.md`); the runs below remain the plan's original pilot. The 70B's
-knee runs are P1, after §5.8 (the RTX box arrives later)
+**Status:** changed by the author 2026-12-02: the pilot is the 14B's headline cell on FreeInference SWE-bench, the
+five methods at N = 24 and then N = 128, seed 0, 128K context, then a stop for the author's review. Launched
+2026-12-02 18:31 UTC (`evaluations/headline/14B_FreeInference/README.md`). The runs below remain the plan's original
+pilot. The 70B's knee runs are P1, after §5.8 (the RTX box arrives later)
 **Goal:** measure run times under K = 3N and the 3 h wall cap (D1, D2), check that the steady third is steady, find the
 dense models' knees (D9), measure the spread between seeds, and test neighbours on a multi-GPU host.
 **Runs on:** one H200 a run (Qwen3-30B-A3B, Qwen3-14B), the launcher of §5.1; four RTX PRO 6000 a run for the 70B's
