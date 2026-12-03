@@ -44,8 +44,9 @@ PANELS = (("mean", "Mean time to first token (log scale)", "seconds"),
           ("p50", "Median time to first token (log scale)", "seconds"),
           ("p99", "99th-percentile time to first token (log scale)", "seconds"),
           ("rate", "Requests sent per second", "requests/s"))
-LOG_TICKS = ((0.03, 0.1, 0.3, 1, 3, 10, 30, 100, 300, 1000),
-             (0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000))
+LOG_TICKS = ((0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30, 100, 300, 1000, 3000, 10000),
+             (0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000,
+              10000))
 NB = "\u00a0"   # a no-break space: textwrap does not split a number from its unit there
 # With cell_summary's percentile, xs[min(n - 1, int(p * n))], the p99 of 100 requests or fewer is the slowest one.
 FEW = 100
@@ -71,8 +72,20 @@ def requests_of(path: str) -> list:
     return out
 
 
+def first_and_later(path: str) -> tuple:
+    """Median TTFT of each session's first request (its root stream's first, which every other one waits for) and
+    median TTFT of the rest."""
+    first, later = [], []
+    for line in open(path):
+        d = json.loads(line)
+        if d.get("kind") == "req" and d.get("phase") == "profile" and d.get("ttft") is not None and not d.get("error"):
+            (first if d["stream"] == 0 and d["k"] == 0 else later).append(d["ttft"])
+    return cs.q(first, 0.5), cs.q(later, 0.5)
+
+
 def last_start_s(path: str, k: int):
-    """When the run's last session started, if all K finished; else None (the slots may have stayed full to the end)."""
+    """When the run's last session started, if all K ended before the client stopped (each wrote a play record); else
+    None (the slots may have stayed full to the end)."""
     starts = []
     for line in open(path):
         d = json.loads(line)
@@ -104,9 +117,9 @@ def log_axis(ax, values: list) -> None:
     lo, hi = min(values) / 1.4, max(values) * 1.4
     ax.set_yscale("log")
     ax.set_ylim(lo, hi)
-    for steps in LOG_TICKS:   # 1-3-10 when it gives three ticks, else 1-2-5
+    for steps in LOG_TICKS:   # 1-3-10 when it gives three ticks and labels the top of the axis, else 1-2-5
         ticks = [t for t in steps if lo <= t <= hi]
-        if len(ticks) >= 3:
+        if len(ticks) >= 3 and ticks[-1] * 2.5 >= hi:
             break
     ax.set_yticks(ticks)
     ax.set_yticklabels([f"{t:g}" for t in ticks])
@@ -158,17 +171,31 @@ def each(values: list, fmt=str) -> str:
     return fmt(values[0]) if len(set(values)) == 1 else listing(values, fmt)
 
 
-def paragraphs_of(s: dict, prof: dict, methods: list, whole: dict, tier: dict, last: dict) -> list:
+def walled_methods(s: dict, methods: list, whole: dict) -> list:
+    """Short names of the methods whose client ran until the wall cap (DURATION) stopped it."""
+    cap = float(s.get("DURATION") or 0)
+    return [m[2] for m in methods if cap and (whole[m[0]]["elapsed_s"] or 0) >= cap - 1]
+
+
+def paragraphs_of(s: dict, prof: dict, methods: list, whole: dict, tier: dict, last: dict, split: dict) -> list:
     n, w = int(s["CAP"]), [whole[m[0]] for m in methods]
     short = {m[0]: m[2] for m in methods}
     num = lambda v: f"{v:,}"
+    secs = lambda v: "-" if v is None else f"{v:,.0f}" if v >= 100 else f"{v:.1f}" if v >= 10 else f"{v:.2f}"
+    walled = walled_methods(s, methods, whole)
+    # Under a wall cap the sessions that waited longest for a slot have no play record, so the means would mislead.
+    waits = ("" if walled else
+             f" (mean {listing([round(r['slot_wait_mean']) for r in w], num)}{NB}s)")
     first = (f"Mean TTFT in seconds, methods in the legend's order: whole run "
              f"{listing([r['ttft_mean'] for r in w], lambda v: f'{v:.3f}')}; the {ordinal(n + 1)} to {ordinal(2 * n)} "
-             f"sessions to arrive, which find all {n} slots taken ({each([r['steady_n'] for r in w], num)} requests"
+             f"sessions in arrival order, which come once the first {n} have started "
+             f"({each([r['steady_n'] for r in w], num)} requests"
              f"{' each' if len({r['steady_n'] for r in w}) == 1 else ''}), "
              f"{listing([r['steady_mean'] for r in w], lambda v: f'{v:.3f}')}. Whole-run p99: "
-             f"{listing([r['ttft_p99'] for r in w], lambda v: f'{v:.2f}')}. TTFT leaves out a session's wait for a "
-             f"slot (mean {listing([round(r['slot_wait_mean']) for r in w], num)}{NB}s).")
+             f"{listing([r['ttft_p99'] for r in w], lambda v: f'{v:.2f}')}. Median TTFT of a session's first request: "
+             f"{listing([split[m[0]][0] for m in methods], secs)}; of its later requests: "
+             f"{listing([split[m[0]][1] for m in methods], secs)}. TTFT leaves out a session's wait for a slot"
+             f"{waits}.")
     k = int(next(iter(whole.values()))["K"] or 0)
     load = (f"The {k} sessions arrive at {s['RATE']} a second and at most {n} run at once, with recorded gaps "
             f"x{s['GAP']} capped at {int(s['GAP_CAP']):,}{NB}s.")
@@ -177,18 +204,21 @@ def paragraphs_of(s: dict, prof: dict, methods: list, whole: dict, tier: dict, l
         load += (f" The slots stay full until the last session starts (shaded: minute {min(starts) / 60:.1f} to "
                  f"{max(starts) / 60:.1f}), then the run drains.")
     load += f" Hollow points: bins of {FEW} requests or fewer, whose p99 is their slowest request."
-    walled = [short[m[0]] for m in methods if float(s.get("DURATION") or 0)
-              and (whole[m[0]]["elapsed_s"] or 0) >= float(s["DURATION"]) - 1]
     if walled:
-        load += (f" {listing(walled)} ended at the {float(s['DURATION']) / 3600:g} h wall cap; requests unanswered then "
-                 f"have no record, so their last bins miss them.")
+        cap = float(s["DURATION"])
+        span = f"{cap / 3600:g}{NB}h" if cap >= 3600 else f"{cap / 60:g}{NB}min"
+        runs = "every method's run" if len(walled) == len(methods) else f"the runs of {listing(walled)}"
+        load += (f" The {span} wall cap ended {runs}; requests still unfinished then are left out, most of them sent "
+                 f"in the shaded last bin.")
     hosts = {m[0]: tier[m[0]][0] for m in methods}
     common = max(set(hosts.values()), key=list(hosts.values()).count)
     odd = [f"{short[m]} {h}" for m, h in hosts.items() if h != common]
     no_ssd = [short[m[0]] for m in methods if not tier[m[0]][1]]
     ssd = ("all also use the SSD" if not no_ssd else
            "none uses the SSD" if len(no_ssd) == len(methods) else f"all but {listing(no_ssd)} also use the SSD")
-    setup = (f"Sessions finished: {each([r['sessions'] for r in w])}; requests answered: "
+    cut = [r["cut"] for r in w]
+    setup = (f"Sessions finished: {each([r['sessions'] for r in w])}"
+             f"{'; cut by the wall cap between requests: ' + each(cut) if any(cut) else ''}; requests answered: "
              f"{each([r['requests'] for r in w], num)}; errors: {each([r['errors'] or 0 for r in w])}. Every method "
              f"has the same {int(prof['GPU_KV_TOKENS']):,}-token GPU pool on one H200 and {common} of host memory"
              f"{' (' + ', '.join(odd) + ')' if odd else ''}; {ssd}. One run each (seed {s['SEED']}). Where lines "
@@ -219,16 +249,22 @@ def main() -> int:
     whole = {m[0]: dict(cs.arm(runs[m[0]][1], n), K=trees.get(m[0])) for m in methods}
     tier = {m[0]: tiers(runs[m[0]][0]) for m in methods}
     last = {m[0]: last_start_s(runs[m[0]][1], trees.get(m[0]) or 0) for m in methods}
+    split = {m[0]: first_and_later(runs[m[0]][1]) for m in methods}
 
     plt.rcParams.update({"font.size": 9.5, "axes.edgecolor": jv.AXIS, "xtick.color": jv.INK2, "ytick.color": jv.INK2,
                          "axes.labelcolor": jv.INK2, "pdf.fonttype": 42})
     fig, axes = plt.subplots(len(PANELS), 1, figsize=(8.6, 10.8), sharex=True, facecolor=jv.SURFACE)
     end = max(max(b) for b in data.values())
     starts = [v for v in last.values() if v is not None]
+    cap_s = float(s.get("DURATION") or 0)
+    # The bin of the last sends under a wall cap: its slowest requests were still unfinished when the client stopped.
+    cut_bin = ((cap_s - 1) // a.bin_s) * a.bin_s if walled_methods(s, methods, whole) else None
     for ax, (key, title, unit) in zip(axes, PANELS):
         jv.style(ax, title, unit)
         if len(starts) == len(methods):
             ax.axvspan(min(starts) / 60, max(starts) / 60, color=jv.GRID, alpha=0.55, lw=0, zorder=0)
+        if cut_bin is not None:
+            ax.axvspan(cut_bin / 60, cap_s / 60, color=jv.GRID, alpha=0.55, lw=0, zorder=0)
         values = []
         for m, label, _, color in methods:
             bs = data[m]
@@ -240,17 +276,20 @@ def main() -> int:
             few = [bs[b]["n"] <= FEW and key != "rate" for b in bs]
             for hollow in (False, True):
                 pts = [(xi, yi) for xi, yi, f in zip(x, y, few) if f == hollow]
-                if pts:
-                    ax.plot(*zip(*pts), ls="none", marker="o", ms=3.4 if hollow else 2.6, color=color, zorder=z,
-                            mfc=jv.SURFACE if hollow else color, mew=1.0)
+                if pts:   # hollow points above every line, so another method's marker cannot hide one
+                    ax.plot(*zip(*pts), ls="none", marker="o", ms=3.4 if hollow else 2.6, color=color,
+                            zorder=5 if hollow else z, mfc=jv.SURFACE if hollow else color, mew=1.0)
         if key == "rate":
             ax.set_ylim(bottom=0)
         else:
             log_axis(ax, values)
-    if len(starts) == len(methods):   # labelled in the rate panel, whose top is clear of the lines there
-        rate = axes[-1]
+    rate = axes[-1]   # the bands are labelled in the rate panel, whose top is clear of the lines there
+    if len(starts) == len(methods):
         rate.text((min(starts) + max(starts)) / 120, 0.97, "last sessions start", transform=rate.get_xaxis_transform(),
                   ha="center", va="top", fontsize=8.5, color=jv.INK2)
+    if cut_bin is not None:
+        rate.text(cut_bin / 60 - 0.8, 0.97, "last bin: misses requests unfinished at the wall cap",
+                  transform=rate.get_xaxis_transform(), ha="right", va="top", fontsize=8.5, color=jv.INK2)
     axes[-1].set_xlim(0, (end + 1) * a.bin_s / 60)
     axes[-1].set_xlabel(f"minutes since the client started (send time, {a.bin_s // 60}-minute bins)")
     fig.align_ylabels(axes)
@@ -260,7 +299,7 @@ def main() -> int:
     bench = BENCHMARKS.get(trace, trace)
     header(fig, axes[0], [f"{model}, {bench}, at most {n} sessions at once: TTFT over the run",
                           f"{model}, {bench}, {n} sessions at once: TTFT over the run"], x=0.085)
-    lines = footnote(fig, 0.085, paragraphs_of(s, prof, methods, whole, tier, last))
+    lines = footnote(fig, 0.085, paragraphs_of(s, prof, methods, whole, tier, last, split))
     fig.subplots_adjust(top=0.878, bottom=0.07 + 0.0148 * lines, left=0.085, right=0.97, hspace=0.42)
 
     out = os.path.join(os.path.dirname(os.path.dirname(os.path.normpath(pd))), "figures")

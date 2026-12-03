@@ -106,6 +106,12 @@ tier is not taken, because the baselines are not tuned.
   passes it as `RUN_PATH`, relative to `results/`, to `scripts/start_server.sh` and to `common/lib.sh`'s `bl_new_run`.
   Without `RUN_PATH` both name the dir as before. The runner refuses a run dir an earlier attempt left. It also checks
   that the server ran there. `frozen.sha256` was regenerated for the three changed files.
+- **A point's checks before the first boot (2026-12-03).** Nothing about a system changed. For a folder whose
+  `settings.env` names `RUNS` and `POINT`, `common/run_baselines.sh` now looks for a run dir an earlier attempt left
+  for every unfinished arm before the first boot; it used to find one only when that arm's turn came, hours in. It also
+  refuses `sglang_*` systems in such a folder, because their start scripts do not pass `RUN_PATH` on. Tested on copies
+  of the pilot's cap-128 point (2026-12-03): a left `continuum_lmcache` run dir and an `sglang_hicache` line each stop
+  at launch, and with every arm finished it prints `ALL DONE`. `frozen.sha256` was regenerated for this one file.
 - **The forks:** `git -C baselines/tokencake/src/TokenCake rev-parse --short HEAD` prints `1901ebf`, and the same for
   `baselines/continuum/src/vllm-continuum` prints `316a587`. `setup.sh` in each folder rebuilds from these commits.
 

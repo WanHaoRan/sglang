@@ -29,6 +29,15 @@ the same tree at `/sgl-workspace/sglang/agent_cache/`.
   - `cell_summary.py`: one table per point (§2.6).
   - `plot_ttft_over_time.py`: a point's TTFT over the run, one line per method, in the campaign figures' style
     (§2.6).
+  - `session_summary.py`: every session of a point timed from its arrival: first reply, finish, later requests' TTFT
+    (§2.6).
+  - `timeline_point.py`: one figure a run, its request lanes over its server's panels, as
+    `results/compare_c30_baselines/timeline_<arm>.png` (§2.6).
+  - `compare_point.py`: a point's compare.png, as `results/compare_c30_baselines/compare.png` (§2.6).
+  - `plot_queue_vs_cap.py`: the same for each server's queuing delay, with ranges where a server logs no per-request
+    queue time (§2.6).
+  - `plot_ttft_vs_cap.py`: mean, median and 99th-percentile TTFT by cap, one line per method, over a cell's finished
+    points (§2.6).
   - `trace_profile.py`, `knees_c30.py`: planning profiles (`EVAL_PLAN.md` §3).
 - `checks/<model>/`: check-boot logs, `summary.txt`, `rope/` probes.
 - `columns/<column>.md`: how each column trace was converted (written with its converter).
@@ -203,7 +212,8 @@ note it in the cell's README; the same command then resumes with that method.
 
 **Expected result:** every arm `DONE` with 0 errors. Below the knee every session of K finishes before the wall cap;
 past it a method may end at the wall cap with fewer (a result of load: at cap 128 the pilot's `tokencake` finished
-166 of 384, measured 2026-12-03, `headline/14B_FreeInference/README.md`). The smoke cell
+152 of 384 and the cap cut 14 more between requests, measured 2026-12-03, `headline/14B_FreeInference/README.md`).
+The smoke cell
 (measured 2026-12-02, `results/eval_qwen3_14b_smoke_swebench/cell_summary.csv`):
 - every system: 16 of 16 sessions, 513 requests, 0 errors, cached share 0.964 to 0.965, the same 231 requests in the
   steady third;
@@ -216,27 +226,33 @@ past it a method may end at the wall cap with fewer (a result of load: at cap 12
 - the Copilot column, lengths-only, where each prompt re-sends the server's own reply ids
   (`results/eval_qwen3_14b_smoke_copilot`, cap 4, 8 sessions, a 10 min wall cap on purpose, 2026-12-02 14:31 to
   15:33 UTC): every system 94 or 95 requests, 0 errors, cached share 0.943 to 0.944, the same 42 or 43 steady-third
-  requests. Five of eight sessions ended inside 10 min (Copilot sessions average 27 min), so `cell_summary.py`
-  prints WALL CAP for the short cap (NOT CLEAN before 2026-12-03); its 155 skipped requests are those due after the
-  cap.
+  requests. Five of eight sessions started inside 10 min: one finished and the cap cut four between requests
+  (Copilot sessions average 27 min; counted again 2026-12-03, when `cell_summary.py` stopped counting cut sessions
+  as finished), so `cell_summary.py` prints WALL CAP for the short cap (NOT CLEAN before 2026-12-03); its 155
+  skipped requests are the cut sessions' unsent ones.
 **If it differs:** `STOP` names the driver log; an arm stops when over 1 % of its requests failed.
 **Expected lessons:** one arm at a time here (port 30000 and the SSD are shared); a multi-GPU host needs §5.1's
 launcher.
 
 ### 2.6 Summarizing a point
 
-**Status:** done (the scripts); results with the smoke cell; the figure since 2026-12-03 (the pilot's cap 24)
+**Status:** done (the scripts); results with the smoke cell; the figure since 2026-12-03 (the pilot's cap 24); both
+scripts changed 2026-12-03 for wall-capped runs (cut sessions, first requests); session timing and per-run timelines
+since 2026-12-03 (both pilot points)
 **Goal:** per method: sessions finished, requests and errors, TTFT over all K and over the steady third, cached share,
-slot waits; and a figure of TTFT over the run, one line per method.
+slot waits; each session timed from its arrival; a figure of TTFT over the run, one line per
+method; and one timeline a run.
 **Runs on:** host, CPU only; the figure in the container `sglang_hicache` (it has matplotlib), as the host user
-**Touches:** `<point>/cell_summary.csv` with `--csv`; `<cell>/figures/<point>_ttft_over_time.png`, `.pdf` and `.csv`
-**Takes:** seconds
+**Touches:** `<point>/cell_summary.csv` and `<point>/session_summary.csv` with `--csv`;
+`<cell>/figures/<point>_ttft_over_time.png`, `.pdf` and `.csv`, and `<cell>/figures/<point>_timeline_<method>.png`
+**Takes:** about 5 s a point (it reads the trace once a method, for each session's request count); the figure as long
 
 ```bash
 # host: one table for a point (a path relative to agent_cache/, or a name under results/ for the smoke cells)
 cd /home/wanhr/sglang/agent_cache && python3 -B evaluations/scripts/cell_summary.py evaluations/headline/14B_FreeInference/points/n24_s0 --csv
 ```
--> one row an arm (sessions finished of K, sessions started, how the run ended); `WALL CAP: [...]` names arms that
+-> one row an arm (sessions finished of K, sessions the wall cap cut between requests, sessions started, how the run
+ended); `WALL CAP: [...]` names arms that
 finished fewer than K sessions before the wall cap, `NOT CLEAN: [...]` arms with errors or fewer than K sessions for
 another reason (exit 1), `CHECK: [...]` arms that started sessions out of arrival order (exit 1).
 
@@ -247,16 +263,68 @@ docker exec -u "$(id -u):$(id -g)" -e MPLCONFIGDIR=/tmp/mpl sglang_hicache pytho
 -> prints `wrote .../headline/14B_FreeInference/figures/n24_s0_ttft_over_time.png, .pdf and .csv`; a `findfont`
 line about the semibold weight is harmless (the container's font falls back to bold).
 
+```bash
+# host: every session timed from its arrival, per method and session group (--csv writes <point>/session_summary.csv)
+cd /home/wanhr/sglang/agent_cache && python3 -B evaluations/scripts/session_summary.py evaluations/headline/14B_FreeInference/points/n128_s0 --csv
+```
+-> one row a method and group (all, the first N, the rest): sessions with a first reply and its median and p90 from
+arrival, sessions finished and their median from arrival, finished within 1 and 2 h, the later requests' median TTFT;
+"past stop" where over half the group had none by the client's stop.
+
+```bash
+# host: one timeline a run of the point, drawn in the container as the host user (about 20 s for cap 128)
+docker exec -u "$(id -u):$(id -g)" -e MPLCONFIGDIR=/tmp/mpl sglang_hicache python3 -B /sgl-workspace/sglang/agent_cache/evaluations/scripts/timeline_point.py evaluations/headline/14B_FreeInference/points/n128_s0
+```
+-> one line a method, `wrote .../figures/n128_s0_timeline_<method>.png: <requests>, <streams> ...`; for a vLLM-based
+method that ran to the wall cap also the requests left without a record (Continuum's placed from its scheduler log:
+16 red segments for 8 requests at cap 128).
+
+```bash
+# host: the point's compare.png and .csv, drawn in the container as the host user (about 20 s for cap 128)
+docker exec -u "$(id -u):$(id -g)" -e MPLCONFIGDIR=/tmp/mpl sglang_hicache python3 -B /sgl-workspace/sglang/agent_cache/evaluations/scripts/compare_point.py evaluations/headline/14B_FreeInference/points/n128_s0
+```
+-> a `loaded <method>: {...}` line a method, then `cut: minute 167; common requests 8,865 (246 first, 8,619
+returning)` for the pilot's cap 128 (measured 2026-12-03), and `cut: none` when every run ended before the wall cap.
+
+```bash
+# host: mean, median and 99th-percentile TTFT by cap over the cell's finished points, drawn in the container
+docker exec -u "$(id -u):$(id -g)" -e MPLCONFIGDIR=/tmp/mpl sglang_hicache python3 -B /sgl-workspace/sglang/agent_cache/evaluations/scripts/plot_ttft_vs_cap.py evaluations/headline/14B_FreeInference
+```
+-> `caps [24, 128]; wrote .../figures/ttft_vs_cap_s0.png, .pdf and .csv` (2026-12-03); a point joins once every
+method of its queue is in its manifest. No footnote (the author's choice): the CSV has the mean, median, 95th and 99th
+percentiles, the requests answered and the first requests' count and median, for each method and cap. At cap 128
+Continuum's first requests, 2.1% of its requests, lie above its 95th percentile and set its 99th.
+
+```bash
+# host: mean, median and 99th-percentile queuing delay by cap, drawn in the container as the host user
+docker exec -u "$(id -u):$(id -g)" -e MPLCONFIGDIR=/tmp/mpl sglang_hicache python3 -B /sgl-workspace/sglang/agent_cache/evaluations/scripts/plot_queue_vs_cap.py evaluations/headline/14B_FreeInference
+```
+-> `caps [24, 128]; ranges for ['tokencake', 'vllm_lmcache']; wrote .../figures/queue_vs_cap_s0.png, .pdf and .csv`
+(2026-12-03). SGLang's queue time comes from ReqTimeStats in server.log, Continuum's from `scheduler_timestamps`, the
+other vLLM-based servers' from vLLM's request_queue_time histogram in `metrics_end_vllm.txt` (its mean exact; its
+percentiles as ranges, since interpolating within its buckets missed by up to 85 times on the servers with per-request
+times). A `STOP` that a histogram's count differs from the client's answered requests means another population.
+A `STOP` naming a request with no session means a stream no method recorded on a trace with more than one stream a
+session; `compare_point.py` names such a stream only when every record has one stream a session.
+
 **Expected result:** on campaign 46 (a test), it reproduces the client's own mean TTFT, 10.987 s. The 2026-12-03
-change (steady third by play id) left the pilot's cap-24 values unchanged. The figure: four panels over 5-minute bins
-of send time (mean, median and p99 TTFT, requests sent per second); its footnote's whole-run numbers come from
-`cell_summary.py`, so they equal the point's table (pilot cap 24, 2026-12-03).
+changes (steady third by play id; a session finished only when all its requests were answered) left the pilot's cap-24
+values unchanged; at cap 128 each method's cut sessions' unsent requests equal the client's skipped count (checked).
+The figure: four panels over 5-minute bins of send time (mean, median and p99 TTFT, requests sent per second); its
+footnote's whole-run numbers come from `cell_summary.py`, so they equal the point's table, and it adds the medians of
+each session's first request and of the rest (pilot caps 24 and 128, 2026-12-03).
 **If it differs:** `CHECK` means play ids no longer follow arrival order (a client change); the steady third then
-needs each session's arrival rank from its trace position.
+needs each session's arrival rank from its trace position. `STOP: <file> changed since <point> was launched` means the
+trace, `scripts/replay_programs.py` or `scripts/program_trace.py` differs from the point's `inputs.sha256`, so the
+session counts taken through the client's `load_trees` would not match the run; summarize with the files the run used.
 **Expected lessons:** the steady third (sessions N to 2N - 1) is the same users in every system, the fair pairing.
 In a wall-capped run it counts these sessions' requests up to the cap, including sessions the cap cut; taking only
 finished sessions would keep the luckier ones (the pilot's `tokencake` at cap 128: 48.15 s over 801 requests, against
-97.59 s over all 4,962).
+97.59 s over all 4,962). A play record is not a finished session: the client writes one for a session the wall cap
+ends between requests too (`scripts/replay_programs.py`, `_abandon`), which first counted the pilot's cap-128
+`continuum_lmcache` as 376 finished sessions instead of 302. A session's first request can tell systems apart that
+the whole-run numbers mix: at cap 128 `continuum_lmcache` answered first requests after 2,451 s at the median and the
+rest after 1.29 s.
 
 ## 3. Traps
 
@@ -272,14 +340,15 @@ finished sessions would keep the luckier ones (the pilot's `tokencake` at cap 12
   refuses a method's run folder that an earlier attempt left (§2.5).
 - **Root-owned run folders.** The SGLang methods' run folders are made in the container, as root; delete one with
   `docker exec sglang_hicache rm -rf /sgl-workspace/sglang/agent_cache/evaluations/...` (§2.5).
-- **A stale run folder stops the queue when its turn comes, not at launch** (review of 2026-12-02). Before
-  relaunching a point, check that no `<method>/n<N>_s<seed>/` remains for a method missing from its manifest.
-  Pending fix, after the pilot's runner exits (never edit a running bash script): the launcher's pre-flight checks
-  every unfinished method's folder. Also refuse `sglang_*` wrapper systems in a point, since they do not pass
-  `RUN_PATH`; `make_cell.py` never writes them.
-- **The campaign figure tools cannot read a point's manifest yet.** `scripts/timeline.py`, `campaign_summary.py`,
-  `gapclass.py`, `live_timeline.py` and others look for runs two levels above the manifest. A point lists them
-  relative to `results/`. Pending fix, before drawing `timeline.py`'s per-run figures for a point: resolve against
-  `agent_cache/results`. This is the same for every manifest under `results/`. `cell_summary.py` and
-  `plot_ttft_over_time.py` already read points correctly.
+- **A stale run folder stops the launch** (review of 2026-12-02, fixed 2026-12-03 after the pilot's runner exited:
+  never edit a running bash script). The launcher's checks before the first boot look for a
+  `<method>/n<N>_s<seed>/` folder of every method missing from a point's manifest, and refuse `sglang_*` wrapper
+  systems in a point, since they do not pass `RUN_PATH` on (`make_cell.py` never writes them); before the fix a stale
+  folder stopped the queue only when its method's turn came (`baselines/FROZEN.md`, "A point's checks").
+- **The campaign figure tools cannot read a point's manifest.** `scripts/timeline.py`, `campaign_summary.py`,
+  `gapclass.py`, `live_timeline.py` and others look for runs two levels above the manifest; a point lists them
+  relative to `results/`. For a point use `evaluations/scripts/timeline_point.py` (it resolves the manifest against
+  `agent_cache/results` and draws `timeline.py`'s and `c30_baseline_figures.py`'s per-run figures),
+  `compare_point.py`, and `cell_summary.py`, `session_summary.py` and `plot_ttft_over_time.py`, which read points
+  correctly.
 - **Wall cap and read timeout.** `DURATION=10800` stops new requests at 3 h; `--read-timeout 14400` stays above it.

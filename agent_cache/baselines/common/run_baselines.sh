@@ -27,6 +27,8 @@
 #   RUNS, POINT    optional in settings.env, together: each arm's server run dir is agent_cache/$RUNS/<label>/$POINT
 #                  instead of results/<UTC>_<arm> (passed to the start scripts as RUN_PATH, relative to results/).
 #                  A run dir left by an earlier attempt stops the launcher: delete that attempt first, never reuse it.
+#                  The checks before the first boot look for it for every unfinished arm, and refuse sglang_* systems
+#                  (their start scripts do not pass RUN_PATH on).
 #   manifest.txt   written here, one finished arm per line: <label> <server run dir, relative to results/> <programs dir>
 #   launcher.log   written here: <label> LAUNCH | DONE | STOP lines
 #   inputs.sha256  written at the first launch: the trace and the scripts every arm must run on
@@ -107,9 +109,19 @@ for C in "$@"; do
     # shellcheck disable=SC2086
     [ -f "$CD/inputs.sha256" ] || ( cd "$AC" && sha256sum "$T" $PINNED $(printf '%s\n' $EXTRA_PINS | sort -u) > "$CD/inputs.sha256" )
   ) || exit 1
+  # "<RUNS> <POINT>" when settings.env places each arm's run dir at agent_cache/<RUNS>/<label>/<POINT>
+  RS=$(set -a; . "$CD/settings.env"; [ -n "${RUNS:-}" ] && echo "$RUNS $POINT")
   while read -r L S H CF rest || [ -n "${L:-}" ]; do
     case "${L:-}" in ''|'#'*) continue ;; esac
     [ -n "${CF:-}" ] || { echo "STOP: $CD/queue.txt, arm $L: needs <label> <system> <hints> <client flags or ->"; exit 1; }
+    if [ -n "$RS" ]; then
+      # the sglang_* wrappers do not pass RUN_PATH on, so their run dir would land in results/ and stop the arm at its end
+      case "$S" in sglang_*) echo "STOP: $CD/queue.txt, arm $L: system $S cannot run in a point with RUNS and POINT"; exit 1 ;; esac
+      # checked here for every unfinished arm, so a stale run dir stops the launch, not the queue hours later
+      if ! grep -qs "^$L " "$CD/manifest.txt" && [ -e "$AC/${RS% *}/$L/${RS#* }" ]; then
+        echo "STOP: $C, arm $L: $AC/${RS% *}/$L/${RS#* } exists, left by an earlier attempt; delete it, then relaunch"; exit 1
+      fi
+    fi
     if [ "$S" = sglang ]; then
       read -r A E _ <<< "$rest"
       [ -n "${E:-}" ] && [ -d "$AC/frozen/$E/python" ] \

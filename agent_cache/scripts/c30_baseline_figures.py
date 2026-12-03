@@ -64,6 +64,7 @@ RES = os.path.normpath(os.path.join(HERE, "..", "results"))
 SETTINGS = dict(line.strip().split("=", 1) for line in open(os.path.join(RES, "campaign30", "settings.env")) if "=" in line)
 DURATION = int(float(SETTINGS["DURATION"]))
 CUT = DURATION - 600   # compare_arms.py's cut
+CUT_LABEL = f" before minute {CUT // 60}"   # how the ECDF titles name the requests they hold
 STARVED_FROM_S = 3300   # the footnote's "users let in after minute 55" (where GPU-only Continuum stops answering new users)
 GPU_POOL_TOKENS = 668_096   # every server's GPU pool (campaign 30's record, from each boot log)
 UNKNOWN = "cached"   # a vLLM offload server's cache hit: tier not reported
@@ -156,7 +157,7 @@ def vllm_stats(path, t_start):
     with open(path, errors="replace") as f:
         for line in f:
             m = STATS.search(line)
-            if not m:
+            if not m or "Avg prompt throughput" not in m[6]:   # Engine 000's boot lines carry no stats
                 continue
             stamp = dt.datetime(year, int(m[1]), int(m[2]), int(m[3]), int(m[4]), int(m[5]), tzinfo=dt.timezone.utc).timestamp()
             row = {"t": stamp - t_start}
@@ -167,7 +168,32 @@ def vllm_stats(path, t_start):
     return rows
 
 
-EMPTY_SERVER = dict(batches=[], d2h=[], h2d=[], h2s={}, s2h={}, evict_device=[], evict_host=[], load_back_init=[], s2h_staged={}, ntp=[])
+EMPTY_SERVER = dict(batches=[], d2h=[], h2d=[], h2s={}, s2h={}, evict_device=[], evict_host=[], load_back_init=[], s2h_staged={}, ntp=[],
+                    s2h_reads=[])
+VLLM_VERSION = re.compile(r"(?:vLLM API server version|\u2588 +version) (\d+)\.(\d+)\.(\d+)")   # 0.10.2's line, or the logo line
+
+
+def counts_cached_prompts(path):
+    """Whether this vLLM server's "Avg prompt throughput" counts cached prompt tokens too. vLLM 0.10.2 (Continuum's
+    fork) adds each request's whole prompt at its first token (v1/metrics/stats.py, num_prompt_tokens += prompt_len);
+    0.22 (TokenCake) and 0.33 count the tokens they computed (prompt_token_stats.computed)."""
+    with open(path, errors="replace") as f:
+        for line in f:
+            if "APIServer" in line:
+                m = VLLM_VERSION.search(line)
+                if m:
+                    return tuple(int(x) for x in m.groups()) < (0, 11, 0)
+    return False
+
+
+def computed_prompt_rate(raw_path, bin_s=10.0):
+    """[(t, prompt tokens computed a second)] from the client's records: each answered request's prompt less its
+    cached tokens, at its first token, in bins of bin_s, for a server whose own prompt throughput counts cached ones."""
+    by = collections.Counter()
+    for r in rec.read_raw(raw_path)["reqs"]:
+        if rec.answered(r):
+            by[int((r["t_send"] + r["ttft"]) // bin_s)] += (r.get("prompt_tokens") or 0) - (r.get("cached_tokens") or 0)
+    return [((b + 0.5) * bin_s, by[b] / bin_s) for b in range(min(by, default=0), max(by, default=-1) + 1)]
 
 
 def load(a, out, owners, tmp):
@@ -182,6 +208,7 @@ def load(a, out, owners, tmp):
         stats = None
     else:
         sv, stats = EMPTY_SERVER, vllm_stats(log, cl["t_start"])
+        computed = computed_prompt_rate(raw_client(a)) if counts_cached_prompts(log) else None
         if a.tiers == "offload":
             for t in cl["turns"]:
                 if t["tier"] == "device":
@@ -199,6 +226,7 @@ def load(a, out, owners, tmp):
     if None in {k[0] for k in before} | {k[1] for k in before}:
         raise ValueError(f"{a.key}: a request sent before the cut has no user or stream")
     return dict(cl=cl, sv=sv, m=m, stats=stats, sent=sent, before=before, notes=notes, raw=raw,
+                computed_prompt=computed if a.engine != "sglang" else None,
                 pending=rec.first_token_pending(raw), stop=rec.stop_time(raw))
 
 
@@ -272,9 +300,9 @@ def draw_ecdfs(a_cdf, a_cdf0, loaded, colors, common):
                     "right of the drawn one): " + "; ".join(notes[ax]))
             ax.text(0.0, -0.13, "\n".join(textwrap.wrap(note, 120)), transform=ax.transAxes, ha="left", va="top", fontsize=7.5,
                     color=tl.MUTED)
-    tl.style(a_cdf, f"TTFT of the {len(common) - n_first:,} returning requests every arm sent before minute 110 (ECDF)",
+    tl.style(a_cdf, f"TTFT of the {len(common) - n_first:,} returning requests every arm sent{CUT_LABEL} (ECDF)",
              "fraction of requests")
-    tl.style(a_cdf0, f"TTFT of the {n_first:,} first requests every arm sent before minute 110 (ECDF; a user's or a "
+    tl.style(a_cdf0, f"TTFT of the {n_first:,} first requests every arm sent{CUT_LABEL} (ECDF; a user's or a "
                      "subagent stream's first)", "fraction of requests")
 
 
@@ -590,9 +618,16 @@ def draw_request_lanes(ax, fig, turns, missing):
     ax.invert_yaxis()
 
 
-def draw_vllm_timeline(title, cl, stats, out_png, missing=(), stop=None):
+MISSING_NOTE = ("red = no client record: requests cancelled at the client's stop, and first attempts the client gave up on "
+                "after 3,600 s (placed from Continuum's scheduler log)")
+MISSING_LABEL = "no record: thick = not yet admitted, thin = admitted, first token not logged"
+
+
+def draw_vllm_timeline(title, cl, stats, out_png, missing=(), stop=None, missing_note=MISSING_NOTE,
+                       missing_label=MISSING_LABEL, computed_prompt=None):
     """timeline.draw_timeline's request lanes over the stats vLLM logs every 10 s (its tier events are SGLang's), plus
-    the requests the client never recorded (missing_segments), each on its stream's lane."""
+    the requests the client never recorded (missing_segments), each on its stream's lane. The red lanes' title note
+    and legend default to campaign 30's clients (3,600 s read timeout, no first-token records)."""
     turns = cl["turns"]
     t_end = max([t["t0"] + t["lat"] for t in turns] + [1.0] + ([stop] if missing else []))
     n_lanes = len({t["conv"] for t in turns} | {m[2] for m in missing})
@@ -605,14 +640,13 @@ def draw_vllm_timeline(title, cl, stats, out_png, missing=(), stop=None):
     draw_request_lanes(a_req, fig, turns, missing)
     head = f"{title}: requests per user stream (thick = send to first token, thin = decode); color = whether the prefix was found"
     if missing:
-        head += ("\nred = no client record: requests cancelled at the client's stop, and first attempts the client gave up on "
-                 "after 3,600 s (placed from Continuum's scheduler log)")
+        head += "\n" + missing_note
     tl.style(a_req, head, "users")
     present = [k for k in ("cold", "device", UNKNOWN) if any(t["tier"] == k for t in turns)]
     labels = {"cold": tl.COLD_LABEL["prompt"], "device": "device (GPU)", UNKNOWN: UNKNOWN_LABEL}
     handles = [Patch(color=tl.TIER_COLOR[k], label=labels[k]) for k in present]
     if missing:
-        handles.append(Patch(color=MISSING_COLOR, label="no record: thick = not yet admitted, thin = admitted, first token not logged"))
+        handles.append(Patch(color=MISSING_COLOR, label=missing_label))
     a_req.legend(handles=handles, loc="upper right", fontsize=8, frameon=False, ncol=len(handles))
 
     ts = [s["t"] for s in stats]
@@ -633,10 +667,16 @@ def draw_vllm_timeline(title, cl, stats, out_png, missing=(), stop=None):
     tl.style(a_queue, "scheduler queue and running requests (vLLM stats)", "requests")
     a_queue.legend(loc="upper right", fontsize=8, frameon=False, ncol=2)
 
-    a_tps.plot(ts, [(s["prompt_tps"] or 0) / 1000 for s in stats], color=tl.BLUE, linewidth=1.2, label="prompt tokens computed")
+    if computed_prompt is None:
+        a_tps.plot(ts, [(s["prompt_tps"] or 0) / 1000 for s in stats], color=tl.BLUE, linewidth=1.2, label="prompt tokens computed")
+    else:   # the server's own prompt throughput counts cached tokens too (counts_cached_prompts)
+        a_tps.plot([t for t, _ in computed_prompt], [v / 1000 for _, v in computed_prompt], color=tl.BLUE, linewidth=1.2,
+                   label="prompt tokens computed (client: prompt - cached, at the first token)")
     a_tps.plot(ts, [(s["gen_tps"] or 0) / 1000 for s in stats], color=tl.ORANGE, linewidth=1.2, label="tokens generated")
     a_tps.set_ylim(bottom=0)
-    tl.style(a_tps, "throughput (10-s averages, vLLM stats)", "K tokens/s")
+    tl.style(a_tps, "throughput (10-s averages, vLLM stats)" if computed_prompt is None else
+             "throughput (10-s averages; prompt tokens from the client, since this vLLM's own count includes cached "
+             "tokens; generated tokens from vLLM stats)", "K tokens/s")
     a_tps.legend(loc="upper right", fontsize=8, frameon=False, ncol=2)
     a_tps.set_xlabel("seconds since the client started", fontsize=8, color=tl.MUTED)
     a_tps.set_xlim(0, t_end * 1.02)
@@ -655,7 +695,8 @@ def timelines(loaded, out):
             if a.campaign != 34:
                 tl.write_csvs(a.key, cl, sv, out)
         else:
-            draw_vllm_timeline(f"{a.name}, {trace}", cl, stats, out_png, missing_segments(d["sent"], d["stop"]), d["stop"])
+            draw_vllm_timeline(f"{a.name}, {trace}", cl, stats, out_png, missing_segments(d["sent"], d["stop"]), d["stop"],
+                               computed_prompt=d["computed_prompt"])
             table(os.path.join(out, f"turns_{a.key}.csv"), cl["turns"])
             table(os.path.join(out, f"stats_{a.key}.csv"), stats)
         print(f"{a.key}: {m['turns']} requests / {m['conversations']} streams recorded, {len(d['sent'])} sent; returning TTFT "

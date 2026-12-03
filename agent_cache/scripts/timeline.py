@@ -116,7 +116,10 @@ def parse_client(path: str, tier_rule: str = "prompt") -> dict:
 def parse_server(path: str, t_start: float, sends: dict = None) -> dict:
     """Everything relative to t_start (seconds). Submit/done pairs are matched FIFO for d2h/h2d
     (the ack queues are FIFO), by op id for h2s, by rid for s2h. sends maps a rid to its client send time: storage
-    events of a rid stamped before it was sent were staged by the oracle and go to s2h_staged, not to the turn."""
+    events of a rid stamped before it was sent were staged by the oracle and go to s2h_staged, not to the turn.
+    s2h and s2h_staged keep one merged record a rid (a later prefetch of the same rid overwrites an earlier one's
+    fields); s2h_reads keeps every prefetch of every rid, one record each with its rid and whether it was staged, and
+    is what the figure and the totals count."""
     batches, evd, evh, lbi = [], [], [], []
     d2h_sub, h2d_sub = collections.deque(), collections.deque()
     d2h, h2d = [], []
@@ -128,9 +131,18 @@ def parse_server(path: str, t_start: float, sends: dict = None) -> dict:
     host_pool, host_moves = None, []   # host KV pool size; (t, tokens) written or loaded to host (+), evicted (-)
     sends = sends or {}
     planned = set()   # rids the oracle planned for: one never sent had all its reads staged
+    s2h_reads, cur_read = [], {}   # every prefetch, in log order; the rid's prefetch in progress
     def s2h_of(rid, t):
         staged = t < sends[rid] if rid in sends else rid in planned
         return s2h_staged[rid] if staged else s2h[rid]
+    def read_of(rid, t, start=False):
+        """The rid's prefetch in progress; a prefetch_start begins a new one, staged when it began before the send."""
+        op = cur_read.get(rid)
+        if start or op is None:
+            op = dict(rid=rid, staged=t < sends[rid] if rid in sends else rid in planned)
+            s2h_reads.append(op)
+            cur_read[rid] = op
+        return op
     for line in open(path, errors="replace"):
         m = TS_RE.match(line)
         if not m:
@@ -166,10 +178,13 @@ def parse_server(path: str, t_start: float, sends: dict = None) -> dict:
                 h2s[kv["op"]].update(t_done=t, tokens_done=toks)
             elif ev == "prefetch_start":
                 s2h_of(kv["rid"], t).update(t_start=t, tokens_req=toks)
+                read_of(kv["rid"], t, start=True).update(t_start=t, tokens_req=toks)
             elif ev == "s2h_query":
                 s2h_of(kv["rid"], t).update(t_query=t, storage_hit=int(kv.get("storage_hit", 0)))
+                read_of(kv["rid"], t).update(t_query=t, storage_hit=int(kv.get("storage_hit", 0)))
             elif ev == "s2h_io":
                 s2h_of(kv["rid"], t).update(t_io_end=t, io_ms=float(kv.get("ms", 0)), tokens_io=toks)
+                read_of(kv["rid"], t).update(t_io_end=t, io_ms=float(kv.get("ms", 0)), tokens_io=toks)
             elif ev == "ntp_plan":
                 planned.add(kv.get("rid"))
             elif ev in ("ntp_due", "ntp_stage", "ntp_refetch", "ntp_admit"):
@@ -186,6 +201,8 @@ def parse_server(path: str, t_start: float, sends: dict = None) -> dict:
             if "req" in kv:
                 s2h_of(kv["req"], t).update(t_end=t, completed=int(kv.get("completed", 0)),
                                             loaded=int(kv.get("loaded", 0)), dropped="dropped" in msg)
+                read_of(kv["req"], t).update(t_end=t, completed=int(kv.get("completed", 0)),
+                                             loaded=int(kv.get("loaded", 0)), dropped="dropped" in msg)
                 host_moves.append((t, int(kv.get("loaded", 0))))   # only loaded tokens stay; the read's other slots are freed
         elif '"POST /v1/chat/completions' in msg:
             posts.append(t)
@@ -194,7 +211,16 @@ def parse_server(path: str, t_start: float, sends: dict = None) -> dict:
             host_pool = dict(tokens=int(tokens), gb=float(gb))
     return dict(batches=batches, d2h=d2h, h2d=h2d, h2s=dict(h2s), s2h=dict(s2h), evict_device=evd, evict_host=evh,
                 load_back_init=lbi, posts=posts, s2h_staged=dict(s2h_staged), ntp=ntp, host_pool=host_pool,
-                host_moves=host_moves)
+                host_moves=host_moves, s2h_reads=s2h_reads)
+
+
+def reads_of(sv: dict) -> list:
+    """Every storage prefetch of the run (parse_server's s2h_reads); for a server view built without it, one merged
+    record a rid, as the figures counted before 2026-12-03."""
+    if "s2h_reads" in sv:
+        return sv["s2h_reads"]
+    return ([dict(op, rid=rid, staged=False) for rid, op in sv["s2h"].items()]
+            + [dict(op, rid=rid, staged=True) for rid, op in sv["s2h_staged"].items()])
 
 
 # ----------------------------------------------------------------------------- figures
@@ -277,8 +303,10 @@ def draw_timeline(arm: str, cl: dict, sv: dict, out_png: str) -> None:
     a_queue.legend(loc="upper right", fontsize=8, frameon=False, ncol=2)
 
     # E. tier events: one lane per type; bars where a duration is known, ticks otherwise (size ~ tokens)
-    lanes = ["d2h", "h2s", "s2h", "h2d", "evict_device", "evict_host"]
-    oracle = bool(sv["ntp"] or sv["s2h_staged"])   # runs with --hicache-storage-next-turn-prefetch observe | on
+    lanes = ["d2h", "h2s", "s2h", "s2h: no read", "h2d", "evict_device", "evict_host"]
+    reads = reads_of(sv)
+    sent_reads = [op for op in reads if not op["staged"]]
+    oracle = bool(sv["ntp"] or any(op["staged"] for op in reads))   # runs with next-turn prefetch observe | on
     if oracle:
         lanes.append("oracle")
     ypos = {k: i for i, k in enumerate(lanes)}
@@ -297,8 +325,9 @@ def draw_timeline(arm: str, cl: dict, sv: dict, out_png: str) -> None:
     bars("d2h", copy_spans(sv["d2h"]), BLUE)
     bars("h2s", io_spans(sv["h2s"].values()), BLUE)
     ticks("h2s", [op["t_submit"] for op in sv["h2s"].values() if "t_io_end" not in op and "t_submit" in op], BLUE)
-    bars("s2h", io_spans(sv["s2h"].values()), ORANGE)
-    ticks("s2h", [op["t_start"] for op in sv["s2h"].values() if "t_io_end" not in op and "t_start" in op], ORANGE, 0.6)
+    bars("s2h", io_spans(sent_reads), ORANGE)
+    # a prefetch that found nothing to read (a lookup only), apart from the reads so it cannot pass for I/O
+    ticks("s2h: no read", [op["t_start"] for op in sent_reads if "t_io_end" not in op and "t_start" in op], GRAY, 0.5)
     bars("h2d", copy_spans(sv["h2d"]), ORANGE)
     for lane in ("evict_device", "evict_host"):
         if sv[lane]:
@@ -307,7 +336,7 @@ def draw_timeline(arm: str, cl: dict, sv: dict, out_png: str) -> None:
     title = "HiCache tier events (bars = measured copy/IO time ending at completion; dots = evictions, area ~ tokens)"
     if oracle:
         # the oracle lane: staged reads (I/O before the turn was sent), trigger times, and re-issued prefetches
-        bars("oracle", io_spans(sv["s2h_staged"].values()), ORANGE)
+        bars("oracle", io_spans([op for op in reads if op["staged"]]), ORANGE)
         ticks("oracle", [e["t"] for e in sv["ntp"] if e["kind"] == "ntp_due"], GRAY)
         ticks("oracle", [e["t"] for e in sv["ntp"] if e["kind"] == "ntp_stage"], ORANGE)
         refetched = [e["t"] for e in sv["ntp"] if e["kind"] == "ntp_refetch" and e["fields"].get("issued") == "1"]
@@ -334,8 +363,10 @@ def draw_timeline(arm: str, cl: dict, sv: dict, out_png: str) -> None:
     cum([e["t1"] for e in sv["d2h"]], [e["tokens"] for e in sv["d2h"]], "d2h", BLUE)
     h2s_done = [op for op in sv["h2s"].values() if "t_done" in op]
     cum([op["t_done"] for op in h2s_done], [op.get("tokens_done", 0) for op in h2s_done], "h2s", BLUE, "--")
-    s2h_done = [op for op in sv["s2h"].values() if "t_end" in op]
-    cum([op["t_end"] for op in s2h_done], [op.get("loaded", 0) for op in s2h_done], "s2h", ORANGE, "--")
+    s2h_done = [op for op in reads if "t_end" in op]   # every read, staged ones included
+    staged_k = sum(op.get("loaded", 0) for op in s2h_done if op["staged"]) / 1000
+    cum([op["t_end"] for op in s2h_done], [op.get("loaded", 0) for op in s2h_done],
+        f"s2h (every read{f', {staged_k:.0f}K staged' if staged_k else ''})", ORANGE, "--")
     cum([e["t1"] for e in sv["h2d"]], [e["tokens"] for e in sv["h2d"]], "h2d", ORANGE)
     cum([e["t"] for e in sv["evict_device"]], [e["tokens"] for e in sv["evict_device"]], "evict_device", AQUA)
     cum([e["t"] for e in sv["evict_host"]], [e["tokens"] for e in sv["evict_host"]], "evict_host", AQUA, "--")
@@ -368,7 +399,7 @@ def arm_metrics(arm: str, cl: dict, sv: dict) -> dict:
                 hits_device=tiers["device"], hits_host=tiers["host"], hits_storage=tiers["storage"], cold_returns=tiers["cold"],
                 d2h_tokens=sum(e["tokens"] for e in sv["d2h"]), h2d_tokens=sum(e["tokens"] for e in sv["h2d"]),
                 h2s_tokens=sum(op.get("tokens_done", 0) for op in sv["h2s"].values()),
-                s2h_tokens=sum(op.get("loaded", 0) for op in sv["s2h"].values()),
+                s2h_tokens=sum(op.get("loaded", 0) for op in reads_of(sv)),
                 evict_device_tokens=sum(e["tokens"] for e in sv["evict_device"]),
                 evict_host_tokens=sum(e["tokens"] for e in sv["evict_host"]),
                 peak_queue=max((b["queue"] for b in sv["batches"]), default=0))
@@ -389,6 +420,7 @@ def steady_view(cl: dict, sv: dict, t_from: float) -> tuple:
         sv, batches=since(sv["batches"], "t"), d2h=since(sv["d2h"], "t0"), h2d=since(sv["h2d"], "t0"),
         h2s={op_id: op for op_id, op in sv["h2s"].items() if op.get("t_submit", -1.0) >= t_from},
         s2h={rid: op for rid, op in sv["s2h"].items() if rid in rids},
+        s2h_reads=[op for op in reads_of(sv) if op["rid"] in rids],
         evict_device=since(sv["evict_device"], "t"), evict_host=since(sv["evict_host"], "t"),
         load_back_init=since(sv["load_back_init"], "t"))
 
@@ -634,17 +666,15 @@ def write_csvs(arm: str, cl: dict, sv: dict, out_dir: str) -> None:
     for op_id, op in sv["h2s"].items():
         rows.append(dict(kind="h2s", t0=op.get("t_submit"), t1=op.get("t_done"), tokens=op.get("tokens_done", op.get("tokens")),
                          ms=op.get("io_ms"), key=op_id))
-    for rid, op in sv["s2h"].items():
-        rows.append(dict(kind="s2h", t0=op.get("t_start"), t1=op.get("t_end"), tokens=op.get("loaded"), ms=op.get("io_ms"), key=rid))
+    for op in reads_of(sv):   # one row a prefetch: s2h, or s2h_staged when it began before the request was sent
+        rows.append(dict(kind="s2h_staged" if op["staged"] else "s2h", t0=op.get("t_start"), t1=op.get("t_end"),
+                         tokens=op.get("loaded"), ms=op.get("io_ms"), key=op["rid"]))
     for e in sv["evict_device"]:
         rows.append(dict(kind="evict_device", t0=e["t"], t1=e["t"], tokens=e["tokens"], ms="", key=""))
     for e in sv["evict_host"]:
         rows.append(dict(kind="evict_host", t0=e["t"], t1=e["t"], tokens=e["tokens"], ms="", key=""))
     for e in sv["load_back_init"]:
         rows.append(dict(kind="load_back_init", t0=e["t"], t1=e["t"], tokens=e["tokens"], ms="", key=e["rid"]))
-    for rid, op in sv["s2h_staged"].items():
-        rows.append(dict(kind="s2h_staged", t0=op.get("t_start"), t1=op.get("t_end"), tokens=op.get("loaded"),
-                         ms=op.get("io_ms"), key=rid))
     for e in sv["ntp"]:
         rows.append(dict(kind=e["kind"], t0=e["t"], t1=e["t"], tokens=e["fields"].get("tokens", ""), ms="", key=e["rid"]))
     rows.sort(key=lambda r: (r["t0"] if r["t0"] is not None else 1e18))
