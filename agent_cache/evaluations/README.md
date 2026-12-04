@@ -38,6 +38,9 @@ the same tree at `/sgl-workspace/sglang/agent_cache/`.
     queue time (§2.6).
   - `plot_ttft_vs_cap.py`: mean, median and 99th-percentile TTFT by cap, one line per method, over a cell's finished
     points (§2.6).
+  - `trace_fidelity.py`: checks that each finished run followed its trace strictly: no session added, repeated, split
+    or started mid-way, and each recorded request sent once, in order, with the trace's lengths (§2.6).
+  - `closed_loop.py`: a cell's closed-loop accounting while every slot is in use, behind the cell's `KNEE.md`.
   - `trace_profile.py`, `knees_c30.py`: planning profiles (`EVAL_PLAN.md` §3).
 - `checks/<model>/`: check-boot logs, `summary.txt`, `rope/` probes.
 - `columns/<column>.md`: how each column trace was converted (written with its converter).
@@ -255,6 +258,21 @@ cd /home/wanhr/sglang/agent_cache && python3 -B evaluations/scripts/cell_summary
 ended); `WALL CAP: [...]` names arms that
 finished fewer than K sessions before the wall cap, `NOT CLEAN: [...]` arms with errors or fewer than K sessions for
 another reason (exit 1), `CHECK: [...]` arms that started sessions out of arrival order (exit 1).
+
+```bash
+# host: check every finished run of a cell against its trace (--csv writes <cell>/trace_fidelity_s0.csv)
+cd /home/wanhr/sglang/agent_cache && python3 -B evaluations/scripts/trace_fidelity.py evaluations/headline/14B_FreeInference --csv
+```
+-> one row a run, PASS when all of these hold:
+- the replay's options add, recycle, split or mid-start no session;
+- each session played at most once;
+- each recorded request was sent once, in order, with the trace's prompt length, output length and wait;
+- only the wall cap ended sessions short.
+
+FAIL names the first failures (exit 1); RUNNING (a run still going) checks only its requests so far. About 6 s for a
+cell. Measured 2026-12-04: all 19 finished runs of `headline/14B_FreeInference` pass. Since 2026-12-04 the author's
+rule is that the replay follows the trace strictly, with no appended or shrunk sessions. The author kept the 3 h wall
+cap the same day: sessions still running at the cap stop there.
 
 ```bash
 # host: the point's TTFT over the run, drawn in the container as the host user (so the files stay the host user's)

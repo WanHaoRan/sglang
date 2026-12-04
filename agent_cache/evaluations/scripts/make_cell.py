@@ -53,6 +53,10 @@ FROZEN_KEYS = {"sglang_hicache": "hicache", "vllm_lmcache": "vllm_lmcache", "con
 OURS_SOURCE = ("results/campaign46/queue.txt", "unified_load")
 SWITCHES = "evaluations/systems/unified.env"
 READ_TIMEOUT = 14400
+# replay_programs.py flags that add, recycle, split or mid-start sessions. The author's rule (2026-12-04) is that the
+# replay follows the trace strictly; run_baselines.sh sets RECIPE=none and arrival mode itself.
+TRACE_EDITING_FLAGS = ("--recipe", "--lanes", "--start-window", "--warmup", "--split-idle", "--split-compaction",
+                       "--cache-bust", "--plays")
 
 
 def profile(name: str) -> dict:
@@ -135,6 +139,11 @@ def main() -> int:
     if unknown:
         sys.exit(f"STOP: unknown methods {unknown} (the five: {METHODS})")
     lines = method_lines(prof, f"--trees,{k},--read-timeout,{READ_TIMEOUT}")
+    for s, line in lines.items():
+        editing = [f for f in line[3].split(",") if f.split("=")[0] in TRACE_EDITING_FLAGS]
+        if editing:
+            sys.exit(f"STOP: {s}'s client flags {editing} would change the trace's sessions; the replay follows the "
+                     f"trace strictly")
     if a.order == "random":
         random.Random(f"{runs}/{point}").shuffle(systems)
     for s in systems:  # the host makes the method folders; a run dir inside them may be made by the container (root)

@@ -13,8 +13,44 @@ agent_cache/scripts/:
 It imports scripts/c30_records.py and no longer needs frozen/oracle_scripts_staging: c30_records.adapt_client writes the
 adapted files under runs/ byte for byte as the box's adapt_runs did, and its load_arm + paired give the box's
 paired_with_ours.csv columns, intervals included. A server log that git holds only as server.log.xz is decompressed
-into a temporary folder. The seven timelines of arms other than Continuum are the box's renders: the script draws them
-from the same inputs with unchanged code (only matplotlib's tight bounding box differs by a few pixels).
+into a temporary folder.
+
+Redrawn on 2026-12-03 after an audit of the set (five auditors recomputing every figure, CSV and number of this README
+from the raw records, each finding checked by a second agent). Every number and CSV reproduced; two timeline errors were
+fixed in the scripts, and every timeline is now this script's render (scripts/timeline.py and c30_baseline_figures.py
+changed; nothing else did):
+  - Storage reads (SGLang timelines, compare.csv): timeline.py kept one merged record per request, so a request read
+    twice counted only its last read, and reads staged before the request was sent (the oracle's) were left out of the
+    cumulative line and of s2h_tokens. It now keeps every prefetch. s2h_tokens and the cumulative "s2h" line count
+    every read, staged ones included: ec_full 63,427,072 -> 63,533,760, unified_load 62,820,096 -> 67,434,176 (4,614K
+    of it staged), hicache 46,816,448 -> 48,100,928 tokens. The s2h lane draws only reads that moved data; prefetches
+    that read nothing (most of the old lane's solid band) have their own gray lane, "s2h: no read". events_unified_load
+    .csv has one row per prefetch (s2h rows 17,639 -> 17,992, s2h_staged 464 -> 469; tokens unchanged).
+  - Prompt throughput (the two Continuum timelines): Continuum's vLLM 0.10.2 counts each request's whole prompt, cached
+    tokens included, in "Avg prompt throughput" (v1/metrics/stats.py), while vLLM 0.22 and 0.33 count computed tokens.
+    The old line, labelled "prompt tokens computed", showed about 37.8K tok/s for Continuum + LMCache over minutes 35 to
+    110 against 2.3K computed. For a server whose own count includes cached tokens, the line now comes from the client
+    (prompt - cached tokens of each answered request, at its first token, in 10 s bins), and the panel says so.
+  - Smaller: stats_continuum.csv and stats_continuum_lmcache.csv lose a boot line that the stats pattern had parsed as
+    an empty row at t = -65 s; Continuum + LMCache's red-lane note no longer mentions 3,600 s timeouts (only GPU-only
+    Continuum had them).
+  Checked after the redraw: every other CSV is byte-identical to the 2026-12-02 set, and compare.png,
+  common_requests.png, baselines_vs_ours.png, ttft_over_time_60s.png and the three other vLLM-based timelines are
+  pixel-identical (only the matplotlib version in their metadata differs).
+  Found by the audit and not changed here (the author's call):
+  - baselines_vs_ours.png: from minute 70, GPU-only Continuum's TTFT bins are set by the stop. 54 first requests it
+    never admitted count at their time left (3,030 s for one sent at minute 70, down to 930 s at minute 105), 76 to
+    98 % of each bin's sum, so the line's fall from 119 s to 28 s follows the stop, not Continuum's service.
+  - baselines_vs_ours.png: "History recomputed" counts what was not cached at first admission and leaves out the
+    re-prefill after a preemption. GPU-only Continuum was preempted 3,537 times (GPU-only vLLM 59); with its scheduler
+    log's re-admissions it recomputed at least about 22.8K tokens per answered returning request, more than GPU-only
+    SGLang and vLLM (about 18.4K), not the 15.6K plotted.
+  - The same-requests comparison below (median 0.10 s against 1.25 s): the four rules sent 99.9 % of those requests
+    before reaching 128 users in session (median minute 19), GPU-only Continuum 64 % at its cap (median minute 43); and
+    "ours" there is the four rules (the unified design: median 0.106 s, mean 1.234 s).
+  - ttft_over_time_60s.csv's ttft_mean_all_sent_s and baselines_vs_ours.csv's rows after minute 110 (not plotted) leave
+    out the requests in flight at the stop; common_requests.png names 160 GB for every arm (TokenCake had 120 GiB, no
+    disk); the superseded estimate below (75.9 s, +10.1 s) gives 76.2 s, +10.4 s by its own recipe.
 
 Why Continuum's summary figures disagreed with its timeline (found and verified 2026-11-30)
   - A client writes a request's record only when the request ends. Requests still waiting when the client stopped
@@ -88,7 +124,8 @@ Files
                                       requests at their lower bounds, noted under the panel); where each arm's own
                                       answered returning requests of the whole run found their prefix (not the ECDFs'
                                       set). compare.csv keeps timeline.py's columns
-                                      (recorded requests, unchanged) and adds requests_sent, no_record_at_stop,
+                                      (recorded requests; s2h_tokens counts every read since 2026-12-03, top) and
+                                      adds requests_sent, no_record_at_stop,
                                       never_admitted_at_stop (Continuum), timeout_resent, timeout_error, and over the
                                       requests sent before the cut sent_before_cut, lower_bounds_before_cut,
                                       ttft_mean_before_cut, first_ttft_p50_before_cut, ret_ttft_mean_before_cut
@@ -115,14 +152,16 @@ Files
                                       figure. The vLLM-based runs show the request lanes over the stats line vLLM logs every
                                       10 s: GPU KV cache usage, prefix cache hit rates (GPU and the offload connector;
                                       Continuum's vLLM 0.10.2 does not log the connector's), running and waiting requests,
-                                      throughput. The two Continuum timelines also draw, in red, every request the client
+                                      throughput (for Continuum's vLLM 0.10.2, prompt tokens from the client, top).
+                                      The two Continuum timelines also draw, in red, every request the client
                                       never recorded, placed from the scheduler log: thick while not yet admitted (a
                                       timed-out first attempt for its 3,600 s), thin once admitted with the first token not
                                       logged. The other timelines draw recorded requests only, so they leave out the
                                       requests in flight at the stop
   turns_<arm>.csv, events_<arm>.csv, stats_<arm>.csv
-                                      the lanes' recorded requests, SGLang's tier events, the parsed vLLM stats lines
-                                      (ec_full's and hicache's CSVs are in ../compare_c34_designs); unchanged
+                                      the lanes' recorded requests, SGLang's tier events (one row per prefetch since
+                                      2026-12-03), the parsed vLLM stats lines (ec_full's and hicache's CSVs are in
+                                      ../compare_c34_designs, drawn before the fix: one merged prefetch record a request)
   runs/<arm>/client_<arm>/client.jsonl  campaigns 30's and 40's client records in timeline.py's format; unchanged
 
 The vLLM-based servers report how many prompt tokens were cached, not from which tier: a returning request served from
