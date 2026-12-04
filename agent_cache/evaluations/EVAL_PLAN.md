@@ -24,6 +24,7 @@ source), derived (with the inputs) or estimate. The trace numbers come from `eva
 | 8 | The RTX PRO 6000 box, when it arrives: the common attention kernel, tensor parallel 4 in all five, check boots, two runs side by side | §5.8 | 5 check boots, 3 runs | about 25 on the RTX box (estimate); 3 to 4 days | P1 |
 | 9 | Llama-3.3-70B on the RTX box (four RTX PRO 6000 a run, two runs a box): the pilot's knees, then the headline sweep, mechanisms point 2 and hint robustness | §4.1, §3, §4.4, §4.6 | 135 | about 810 on the RTX box (estimate: 24, 720, 42 and 24) | P1 |
 | 10 | Stretch: the 8B model, long context, multi-agent, another GPU, live agents | §4.9 to §4.12, §4.14 | about 150 | about 160 (estimate) | P2 |
+| 11 | Arrival-rate sweep at a cap of 48 sessions, Qwen3-14B on FreeInference SWE-bench (planned 2026-12-04): stage 1 at two rates, the author's review, stage 2 at the other two | §4.15 | 20 | about 21 (estimate) | ready; the author launches it |
 
 **Totals (estimate; a headline run takes about 1 h with its boot on one H200, and §4's K = 3N runs are priced at 1.5 h, a
 margin (the timed §4.3 at its own length); a 70B run holds four RTX PRO 6000 for about 1.5 h, 6 GPU-hours; the pilot measures both):**
@@ -86,7 +87,8 @@ ours, so this table is cheaper now than later.
 ### 2.2 Decide the matrix
 
 **Status:** decided by 2026-12-02: D1, D3 to D7, D9 and D11 (D7 absorbed into the headline, §4.13); D10 declined by
-the freeze; D2 follows from D1 and the pilot (§4.1); D8 declined by the author 2026-12-02 (§4.15)
+the freeze; D2 follows from D1 and the pilot (§4.1); D8 declined by the author 2026-12-02 and reopened 2026-12-04
+(§4.15)
 **Goal:** fix the axes before any GPU time is spent.
 **Runs on:** planning
 **Touches:** none
@@ -104,7 +106,7 @@ the freeze; D2 follows from D1 and the pilot (§4.1); D8 declined by the author 
 | D9 | Caps per model | **Decided 2026-12-02:** 24, 48, 96, 128 for Qwen3-30B-A3B and Qwen3-14B (about 23 and 20 interactive requests at once on H200, derived); Llama-3.3-70B's four caps scaled to its own knee from the pilot (its 70B part, P1), estimate 12, 24, 48, 96 (its 160 GB host tier holds 488K tokens against the 30B's 1.63M, so its working set reaches the 30B's knee ratio at about 20 sessions, derived, §3.3); F1 plots N over the knee so the model rows line up (§3.3). |
 | D10 | A tuned vLLM + LMCache arm | Declined by the freeze (`baselines/FROZEN.md`). Risk: a reviewer may point to LMCache's own O_DIRECT example (32 workers against the default 4). One arm at one panel's top cap would cost about 1 to 1.5 GPU-hours on an H200 panel and about 6 on the 70B's (estimate: one GPU, or four, for about 1 to 1.5 h a run, §0), if the author wants to answer it in advance. |
 | D11 | The engine copy of ours | **Decided 2026-12-01 and validated 2026-12-02:** `frozen/engine_main1f68_20261201`. It behaves as campaign 40's engine; the current GPU unit is about 1.6 % slower at saturation, about +0.7 s of saturated TTFT at setting A (§2.1, `results/campaign46/README.txt`). |
-| D8 | A second load axis | **Declined by the author 2026-12-02:** no arrival-rate sweep. At the plan's rates the cap is reached soon, so the cap sweep is the load axis (§3.1); §4.15 stays as a record. |
+| D8 | A second load axis | **Reopened by the author 2026-12-04:** an arrival-rate sweep at a fixed cap of 48 sessions is planned on Qwen3-14B and FreeInference SWE-bench, in two stages (§4.15). Whether it replaces the cap sweep as the headline's axis is decided after its stage 1; until then D1 and D9 stand. Before that, declined by the author 2026-12-02: no arrival-rate sweep, since at the plan's rates the cap is reached soon and the cap sweep is the load axis (§3.1). |
 
 **Expected result:** the table, with each row accepted or changed.
 **If it differs:** none.
@@ -161,6 +163,10 @@ binds.
   - Copilot's think times (p50 about 2.5 min, p90 22 to 32 min; each wait capped at 1,200 s, as in every campaign)
     may make its runs the longest.
   - The pilot measures them (§4.1), including whether they fit the 3 h wall cap.
+- **After the pilot (2026-12-04).** On Qwen3-14B and SWE-bench, 0.65 sessions a second is about 13 times what the
+  fastest system serves (about 0.05, derived in §4.15). So every cap fills within 50 to 207 s (measured), each run
+  is a closed loop at its cap, and three of the four caps lie past the knee of about 26 sessions. §4.15 plans the
+  other load axis on that cell: one cap of 48 sessions and a sweep of the arrival rate.
 
 **Expected result:** in every run, the per-minute record shows N sessions in progress from the minute the cap fills
 until arrivals end, and every session finished before the wall cap.
@@ -471,6 +477,9 @@ Figures:
 - **F3:** one point over time (§4.2).
 - **F4:** the identity (§4.8).
 - **F5:** the ablation bars (§4.4).
+- **F6 (candidate, 2026-12-04):** the arrival-rate sweep at one cap (§4.15): requests answered a second and mean
+  TTFT against the arrival rate, with the wait for a slot. After its stage 1 the author decides whether it
+  replaces F1.
 - **Table:** paired differences at every cap.
 
 **Expected result:** an analysis script that reads a point's five runs and writes these numbers (§5.6) before the first
@@ -649,7 +658,8 @@ the pilot shows ties.
 What it implies for this plan:
 - **Load axis.** Eight of nine sweep an arrival rate; only KVFlow sweeps concurrency. The cap sweep stays the
   headline, because it is the identity's N (§3.1). An arrival-rate sweep at one cell (§4.15) was declined by the
-  author (D8): at the plan's rates the cap is reached soon.
+  author (D8): at the plan's rates the cap is reached soon. The author reopened it on 2026-12-04, after the pilot
+  showed every cap above 24 past the knee: §4.15 now plans a sweep of the rate at a cap of 48 sessions.
 - **Metrics.** The agent papers headline job completion time; the tiering papers headline TTFT and throughput. Report
   both: TTFT in the sweep, session completion time on a fixed workload (§4.13).
 - **Think time.** Where modelled it is synthetic: an exponential with mean 60 s (Pensieve), a fixed 60 s (Strata). None
@@ -991,22 +1001,488 @@ non-determinism).
 **If it differs:** none planned.
 **Expected lessons:** a sentence for reviewers who distrust replays.
 
-### 4.15 Arrival-rate sweep
+### 4.15 Arrival-rate sweep at a fixed cap
 
-**Status:** declined by the author 2026-12-02 (D8, §2.2); kept as a record, not run
-**Goal:** one figure in the related papers' own axis, arrival rate (§3.9).
-**Runs on:** one H200 per run
-**Touches:** campaign folders
-**Takes:** 20 runs of 1 h (arrival mode is timed), about 22 GPU-hours (derived)
+**Status:** planned at the author's request on 2026-12-04, which reopens D8 (§2.2). The author chose the four rates
+the same day and launches the runs; nothing has run yet. This section's first proposal, declined on 2026-12-02, is
+kept at its end.
+**Goal:** find the arrival rate at which each system saturates, and show what its throughput and TTFT do past that
+rate, on one cell: Qwen3-14B, FreeInference SWE-bench, at most 48 sessions in service.
+**Runs on:** one H200 a run (the current server setting, the launcher of §5.1); the summaries on the host, CPU only
+**Touches:** new folders `evaluations/rate/r<rate>/14B_FreeInference/` (four points and their runs),
+`evaluations/rate/runner.log`, `/mnt/ssd` (wiped before each method); one figure script still to write (§4.15.4)
+**Takes:** 20 runs of about 1 h 4 min, about 21.3 GPU-hours (estimate): about 10.7 a stage
 
-Qwen3-30B-A3B, GitHub Copilot 2026 (the human-paced column), five systems, seed 0. Four arrival rates around the
-cell's knee, chosen from the pilot so that they offer about 20 to 160 sessions at GitHub Copilot 2026's capped mean span
-(rate x span), taken from its profile once converted (§5.3). Cap 256; check that it does not bind at the highest rate.
+**The question (the author, 2026-12-04).**
+- The cap sweep "seems to always saturate the GPU", so its TTFT "depends heavily on the queuing delay", which the
+  GPU's throughput sets.
+- The author expects the design to keep its throughput past the saturation point, and wants the evaluation to show
+  that strength.
+- Which shows it better: the current plan, or one cap with a sweep of the arrival rate? The author then asked for
+  this plan: a sweep of the rate on FreeInference with at most 48 sessions in service.
 
-**Expected result:** the same order of systems as the cap sweep, and a knee in rate where the cap sweep had one in N.
-**If it differs:** the order changes: under open arrivals a slow system keeps more users in session (§4.3). Explain it
-with the users in session per minute.
-**Expected lessons:** none beyond comparability; the axis is the readers', not ours.
+**What the pilot cell shows.** Measured on seed 0, in each run's window with all slots in use
+(`evaluations/headline/14B_FreeInference/KNEE.md` and `closed_loop_s0.csv`). Each entry is the requests answered a
+second and the mean TTFT:
+
+| Cap | `unified` | `sglang_hicache` | `vllm_lmcache` | `continuum_lmcache` | `tokencake` |
+|---|---|---|---|---|---|
+| 24 | 2.59, 0.38 s | 2.51, 0.36 s | 2.45, 0.68 s | 2.14, 0.88 s | 2.10, 0.69 s |
+| 48 | 2.85, 7.49 s | 0.89, 29.86 s | 1.48, 25.05 s | 1.61, 13.62 s | 1.09, 21.51 s |
+| 96 | 1.77, 41.16 s | 0.68, 106.39 s | 0.88, 100.60 s | 1.59, 42.11 s | 0.86, 81.78 s |
+| 128 | 1.28, 83.09 s | 0.72, 142.00 s | 0.91, 132.21 s | 1.60, 63.90 s | 0.88, 115.01 s |
+
+- **The author's reading is right: every run is saturated at its cap.**
+  - The fastest system serves about 0.05 sessions a second (derived: `unified`'s 2.847 requests a second at cap 48,
+    over the 57.5 requests a session of seed 0's first 288 sessions, 16,568 requests).
+  - §3.1's rate, 0.65 sessions a second, is 13 times that. All slots are in use within 50 to 207 s, and from then on
+    a run is a closed loop at its cap.
+  - The cell's knee is about 26 sessions, so caps 48, 96 and 128 sit at 1.85, 3.7 and 4.9 times it. There queuing is
+    94 to 99.8% of every method's mean TTFT (40 to 67% at cap 24).
+- **The design keeps its throughput to about twice the knee, not beyond.**
+  - From cap 24 to cap 48 `unified` answers 10% more requests a second, while every baseline falls to 35 to 75% of
+    its cap-24 rate. At cap 48 `unified` answers 1.8 to 3.2 times as many requests as a baseline, at 25 to 55% of
+    its mean TTFT.
+  - At caps 96 and 128 `unified` holds 2.81 and 2.69 requests a second until minute 30, then 1.45 and 1.06, as its
+    SSD reads are refused host room (61% and 80% of dispatches; none of 1,157 at cap 48). `continuum_lmcache` holds
+    1.59 to 1.60 there: it ties `unified` on mean TTFT at cap 96 and leads at cap 128.
+  - Cap 48's ceiling rests on one seed and a 25-minute window.
+
+**The two load designs.**
+
+| | Cap sweep at 0.65 sessions a second (D1) | Rate sweep at a cap of 48 (this section) |
+|---|---|---|
+| What varies | the sessions admitted at once: 24, 48, 96, 128 | the sessions arriving a second |
+| Where the points sit | one below the knee, three at 1.85 to 4.9 times it (measured) | one at half `unified`'s capacity, one at it, two above it (estimate) |
+| What TTFT measures | the queue: 94 to 99.8% of it from cap 48 on (measured) | below saturation, prefill and short waits; above it, a queue the cap bounds |
+| Where overload goes | into TTFT and into the wait for a slot | into the wait for a slot, which TTFT leaves out |
+| Where `unified` stands | ahead at cap 48, tied with `continuum_lmcache` at 96, behind it at 128 on mean TTFT (measured) | tied below saturation; ahead at every overloaded rate, if cap 48's result holds (estimate) |
+| A run takes | 54 min to 3 h 4 min (measured) | about 1 h 4 min (estimate) |
+| One seed of the cell | 20 runs, 43.6 GPU-hours (measured) | 20 runs, about 21.3 GPU-hours (estimate) |
+| Who else plots it | KVFlow (§3.9) | eight of the nine papers of §3.9 |
+
+- **Why the rate sweep serves the author's point.** "Past saturation" means an arrival rate above capacity. With a
+  cap of 48, an overloaded run settles into the closed loop at 48 sessions, the one setting where the pilot shows
+  `unified` level and every baseline down. The sweep also has points below saturation, which the cap sweep lacks.
+  They show where each system saturates, and that the design costs nothing before that.
+- **How a run behaves.** Below a system's saturation rate its sessions in service stay under 48, so the cap never
+  binds and the run is open-loop. Above it the slots fill, the run becomes the pilot's cap-48 point, and the excess
+  sessions wait for a slot.
+- **Why 48.** It is the largest cap at which `unified` kept its ceiling in the pilot and the smallest at which every
+  baseline had lost throughput. No cap between 24 and 48 has run.
+- **Why a cap at all.** Without one an overloaded run has no steady state: the sessions in service grow until the
+  run ends. Strata fixes its client at 128 requests in flight for the same reason ("to avoid benchmark timeouts and
+  unbounded client-side queuing").
+- **Precedents (read 2026-12-04).** Strata's Figure 8 plots mean TTFT against achieved output tokens a second, one
+  marker per Poisson request rate, joined in rate order. Continuum sweeps Poisson jobs a second with no cap on jobs
+  in progress and reports the mean job delay (arXiv 2511.02230 v7; its released client starts one thread a job).
+
+**Limits to state with the result.**
+- **The claim is bounded by the cap.** "Keeps its throughput" holds for at most 48 sessions in service. Caps 96 and
+  128 of the cap sweep show where `unified` degrades too; they stay in the paper as that limit.
+- **Below saturation the five tie.** At cap 24 they are within 0.36 to 0.88 s (measured). The gain can only show as
+  a higher saturation rate, which stage 1 tests, and as the throughput kept past it.
+- **The overloaded end is already measured once.** An overloaded run with a cap is the closed loop at that cap,
+  which the pilot's cap-48 point measured at 13 times capacity. The sweep adds the part below saturation, each
+  system's saturation rate, and the check that the plateau holds for a full half hour.
+- **TTFT leaves out the wait for a slot.** Every figure of the sweep carries that wait beside TTFT (§4.3's point).
+- **Near saturation one seed is noisy** (the spread below). A point near a system's saturation rate needs seeds
+  before it carries a claim.
+- **Four rates locate saturation coarsely.** With 0.025 and 0.050 as the two lower rates, a system that saturates
+  between them is only bracketed.
+- **SWE-bench cannot show Fetch.** Its tool waits are under a second, so the gain here is GPU time (§3.4, ranks 3
+  and 4). A TTFT gain that is not queueing needs the human-paced column (ranks 1 and 2).
+
+**The design.**
+- **Cell.** Qwen3-14B, FreeInference SWE-bench at its 128K limit, the five methods, seed 0. Every setting is the
+  pilot cell's except the rate, the cap, the sessions and the wall cap.
+- **Cap.** 48 sessions in service.
+- **Rates.** 0.025, 0.050, 0.075 and 0.125 sessions a second, nominal: the author's choice of 2026-12-04, about
+  0.5, 1, 1.5 and 2.4 times `unified`'s capacity (the table below). This section's first draft had six rates, from
+  0.020 to 0.100.
+- **A run.** Arrival mode with a 1 h wall cap (`DURATION=3600`: no request is sent after it).
+  - It offers K sessions, those whose seeded arrival time is before the wall cap, so arrivals never stop early.
+  - The client creates no session that would arrive at or after the wall cap, and a session still waiting for a
+    slot then never starts (`scripts/replay_programs.py:632-634, 644-645`).
+  - It takes about 1 h 4 min with its boot (estimate: the pilot's runs that ended at the 3 h wall cap took 3 h 3 to
+    3 h 4 min, measured).
+- **The window.** Requests sent from 900 s to 3,000 s: the first 15 minutes warm the run up, and the last 10 are
+  `closed_loop.py`'s margin before the wall cap.
+- **Pairing.** The five methods of a rate get the same sessions at the same times (§3.5).
+- **Stages.** Stage 1 is rates 0.050 and 0.075 (10 runs), then a stop for the author's review. Stage 2 is 0.125
+  and 0.025 (10 runs). The launcher runs the folders it is given back to back, so all four in one command skip the
+  stop.
+- **Seeds.** Seed 0 only. Seeds 1 and 2 come after stage 2, at the rates where a claim needs them (D6's rule): 10
+  runs and about 10.7 GPU-hours a rate.
+- **The pilot's cap-48 runs** (0.65 sessions a second) go on the figure as a reference far past saturation, marked
+  as run to completion with 144 sessions.
+
+**Estimates.** `evaluations/scripts/rate_sweep_estimate.py` (written 2026-12-04; its output is
+`evaluations/profiles/rate_sweep_estimate_14B_FreeInference.txt`) models one server that keeps its ceiling, as
+`unified` does at caps 24 and 48:
+- the client's own rules: its seeded arrival times, the cap, and each session's recorded requests, rebuilt from the
+  pilot's client records (the 304 sessions some run finished);
+- requests run first come first served while the running requests' tokens fit 97.6% of the GPU pool;
+- a decode step gives each running request one token and takes 11.0 ms plus 0.047 ms per 1,000 prompt tokens
+  running (fitted on `unified` at cap 24, R² 0.80);
+- no host memory and no SSD.
+
+Its check against `unified`'s closed-loop windows, model / measured:
+
+| Cap | Requests answered a second | Mean TTFT (s) | Requests in flight |
+|---|---|---|---|
+| 24 | 2.60 / 2.59 | 0.46 / 0.38 | 17.9 / 18.6 |
+| 48 | 2.81 / 2.85 | 7.40 / 7.49 | 39.0 / 40.1 |
+| 96 | 2.29 / 1.77 | 24.0 / 41.2 | 71.9 / 91.5 |
+| 128 | 1.87 / 1.28 | 33.8 / 83.1 | 86.4 / 124.6 |
+
+The pool share was chosen to match cap 48's TTFT, so cap 24 is the check. Caps 96 and 128 show the model's limit:
+it knows nothing of host memory. The estimates below therefore assume that `unified` holds at cap 48 as it did in
+the pilot.
+
+`unified` at a cap of 48, seed 0, a 1 h wall cap, over the window (estimate, the model):
+
+| Nominal rate (sessions/s) | K, sessions before the wall cap | Arrivals in the window (sessions/s) | Times capacity (0.05) | Requests answered a second | Sessions in service, mean | Mean TTFT (s) | p99 TTFT (s) | All 48 slots first in use | Waiting for a slot at the wall cap |
+|---|---|---|---|---|---|---|---|---|---|
+| 0.025 | 99 | 0.025 | 0.5 | 1.52 | 10 | 0.09 | 0.4 | never | 0 |
+| 0.050 | 186 | 0.051 | 1.0 | 2.77 | 31 | 1.35 | 8.9 | never | 0 |
+| 0.075 | 276 | 0.077 | 1.5 | 2.89 | 47 | 6.58 | 17.8 | minute 19 | 76 |
+| 0.125 | 461 | 0.122 | 2.4 | 2.71 | 48 | 7.75 | 19.9 | minute 9 | 253 |
+
+- **The nominal rate is a label.** In seed 0 the arrivals counted in the window are within 3% of it at these four
+  rates. Other rates and seeds differ more (0.037 a second at a nominal 0.030 in seed 0), because a window holds
+  only about 50 to 260 arrivals. The figure's x axis is the arrivals counted in the window.
+- **At 0.050 the model is at its capacity:** it answers what arrives, 2.77 requests a second, with about 31 sessions
+  in service and the slots never all in use.
+- **Past saturation the model is level:** 2.89 and 2.71 requests a second at 0.075 and 0.125, with the mean TTFT at
+  the cap-48 point's 7.5 s once the slots fill early.
+- **The wait for a slot grows instead.** A session arriving in the window waits a median 356 s at 0.075; at 0.125,
+  253 sessions are still waiting at the wall cap (estimate, the model).
+- **Seed spread.** Over eight other arrival seeds with the finished sessions reshuffled (stand-ins: another seed's
+  session order needs the trace), the window's mean TTFT is:
+  - 0.10 to 2.71 s at 0.050 (median 0.57 s), where the slots all fill in two of the eight runs;
+  - 2.82 to 7.68 s at 0.075, where they fill in all eight, first at minute 20 to 51;
+  - at 0.025 and 0.125: being recomputed for the new rates.
+
+  So 0.050 and 0.075 depend on the seed.
+
+The baselines are not modelled. Reasoned from the pilot (estimate):
+- **At 0.025** about 10 sessions are in service. Every baseline was sub-second with 24 in service throughout
+  (`continuum_lmcache`'s 5-minute means passed 1 s twice there), so the five should tie.
+- **At 0.050** `unified` needs about 31 sessions in service to keep up. The baselines were sub-second at 24 and had
+  lost 25 to 65% of their throughput at 48; where in between they tip is not measured. This rate shows whether the
+  design saturates later than the baselines.
+- **At 0.075 and 0.125** their slots fill, and they should sit at their cap-48 values: 0.89 to 1.61 requests a
+  second and 13.6 to 29.9 s. At 0.075 that leaves about 130 to 170 sessions waiting for a slot at the wall cap,
+  against 76 for `unified` (derived: 276 arrivals, less 48 in service, less the 55 to 100 sessions an hour that
+  0.89 to 1.61 requests a second finish).
+
+**Expected result (estimate):**
+- **0.025:** the five within a few tenths of a second of each other, each answering what arrives.
+- **0.050:** `unified` keeps up, with a mean TTFT of about a second (0.1 to 2.7 s over other seeds); each baseline
+  either keeps up too or has saturated, which is the finding.
+- **0.075 and 0.125:** `unified` level at 2.7 to 2.9 requests a second with a mean TTFT of 6 to 8 s; each baseline
+  at 0.9 to 1.6 requests a second and 14 to 30 s. So `unified` answers 1.8 to 3.2 times as many requests, and
+  fewer of its sessions wait for a slot.
+
+**If it differs:**
+- `unified`'s throughput falls during its plateau at 0.075 or 0.125: the hold at cap 48 does not survive
+  sustained load, and the claim as the author states it fails at this cap (§4.15.2 names the options).
+- The five lines coincide up to 0.050 and part only above: the systems saturate at nearly the same rate, and the
+  sweep's one message is what happens past saturation.
+- A baseline at 0.075 answers well above its cap-48 rate: its collapse in the pilot came from the burst of
+  arrivals (144 sessions in 213 s), not from the load. Check its sessions in service before claiming either.
+
+**Expected lessons:** whether the strength the author names exists as stated, a level throughput past saturation
+with 48 sessions in service; whether the design also saturates later than the baselines or only degrades less; and
+so whether this sweep, the cap sweep or both should carry the headline.
+
+#### 4.15.1 Write the four points
+
+**Status:** not started
+**Goal:** one point folder per rate: the five methods' validated and frozen lines, cap 48, seed 0, a 1 h wall cap,
+and exactly the sessions that arrive before it.
+**Runs on:** host shell as `wanhr`, in `/home/wanhr/sglang/agent_cache`; CPU only
+**Touches:** new folders `evaluations/rate/r025`, `r050`, `r075` and `r125`, each holding
+`14B_FreeInference/points/n48_s0/settings.env` and `queue.txt` and five empty method folders. Nothing existing
+changes.
+**Takes:** seconds; GPU idle
+
+`make_cell.py` writes the column's rate, 0.65, into `settings.env` and has no option for another
+(`evaluations/scripts/make_cell.py:155`). The launcher reads the rate from that file when it launches a method
+(`baselines/common/run_baselines.sh:200, 207`), and a point may change until it launches. So the block sets `RATE`
+right after it writes each point. A rate's folder is named by its thousandths: `r050` is 0.050 sessions a second.
+
+```bash
+# host: write the four points (cap 48, seed 0, 1 h wall cap, K sessions), then set each point's arrival rate
+cd /home/wanhr/sglang/agent_cache && for p in 025:99 050:186 075:276 125:461; do
+  tag=${p%%:*}; k=${p##*:}; pt=evaluations/rate/r$tag/14B_FreeInference/points/n48_s0
+  python3 -B evaluations/scripts/make_cell.py --model qwen3_14b --column swe-bench --cap 48 --seed 0 \
+      --study rate/r$tag --sessions "$k" --wall-s 3600 \
+    && sed -i "s/^RATE=.*/RATE=0.$tag/" "$pt/settings.env"
+done
+```
+-> prints one line a point, `<point>: 5 methods (...), K = <K>, wall cap 3600 s; runs in ...`. A
+`STOP: ... queue.txt exists` line means that point was written before and is left as it is.
+
+```bash
+# host: check the four points before any launch
+cd /home/wanhr/sglang/agent_cache && for d in evaluations/rate/r*/14B_FreeInference/points/n48_s0; do
+  echo "$d: $(grep -E '^(RATE|CAP|DURATION|SEED)=' "$d/settings.env" | tr '\n' ' ')trees $(grep -o -- '--trees,[0-9]*' "$d/queue.txt" | sort -u | tr '\n' ' ')methods $(grep -vc '^#' "$d/queue.txt")"
+done
+```
+-> prints four lines, e.g.
+`evaluations/rate/r050/14B_FreeInference/points/n48_s0: RATE=0.050 CAP=48 DURATION=3600 SEED=0 trees --trees,186 methods 5`.
+Pass: each `RATE` equals its folder's tag, `CAP=48`, `DURATION=3600`, `SEED=0`, one `--trees` value a point (99,
+186, 276, 461) and 5 methods.
+
+**Expected result:** the four lines above (measured 2026-12-04: both blocks were run on a copy of the generator).
+**If it differs:** `RATE=0.65`: `make_cell.py` stopped before the `sed` (its `STOP` line says why), or the `sed`
+did not match. Fix it before launching: a run at 0.65 repeats the pilot's cap-48 point. Another K: K is the count
+of the client's seeded arrival times before 3,600 s, and `rate_sweep_estimate.py` prints it per rate.
+**Expected lessons:** the nominal rate is a label; the analysis counts the arrivals in the window (§4.15.4).
+
+#### 4.15.2 Stage 1: rates 0.050 and 0.075
+
+**Status:** not started; the author launches it
+**Goal:** settle the two open questions before the other 10 runs: does `unified` keep its ceiling while all 48
+slots stay in use for half an hour, and are the baselines already saturated at `unified`'s capacity?
+**Runs on:** host shell as `wanhr` (the launcher boots SGLang in the container `sglang_hicache` and the baselines
+on the host)
+**Touches:** the two point folders (launcher.log, manifest.txt, inputs.sha256, driver logs); ten run folders,
+`evaluations/rate/r050/14B_FreeInference/<method>/n48_s0/` and the same under `r075`; `evaluations/rate/runner.log`;
+`evaluations/rate/README.md` (new: the sweep's settings, GPU unit and status, as the pilot cell's); `/mnt/ssd`
+(wiped before each method)
+**Takes:** 10 runs, about 10.7 h (estimate: 1 h 4 min a run); GPU busy
+
+```bash
+# host: before launching: no other runner, an idle GPU, and the GPU unit (a point's five runs share one, §3.5)
+echo "runner: $(pgrep -af '[r]un_baselines.sh' || echo none)"
+echo "gpu memory used: $(nvidia-smi --query-gpu=memory.used --format=csv,noheader)"
+echo "gpu uuid: $(nvidia-smi --query-gpu=uuid --format=csv,noheader)"
+```
+-> pass: `runner: none`, memory used under 2,000 MiB, one `GPU-...` id. Write the id into
+`evaluations/rate/README.md`; stage 2 compares against it.
+
+```bash
+# host: launch stage 1: rate 0.050, then 0.075, five methods each (about 10.7 h; GPU busy)
+R=/home/wanhr/sglang/agent_cache/evaluations/rate
+setsid nohup bash /home/wanhr/sglang/agent_cache/baselines/common/run_baselines.sh \
+  $R/r050/14B_FreeInference/points/n48_s0 $R/r075/14B_FreeInference/points/n48_s0 >> $R/runner.log 2>&1 < /dev/null &
+```
+-> prints nothing. Within a minute `evaluations/rate/r050/14B_FreeInference/points/n48_s0/launcher.log` holds a
+`unified LAUNCH` line; a `STOP` line in `evaluations/rate/runner.log` names what the launcher's checks refused.
+
+```bash
+# host: progress: the rates launched, each method's LAUNCH and DONE (or STOP), and the running client's last minute
+R=/home/wanhr/sglang/agent_cache/evaluations/rate
+echo "rates launched: $(grep -ho 'RATE=[0-9.]*' $R/r*/14B_FreeInference/points/n48_s0/launcher.log | sort | uniq -c | tr '\n' ' ')"
+cut -c1-72 $R/r*/14B_FreeInference/points/n48_s0/launcher.log
+echo "last minute: $(grep -h '^\[' "$(ls -t $R/r*/14B_FreeInference/points/n48_s0/driver_*.log | head -1)" | tail -1)"
+```
+-> pass: the rates launched are 0.050 and 0.075 only, never 0.65. A method's `DONE` line ends `errors 0`. The
+last minute reads `[1800 s] live 30, in flight 21, requests ...` (empty while a server boots): `live` is the
+sessions in service.
+
+```bash
+# host: stop a stage; then delete the interrupted method's run folder before a relaunch (evaluations/README.md §2.5)
+pkill -f "[r]un_baselines.sh"; docker exec sglang_hicache pkill -f "[r]eplay_"
+bash /home/wanhr/sglang/agent_cache/baselines/common/stop_server.sh
+docker exec sglang_hicache bash /sgl-workspace/sglang/agent_cache/scripts/stop_server.sh
+```
+-> the stop scripts print `stopped: ...; port 30000 free`, or that nothing was running.
+
+The methods run in each point's shuffled order, which §4.15.1's first block prints (it is seeded by the point's
+path): at 0.050 `unified`,
+`tokencake`, `vllm_lmcache`, `sglang_hicache`, `continuum_lmcache`; at 0.075 `continuum_lmcache`, `unified`,
+`sglang_hicache`, `tokencake`, `vllm_lmcache`. So the first hour is `unified` at 0.050.
+
+**Expected result:** ten `DONE` lines with `errors 0`, then `ALL DONE` (about 10.7 h). In `unified`'s run at
+0.050 the client's `live` averages about 31 from minute 15 on and does not stay at 48. At 0.075 it reaches 48
+near minute 19 and stays (estimate, the model; minute 20 to 51 over other seeds). Then the author reviews these
+four, with §4.15.4's commands:
+
+| What | Pass |
+|---|---|
+| `unified` at 0.075 keeps its ceiling | With all slots in use: at least 2.6 requests a second (within 10% of the pilot's 2.85); minutes 40 to 50 no more than 10% under minutes 30 to 40; under 5% of its SSD read dispatches refused host room |
+| `unified` at 0.050 keeps up | Over the window: at least 2.5 requests a second (the model: 2.77, what arrives); mean TTFT under 3 s (the model: 1.35 s; 0.10 to 2.71 s over other seeds); its 48 slots not all in use for more than a few minutes |
+| The baselines at 0.075 repeat cap 48 | With all slots in use, each near its own cap-48 rate: 0.89, 1.48, 1.61 and 1.09 requests a second for `sglang_hicache`, `vllm_lmcache`, `continuum_lmcache` and `tokencake` |
+| The baselines at 0.050 | No pass or fail: record which keep up and which are saturated (their slots fill and stay full) |
+
+**If it differs:**
+- `unified` at 0.075 slows through its plateau, with reads refused host room: the hold at cap 48 does not
+  survive sustained load. Stop before stage 2. The options are a lower cap (40 or 32, each needing its own pilot
+  point), or the refused-read fix first (`OPEN_ITEMS.md` §1, Fix A).
+- `unified` at 0.050 is saturated, its slots full to the end: its capacity is under the 0.051 sessions a second
+  that arrive, and its saturation lies between 0.025 and 0.050, as a baseline's may. A rate of 0.040 (0.046
+  arrivals a second in seed 0) would bracket it.
+- Every baseline keeps up at 0.050: the five saturate at about the same rate, and the sweep's message is what
+  happens past saturation, at 0.075 and 0.125.
+- A baseline is saturated at 0.050 while `unified` keeps up: the design saturates later. To say by how much, add
+  0.040 or a second seed.
+- A `STOP` line: the driver log it names says why. After an interruption delete that method's run folder, note
+  it in `evaluations/rate/README.md`, and launch the same command again (`evaluations/README.md` §2.5).
+
+**Expected lessons:** whether the paper may say "keeps its throughput past saturation" at this cap, and whether
+the design also saturates later than the baselines. Both decide whether the sweep can carry the headline.
+
+#### 4.15.3 Stage 2: rates 0.125 and 0.025
+
+**Status:** not started; after the author's review of stage 1
+**Goal:** complete the curve: one rate at 2.4 times `unified`'s capacity (0.125) and one at half of it (0.025).
+**Runs on:** host shell as `wanhr`, as §4.15.2
+**Touches:** the two point folders; ten run folders under `evaluations/rate/r125` and `r025`;
+`evaluations/rate/runner.log`; `evaluations/rate/README.md`; `/mnt/ssd` (wiped before each method)
+**Takes:** 10 runs, about 10.7 h (estimate); GPU busy
+
+Run §4.15.2's first block again before launching; its GPU id must equal stage 1's. To skip the stop between the
+stages, append this block's two folders to stage 1's launch command instead.
+
+```bash
+# host: launch stage 2: rate 0.125, then 0.025, five methods each (about 10.7 h; GPU busy)
+R=/home/wanhr/sglang/agent_cache/evaluations/rate
+setsid nohup bash /home/wanhr/sglang/agent_cache/baselines/common/run_baselines.sh \
+  $R/r125/14B_FreeInference/points/n48_s0 $R/r025/14B_FreeInference/points/n48_s0 >> $R/runner.log 2>&1 < /dev/null &
+```
+-> prints nothing; watch and stop it with §4.15.2's progress and stop blocks. The rates launched then also show
+0.125 and 0.025.
+
+The methods run at 0.125 as `vllm_lmcache`, `continuum_lmcache`, `tokencake`, `sglang_hicache`, `unified`, and at
+0.025 as `continuum_lmcache`, `vllm_lmcache`, `sglang_hicache`, `tokencake`, `unified`.
+
+**Expected result:** ten `DONE` lines with `errors 0`, then `ALL DONE`. `unified`'s `live` is about 10 at 0.025;
+at 0.125 it reaches 48 near minute 9 and stays (estimate, the model).
+**If it differs:**
+- Another GPU id than stage 1's: the two stages ran on different units, up to 16% apart in cold prefill (§3.5).
+  Comparisons within a rate hold; the curve across rates then mixes units, so say so or rerun stage 1's two
+  points.
+
+**Expected lessons:** where each system's line bends, and whether the plateau is the same at 1.5 and 2.4 times
+capacity as at the pilot's 13.
+
+#### 4.15.4 Summaries, the sweep's table and its figure
+
+**Status:** the per-point tools exist and need no change; the sweep's table and figure script is not written
+**Goal:** per run, what it served in the window; per rate, the paired comparison; across rates, throughput and
+TTFT against the arrival rate, with the wait for a slot beside them.
+**Runs on:** host, CPU only (keep `nice` and `ionice` while a GPU run is going); figures in the container
+`sglang_hicache` as the host user
+**Touches:** each point's `cell_summary.csv` and `session_summary.csv`; each rate folder's `figures/` and
+`trace_fidelity_s0.csv`; new: `evaluations/scripts/plot_rate_sweep.py` and
+`evaluations/rate/figures/rate_sweep_s0.png`, `.pdf` and `.csv`
+**Takes:** about a minute a point; half a day to write the script (estimate)
+
+```bash
+# host: one rate's tables: sessions and requests per method, then every session timed from its arrival
+cd /home/wanhr/sglang/agent_cache
+nice -n 19 ionice -c3 python3 -B evaluations/scripts/cell_summary.py evaluations/rate/r050/14B_FreeInference/points/n48_s0 --csv
+nice -n 19 ionice -c3 python3 -B evaluations/scripts/session_summary.py evaluations/rate/r050/14B_FreeInference/points/n48_s0 --csv
+```
+-> `cell_summary.py` prints one row a method and a `WALL CAP: [...]` line. Pass: 0 errors, and no `NOT CLEAN` or
+`CHECK` line. The `WALL CAP` line is expected, since every run of the sweep ends at its wall cap, and the steady
+third column has no meaning here. `session_summary.py` prints, per method, the median time from a session's
+arrival to its first reply, which includes its wait for a slot.
+
+```bash
+# host: every finished run's window (requests sent from 900 to 3,000 s): requests answered a second, TTFT, sessions in service
+cd /home/wanhr/sglang/agent_cache && for d in evaluations/rate/r*/14B_FreeInference/points/n48_s0; do
+  while read -r label run prog; do
+    echo "== $(grep '^RATE=' "$d/settings.env") $label"
+    nice -n 19 ionice -c3 python3 -B evaluations/scripts/closed_loop.py --client "results/$run/$prog/client.jsonl" --window 900-3000
+  done < "$d/manifest.txt"
+done
+```
+-> per run a header, e.g. `== RATE=0.050 unified`, and one row: `X /s` is the requests answered a second, `TTFT`
+its mean, `live` the sessions in service, `uncach` the tokens prefilled a request. Pass for `unified`: near its row
+of the estimates table (2.77 requests a second and 1.35 s at 0.050; 2.89 and 6.58 s at 0.075), within the seed
+spread listed there.
+
+```bash
+# host: the plateau of each run whose slots all filled (closed_loop.py's window, as the cap sweep's cap-48 row)
+cd /home/wanhr/sglang/agent_cache && for c in evaluations/rate/r*/14B_FreeInference; do
+  echo "== $c"; nice -n 19 ionice -c3 python3 -B evaluations/scripts/closed_loop.py $c --seed 0 --settle 240
+done
+```
+-> one row for each run that had all 48 slots in use for over 4 minutes; `... the slots never all filled ...; left
+out` for the others; `STOP: no point ... has every method done` for a rate still running. Pass at an overloaded
+rate: `unified` near the pilot's cap-48 row (2.85 requests a second, 7.49 s).
+
+```bash
+# host: unified at 0.075, minutes 30 to 40 against 40 to 50, then its SSD read dispatches refused host room
+cd /home/wanhr/sglang/agent_cache && U=evaluations/rate/r075/14B_FreeInference/unified/n48_s0
+nice -n 19 ionice -c3 python3 -B evaluations/scripts/closed_loop.py --client "$(ls $U/programs_*/client.jsonl)" \
+  --window 1800-2400 --window 2400-3000
+echo "read dispatches: $(grep -c 'srs_dispatch' $U/server.log); refused host room: $(grep 'srs_dispatch' $U/server.log | grep -c 'launched=0')"
+```
+-> two rows and one line. Pass (§4.15.2's first row): `live` 48 in both rows, the second `X /s` at least 0.9 of
+the first, and under 5% of the dispatches refused. If `live` is under 48 in the first row, the slots filled after
+minute 30: take the windows from the previous block's row instead.
+
+```bash
+# host: every run of the sweep checked against its trace (writes <rate folder>/trace_fidelity_s0.csv)
+cd /home/wanhr/sglang/agent_cache && for c in evaluations/rate/r*/14B_FreeInference; do
+  echo "== $c"; nice -n 19 ionice -c3 python3 -B evaluations/scripts/trace_fidelity.py $c --csv
+done
+```
+-> one row a run. Pass: `PASS` on every row (only the wall cap ended sessions short).
+
+```bash
+# host: one rate's TTFT over the run, one line per method, drawn in the container as the host user
+docker exec -u "$(id -u):$(id -g)" -e MPLCONFIGDIR=/tmp/mpl sglang_hicache python3 -B \
+  /sgl-workspace/sglang/agent_cache/evaluations/scripts/plot_ttft_over_time.py evaluations/rate/r050/14B_FreeInference/points/n48_s0
+```
+-> prints `wrote .../evaluations/rate/r050/14B_FreeInference/figures/n48_s0_ttft_over_time.png, .pdf and .csv`.
+
+```bash
+# host: this section's estimates again (about 15 s; it reads the pilot cell's runs and writes nothing)
+cd /home/wanhr/sglang/agent_cache && nice -n 19 ionice -c3 python3 -B evaluations/scripts/rate_sweep_estimate.py \
+  evaluations/headline/14B_FreeInference
+```
+-> prints the check, sweep and spread tables. Pass: they equal
+`evaluations/profiles/rate_sweep_estimate_14B_FreeInference.txt`.
+
+The sweep's own table and figure need one new script, `evaluations/scripts/plot_rate_sweep.py`, in the house style
+of `plot_ttft_vs_cap.py`:
+- **Input:** every `evaluations/rate/r*/14B_FreeInference/points/n48_s<seed>` whose five methods are in its
+  manifest.
+- **Per rate:** the sessions that arrived in the window over its length, from the client's seeded arrival times
+  (`session_summary.py`'s `arrivals`). This is the x axis. Also the requests those sessions bring a second, the
+  offered line.
+- **Per run, over requests sent in the window:** requests answered a second, output tokens a second, mean, median
+  and p99 TTFT (`closed_loop.py`'s accounting); the mean sessions in service and the first minute with all 48 in
+  use (the once-a-minute client records).
+- **Per run, the wait for a slot:** for each session that arrived in the window, its start minus its arrival, with
+  the wall cap for a session that never started (a lower bound); the median, and how many never started.
+- **Output:** `rate_sweep_s<seed>.csv` with every value drawn, and one figure of three panels over the arrival
+  rate: requests answered a second with the offered line, mean TTFT on a log axis, and sessions waiting for a slot
+  at the window's end. One line per method. The pilot's cap-48 windows are drawn as detached reference markers.
+- **A second figure in Strata's form:** mean TTFT against output tokens a second, one marker per rate, joined in
+  rate order.
+
+**Expected result:** per rate, the tables above; across rates, the picture of this section's expected result.
+**If it differs:** a method's window row disagrees with its `cell_summary.py` row: they cover different requests
+(the window against the whole run), as in `KNEE.md` §2. `trace_fidelity.py` fails a run: read its first failure
+before using that run.
+**Expected lessons:** TTFT and the wait for a slot can rank the methods differently at an overloaded rate, as the
+two views did at cap 128 (the pilot cell's README); the figure shows both.
+
+**If the author adopts the sweep for the headline.**
+- F1's x axis becomes the arrival rate over each panel's capacity, with one cap per model and benchmark. That cap
+  is chosen as here, the largest at which the design keeps its ceiling, so each cell first needs two or three
+  cap points.
+- One seed of a cell costs about 21 GPU-hours on one H200 with four rates (estimate), against the 43.6 the pilot
+  cell's four caps took (measured). D1, D6 and D9 are then restated and §3.8's budget redone.
+- The human-paced column needs longer runs: a Copilot session averages 27 min (`evaluations/README.md` §2.5), so
+  a 1 h run holds too few session lifetimes. Size it with `rate_sweep_estimate.py` once a Copilot cell has runs.
+- Caps 96 and 128 of the pilot cell stay in the paper as the stated limit of the claim.
+
+**The first proposal, declined by the author on 2026-12-02 (kept as the record).** One figure in the related
+papers' own axis: Qwen3-30B-A3B on GitHub Copilot 2026, five systems, seed 0, at four arrival rates around the
+cell's knee that offer about 20 to 160 sessions at the column's capped mean span, with a cap of 256 that must not
+bind; 20 runs of 1 h, about 22 GPU-hours (derived). Expected: the same order of systems as the cap sweep, and a
+knee in rate where the cap sweep had one in N; if the order changed, the users in session per minute would explain
+it (§4.3). It was declined because at the plan's rates the cap is reached soon (D8). The plan above differs in its
+cap, which binds on purpose.
 
 ## 5. Infrastructure before the matrix
 
@@ -1241,16 +1717,24 @@ read : recompute ratio (§3.3); the pilot measures it. LMCache's layout mismatch
   addresses with no error at boot; only `check_server.py`'s `cached` verdicts catch it (§5.8).
 - **Preemption.** This host can be preempted: an interrupted arm restarts from its start, and its attempt is deleted
   (`results/campaign30/DECISIONS.md`, Run).
+- **A rate-sweep point's rate is set after the generator.** `make_cell.py` writes the column's 0.65; §4.15.1's block
+  sets `RATE` and checks it. A sweep run left at 0.65 repeats the pilot's cap-48 point.
+- **The nominal rate is not the arrival rate.** In a 1 h run the arrivals counted in the window can sit 20% off
+  the nominal rate (0.037 a second at a nominal 0.030 in seed 0); plot the arrivals counted (§4.15).
+- **One seed near saturation.** In §4.15's model the window's mean TTFT at 0.050 sessions a second spans 0.1 to
+  2.7 s over eight seeds. Only rates well below or well above saturation are stable in a 1 h run.
 
 ## 7. Layout
 
 - `evaluations/EVAL_PLAN.md`: this file.
 - `evaluations/profiles/`: per-trace profiles (`trace_profile.py` output). Regenerate with
   `python3 -B evaluations/scripts/trace_profile.py <trace> --out <json>` (host, no GPU, a few minutes for FreeInference).
-- `evaluations/scripts/`: the profiler, the point generator (`make_cell.py`), the summaries; the launcher is
-  `baselines/common/run_baselines.sh` (§5.1).
+- `evaluations/scripts/`: the profiler, the point generator (`make_cell.py`), the summaries, the rate sweep's
+  estimates (`rate_sweep_estimate.py`, §4.15); the launcher is `baselines/common/run_baselines.sh` (§5.1).
 - Results, decided by the author 2026-12-02: everything inside `evaluations/`. One folder per experiment and cell,
   e.g. `evaluations/headline/14B_FreeInference/`, holding `points/n<N>_s<seed>/` (the point's queue and records)
   and one folder per method (`unified`, `sglang_hicache`, `vllm_lmcache`, `continuum_lmcache`, `tokencake`) with
   that method's run at each point, `<method>/n<N>_s<seed>/` (`evaluations/README.md` §1). Figures under
   `evaluations/figures/`.
+- `evaluations/rate/r<rate>/14B_FreeInference/`: the arrival-rate sweep, one folder a rate with the same layout
+  inside (`points/n48_s<seed>/` and one folder a method); `r050` is 0.050 sessions a second (§4.15).
