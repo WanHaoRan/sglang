@@ -1,22 +1,52 @@
-304 finished sessions of seed 0 (ranks 0 to 333); decode step = 11.0 ms + 0.047 ms per 1,000 prompt tokens running (R^2 0.80, unified at cap 24); batch limit 579,728 tokens
+304 finished sessions of seed 0 (ranks 0 to 333)
 
-check: the model against unified's closed-loop windows (closed_loop.py's accounting)
- cap    window s |          X /s |     mean TTFT s |      decode s |     in flight
-  24   300-1080  |  2.60 /  2.59 |   0.46 /   0.38 |  6.41 /  6.51 |  17.9 /  18.6   (model / measured)
-  48   360-1860  |  2.81 /  2.85 |   7.40 /   7.49 |  6.70 /  6.75 |  39.0 /  40.1   (model / measured)
-  96   420-6360  |  2.29 /  1.77 |  24.04 /  41.16 |  7.54 / 10.94 |  71.9 /  91.5   (model / measured)
- 128   480-10200 |  1.87 /  1.28 |  33.80 /  83.09 |  7.37 / 15.16 |  86.4 / 124.6   (model / measured)
+unified: decode step = 11.0 ms + 0.047 ms per 1,000 prompt tokens running (R^2 0.80, its cap-24 run); batch limit 579,728 tokens; queue: arrival order; reload 0.0 us a token
+check, unified: model / measured over its closed-loop windows (closed_loop.py's accounting)
+ cap    window s |        X /s |   mean TTFT s |       p50 s |           p99 s |      decode s |     in flight | reloads
+  24   300-1080  | 2.60 / 2.59 |  0.46 /  0.38 | 0.14 / 0.18 |    3.3 /    2.8 |  6.41 /  6.51 |  17.9 /  18.6 |       0
+  48   360-1860  | 2.81 / 2.85 |  7.40 /  7.49 | 6.93 / 4.06 |   18.8 /   34.7 |  6.70 /  6.75 |  39.0 /  40.1 |       0
+  96   420-6360  | 2.29 / 1.77 | 24.04 / 41.16 | 23.58 / 2.73 |   55.3 /  127.8 |  7.54 / 10.94 |  71.9 /  91.5 |       0
+ 128   480-10200 | 1.87 / 1.28 | 33.80 / 83.09 | 34.07 / 101.97 |   66.5 /  194.9 |  7.37 / 15.16 |  86.4 / 124.6 |       0
 
-sweep: cap 48, wall cap 3600 s, window 900-3000 s, seed 0 (K = sessions arriving before the wall cap)
-rate /s    K arrive /s offered req/s answered req/s out tok/s in service in flight TTFT mean    p50    p99 slots full from s waiting at wall stand-ins
-  0.025   99    0.0252          1.51           1.52       282       10.2       6.1      0.09   0.06   0.41             never               0         0
-  0.050  186    0.0510          2.80           2.77       508       30.6      21.8      1.35   0.45   8.90             never               0         0
-  0.075  276    0.0767          4.19           2.89       531       46.8      37.9      6.58   6.03  17.84              1140              76         0
-  0.125  461    0.1219          6.95           2.71       510       48.0      39.5      7.75   7.42  19.92               540             253       157
+sweep, unified: cap 48, wall cap 3600 s, window 900-3000 s, seed 0 (K = sessions arriving before the wall cap)
+rate /s    K arrive /s offered req/s answered req/s out tok/s in service in flight TTFT mean    p50     p99 slots full from s waiting at wall stand-ins
+  0.025   99    0.0252          1.51           1.52       282       10.2       6.1      0.09   0.06    0.41             never               0         0
+  0.050  186    0.0510          2.80           2.77       508       30.6      21.8      1.35   0.45    8.90             never               0         0
+  0.075  276    0.0767          4.19           2.89       531       46.8      37.9      6.58   6.03   17.84              1140              76         0
+  0.125  461    0.1219          6.95           2.71       510       48.0      39.5      7.75   7.42   19.92               540             253       157
 
-spread: 8 other arrival seeds, the finished sessions reshuffled (stand-ins for other seeds)
-rate /s   answered req/s     TTFT mean s (median)  in service  runs with all slots in use
-  0.025    1.16 to  1.63    0.08 to  0.09 ( 0.08)    7 to  10      0 of 8
-  0.050    2.29 to  2.88    0.10 to  2.71 ( 0.57)   18 to  34      2 of 8, first at 3060 to 3060 s
-  0.075    2.60 to  3.23    2.82 to  7.68 ( 5.79)   36 to  47      8 of 8, first at 1200 to 3060 s
-  0.125    2.36 to  3.01    6.47 to 10.19 ( 8.05)   48 to  48      8 of 8, first at 420 to 840 s
+spread, unified: 8 other arrival seeds, the finished sessions reshuffled (stand-ins for other seeds)
+rate /s   answered req/s     TTFT mean s (median)             p99 s (median)  in service  runs with all slots in use
+  0.025    1.16 to  1.63    0.08 to  0.09 ( 0.08)     0.4 to    0.4 (   0.4)    7 to  10      0 of 8
+  0.050    2.29 to  2.88    0.10 to  2.71 ( 0.57)     0.4 to   11.3 (   6.4)   18 to  34      2 of 8, first at 3060 to 3060 s
+  0.075    2.60 to  3.23    2.82 to  7.68 ( 5.79)    10.6 to   22.7 (  17.7)   36 to  47      8 of 8, first at 1200 to 3060 s
+  0.125    2.36 to  3.01    6.47 to 10.19 ( 8.05)    15.1 to   24.9 (  18.4)   48 to  48      8 of 8, first at 420 to 840 s
+
+continuum_lmcache: decode step = 10.5 ms + 0.061 ms per 1,000 prompt tokens running (R^2 0.46, its cap-24 run); batch limit 593,984 tokens; queue: oldest session first, 2 s pin; reload 10.7 us a token
+check, continuum_lmcache: model / measured over its closed-loop windows (closed_loop.py's accounting)
+ cap    window s |        X /s |   mean TTFT s |       p50 s |           p99 s |      decode s |     in flight | reloads
+  24   300-1260  | 1.90 / 2.14 |  2.12 /  0.88 | 0.15 / 0.13 |   29.2 /   14.5 |  8.15 /  8.13 |  19.3 /  19.9 |     733
+  48   360-3000  | 1.57 / 1.61 | 15.71 / 13.62 | 1.31 / 1.13 |  361.9 /  325.5 | 10.18 / 11.51 |  42.2 /  42.8 |    3686
+  96   420-6480  | 1.57 / 1.59 | 43.59 / 42.11 | 1.53 / 1.77 | 1543.9 / 1605.0 | 11.36 / 12.54 |  91.1 /  91.1 |    8928
+ 128   480-8760  | 1.54 / 1.60 | 62.57 / 63.90 | 1.61 / 1.72 | 2721.9 / 2789.1 | 11.55 / 12.92 | 123.2 / 123.3 |   10336
+
+sweep, continuum_lmcache: cap 48, wall cap 3600 s, window 900-3000 s, seed 0 (K = sessions arriving before the wall cap)
+rate /s    K arrive /s offered req/s answered req/s out tok/s in service in flight TTFT mean    p50     p99 slots full from s waiting at wall stand-ins
+  0.025   99    0.0252          1.51           1.52       279       11.2       7.4      0.09   0.07    0.44             never               0         0
+  0.050  186    0.0510          2.80           1.65       302       42.6      37.1     12.88   1.16  295.85              1680              41         0
+  0.075  276    0.0767          4.19           1.61       295       47.9      42.2     16.30   1.39  298.09               960             128         0
+  0.125  461    0.1219          6.95           1.64       297       48.0      42.7     16.23   1.53  377.22               540             315       157
+
+spread, continuum_lmcache: 8 other arrival seeds, the finished sessions reshuffled (stand-ins for other seeds)
+rate /s   answered req/s     TTFT mean s (median)             p99 s (median)  in service  runs with all slots in use
+  0.025    1.18 to  1.62    0.08 to  0.11 ( 0.09)     0.4 to    0.5 (   0.4)    7 to  11      0 of 8
+  0.050    1.73 to  2.32    1.31 to 12.21 ( 6.30)    22.3 to  316.5 ( 157.7)   22 to  41      7 of 8, first at 1920 to 3060 s
+  0.075    1.48 to  1.97    9.41 to 18.07 (15.33)   238.4 to  398.8 ( 334.5)   44 to  48      8 of 8, first at 960 to 1500 s
+  0.125    1.48 to  1.79   11.88 to 18.62 (15.98)   250.7 to  492.0 ( 309.3)   48 to  48      8 of 8, first at 360 to 780 s
+
+side by side: cap 48, seed 0, window 900-3000 s (per method: answered req/s, mean TTFT s, p99 TTFT s)
+rate /s arrive /s                    unified          continuum_lmcache
+  0.025    0.0252     1.52     0.09      0.4     1.52     0.09      0.4
+  0.050    0.0510     2.77     1.35      8.9     1.65    12.88    295.9
+  0.075    0.0767     2.89     6.58     17.8     1.61    16.30    298.1
+  0.125    0.1219     2.71     7.75     19.9     1.64    16.23    377.2

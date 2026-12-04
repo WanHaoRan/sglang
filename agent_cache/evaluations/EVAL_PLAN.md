@@ -1118,60 +1118,103 @@ second and the mean TTFT:
   as run to completion with 144 sessions.
 
 **Estimates.** `evaluations/scripts/rate_sweep_estimate.py` (written 2026-12-04; its output is
-`evaluations/profiles/rate_sweep_estimate_14B_FreeInference.txt`) models one server that keeps its ceiling, as
-`unified` does at caps 24 and 48:
-- the client's own rules: its seeded arrival times, the cap, and each session's recorded requests, rebuilt from the
-  pilot's client records (the 304 sessions some run finished);
-- requests run first come first served while the running requests' tokens fit 97.6% of the GPU pool;
-- a decode step gives each running request one token and takes 11.0 ms plus 0.047 ms per 1,000 prompt tokens
-  running (fitted on `unified` at cap 24, R² 0.80);
-- no host memory and no SSD.
+`evaluations/profiles/rate_sweep_estimate_14B_FreeInference.txt`) replays the client's own rules against a small
+model of one server, for `unified` and, at the author's request, for `continuum_lmcache`:
+- **Both models.** The client's seeded arrival times, the cap, and each session's recorded requests, rebuilt from
+  the pilot's client records (the 304 sessions some run finished). Requests run while the running requests' tokens
+  fit the method's share of the GPU pool. A decode step gives each running request one token and takes a fixed
+  time plus a time per 1,000 prompt tokens running, fitted on the method's own cap-24 run.
+- **`unified`.** Requests in arrival order; 97.6% of the pool; a step of 11.0 ms plus 0.047 ms per 1,000 tokens (R²
+  0.80). No host memory and no SSD: a server that keeps its ceiling, as `unified` does at caps 24 and 48.
+- **`continuum_lmcache`.** The release's queue: pinned jobs first, then the oldest session first, never preempting
+  (`baselines/continuum/README.md`). The whole pool; a step of 10.5 ms plus 0.061 ms per 1,000 tokens (R² 0.46).
+  An idle session's context stays in the GPU pool, pinned for 2 s, until another request needs the room. A request
+  whose prefix has left reloads it from LMCache, which stalls the engine for 10.7 us a token.
+  - That cost is measured, from LMCache's lines in its engine logs: 901 s for 83.3 M tokens at cap 48 (3,544
+    retrieves, 45% of the requests), and 17 to 24% of the engine's time at caps 48 to 128.
+  - Nothing in this model is fitted to its TTFT.
+  - The reloads also account for its lower throughput past cap 24, which `KNEE.md` §4 left open: 512 retrieves
+    costing 80 s at cap 24, 3,544 costing 901 s at cap 48 (measured).
 
-Its check against `unified`'s closed-loop windows, model / measured:
+Their checks against the pilot's closed-loop windows, model / measured:
 
-| Cap | Requests answered a second | Mean TTFT (s) | Requests in flight |
-|---|---|---|---|
-| 24 | 2.60 / 2.59 | 0.46 / 0.38 | 17.9 / 18.6 |
-| 48 | 2.81 / 2.85 | 7.40 / 7.49 | 39.0 / 40.1 |
-| 96 | 2.29 / 1.77 | 24.0 / 41.2 | 71.9 / 91.5 |
-| 128 | 1.87 / 1.28 | 33.8 / 83.1 | 86.4 / 124.6 |
+| Method | Cap | Requests answered a second | Mean TTFT (s) | p99 TTFT (s) | Requests in flight |
+|---|---|---|---|---|---|
+| `unified` | 24 | 2.60 / 2.59 | 0.46 / 0.38 | 3.3 / 2.8 | 17.9 / 18.6 |
+| `unified` | 48 | 2.81 / 2.85 | 7.40 / 7.49 | 18.8 / 34.7 | 39.0 / 40.1 |
+| `unified` | 96 | 2.29 / 1.77 | 24.0 / 41.2 | 55 / 128 | 71.9 / 91.5 |
+| `unified` | 128 | 1.87 / 1.28 | 33.8 / 83.1 | 67 / 195 | 86.4 / 124.6 |
+| `continuum_lmcache` | 24 | 1.90 / 2.14 | 2.12 / 0.88 | 29 / 14.5 | 19.3 / 19.9 |
+| `continuum_lmcache` | 48 | 1.57 / 1.61 | 15.7 / 13.6 | 362 / 326 | 42.2 / 42.8 |
+| `continuum_lmcache` | 96 | 1.57 / 1.59 | 43.6 / 42.1 | 1,544 / 1,605 | 91.1 / 91.1 |
+| `continuum_lmcache` | 128 | 1.54 / 1.60 | 62.6 / 63.9 | 2,722 / 2,789 | 123.2 / 123.3 |
 
-The pool share was chosen to match cap 48's TTFT, so cap 24 is the check. Caps 96 and 128 show the model's limit:
-it knows nothing of host memory. The estimates below therefore assume that `unified` holds at cap 48 as it did in
-the pilot.
+- **`unified`.** The pool share was chosen to match cap 48's TTFT, so cap 24 is the check. Caps 96 and 128 show the
+  model's limit: it knows nothing of host memory. The estimates below therefore assume that `unified` holds at cap
+  48 as it did in the pilot. Its p99 at cap 48 is about half the measured one (18.8 against 34.7 s), since the
+  model's queue is more regular than the engine's: at a saturated rate the measured 35 s is the better guess.
+- **`continuum_lmcache`.** Caps 48, 96 and 128 agree within 15% on mean and p99, and the model's reloads match
+  LMCache's own count (3,686, 8,928 and 10,336 against 3,544, 8,947 and 10,391 retrieves). At cap 24 it is
+  pessimistic (2.1 s where 0.88 s was measured), so near Continuum's knee it overstates the wait.
 
 `unified` at a cap of 48, seed 0, a 1 h wall cap, over the window (estimate, the model):
 
-| Nominal rate (sessions/s) | K, sessions before the wall cap | Arrivals in the window (sessions/s) | Times capacity (0.05) | Requests answered a second | Sessions in service, mean | Mean TTFT (s) | p99 TTFT (s) | All 48 slots first in use | Waiting for a slot at the wall cap |
+| Nominal rate (sessions/s) | K, sessions before the wall cap | Arrivals in the window (sessions/s) | Times capacity (0.05) | Requests answered a second | Sessions in service: mean (range) | Mean TTFT (s) | p99 TTFT (s) | All 48 slots first in use | Waiting for a slot at the wall cap |
 |---|---|---|---|---|---|---|---|---|---|
-| 0.025 | 99 | 0.025 | 0.5 | 1.52 | 10 | 0.09 | 0.4 | never | 0 |
-| 0.050 | 186 | 0.051 | 1.0 | 2.77 | 31 | 1.35 | 8.9 | never | 0 |
-| 0.075 | 276 | 0.077 | 1.5 | 2.89 | 47 | 6.58 | 17.8 | minute 19 | 76 |
+| 0.025 | 99 | 0.025 | 0.5 | 1.52 | 10 (6 to 18) | 0.09 | 0.4 | never | 0 |
+| 0.050 | 186 | 0.051 | 1.0 | 2.77 | 31 (23 to 40) | 1.35 | 8.9 | never | 0 |
+| 0.075 | 276 | 0.077 | 1.5 | 2.89 | 47 (33 to 48) | 6.58 | 17.8 | minute 19 | 76 |
 | 0.125 | 461 | 0.122 | 2.4 | 2.71 | 48 | 7.75 | 19.9 | minute 9 | 253 |
 
-- **The nominal rate is a label.** In seed 0 the arrivals counted in the window are within 3% of it at these four
-  rates. Other rates and seeds differ more (0.037 a second at a nominal 0.030 in seed 0), because a window holds
-  only about 50 to 260 arrivals. The figure's x axis is the arrivals counted in the window.
-- **At 0.050 the model is at its capacity:** it answers what arrives, 2.77 requests a second, with about 31 sessions
-  in service and the slots never all in use.
+- **The nominal rate is a label.** In seed 0 the arrivals counted in the window are within 2% of it at these four
+  rates. In seeds 1 to 3 they run from 17% under it to 28% over, because a window holds only about 50 to 260
+  arrivals. The figure's x axis is the arrivals counted in the window.
+- **At 0.050 the model is at its capacity:** it answers what arrives, 2.77 requests a second, with 23 to 40
+  sessions in service and the slots never all in use.
 - **Past saturation the model is level:** 2.89 and 2.71 requests a second at 0.075 and 0.125, with the mean TTFT at
   the cap-48 point's 7.5 s once the slots fill early.
-- **The wait for a slot grows instead.** A session arriving in the window waits a median 356 s at 0.075; at 0.125,
-  253 sessions are still waiting at the wall cap (estimate, the model).
+- **The wait for a slot grows instead.** A session arriving in the window waits a median 356 s at 0.075 and
+  1,308 s at 0.125, where 173 of the window's 256 arrivals never start (estimate, the model).
 - **Seed spread.** Over eight other arrival seeds with the finished sessions reshuffled (stand-ins: another seed's
   session order needs the trace), the window's mean TTFT is:
-  - 0.10 to 2.71 s at 0.050 (median 0.57 s), where the slots all fill in two of the eight runs;
+  - 0.08 to 0.09 s at 0.025, with the slots never all in use;
+  - 0.10 to 2.71 s at 0.050 (median 0.57 s), where the slots all fill in two of the eight runs, at minute 51;
   - 2.82 to 7.68 s at 0.075, where they fill in all eight, first at minute 20 to 51;
-  - at 0.025 and 0.125: being recomputed for the new rates.
+  - 6.47 to 10.19 s at 0.125, where they fill in all eight, first at minute 7 to 14.
 
-  So 0.050 and 0.075 depend on the seed.
+  So 0.025 and 0.125 are stable in a 1 h run, and 0.050 and 0.075 depend on the seed.
 
-The baselines are not modelled. Reasoned from the pilot (estimate):
+`unified` against `continuum_lmcache`, seed 0, over the window (estimate, the two models):
+
+| Nominal rate (sessions/s) | `unified`: requests a second | mean TTFT | p99 TTFT | `continuum_lmcache`: requests a second | mean TTFT | p99 TTFT | Continuum's 48 slots first in use |
+|---|---|---|---|---|---|---|---|
+| 0.025 | 1.52 | 0.09 s | 0.4 s | 1.52 | 0.09 s | 0.4 s | never |
+| 0.050 | 2.77 | 1.35 s | 8.9 s | 1.65 | 12.9 s | 296 s | minute 28 |
+| 0.075 | 2.89 | 6.6 s | 17.8 s | 1.61 | 16.3 s | 298 s | minute 16 |
+| 0.125 | 2.71 | 7.8 s | 19.9 s | 1.64 | 16.2 s | 377 s | minute 9 |
+
+- **0.025: a tie.** Neither model has a request waiting.
+- **0.050: the rate that separates them.** `unified` keeps up. Continuum cannot: 2.80 requests a second arrive, and
+  in the pilot it answered 2.14 at most (cap 24). Its slots fill near minute 28 and it drops to its cap-48 state.
+  - Over the eight other seeds its mean is 1.3 to 12.2 s (median 6.3 s) and its p99 22 to 317 s (median 158 s);
+    its slots fill in seven of the eight runs.
+  - `unified`'s are 0.10 to 2.71 s and 0.4 to 11.3 s.
+  - The model is pessimistic near Continuum's knee, so its slots may fill later than minute 28.
+- **0.075 and 0.125: both saturated.** The pilot's cap-48 windows are the measured version: 7.49 s mean and 34.7 s
+  p99 for `unified`, 13.62 s and 325.5 s for Continuum. So Continuum's mean is about twice `unified`'s, and its p99
+  about 9 times (measured; 17 to 19 times in the models, whose `unified` p99 is low).
+- **Why Continuum's p99 is high and its median low.** Its queue serves the oldest sessions first, so a new
+  session's first request waits behind every older session: a median 60 s at cap 48 in the pilot, 25 min at cap 96
+  (measured). The sessions it has admitted wait little: its median TTFT is 1.2 to 1.5 s at the three upper rates,
+  against 0.5, 6.0 and 7.4 s for `unified` (the models; 1.13 against 4.06 s at cap 48, measured).
+- **Waiting for a slot at the wall cap:** 0, 41, 128 and 315 sessions for Continuum, against 0, 0, 76 and 253.
+
+The other three baselines are not modelled. Reasoned from the pilot (estimate):
 - **At 0.025** about 10 sessions are in service. Every baseline was sub-second with 24 in service throughout
   (`continuum_lmcache`'s 5-minute means passed 1 s twice there), so the five should tie.
 - **At 0.050** `unified` needs about 31 sessions in service to keep up. The baselines were sub-second at 24 and had
-  lost 25 to 65% of their throughput at 48; where in between they tip is not measured. This rate shows whether the
-  design saturates later than the baselines.
+  lost 25 to 65% of their throughput at 48; where in between they tip is not measured, and the Continuum model
+  saturates there. This rate shows whether the design saturates later than the baselines.
 - **At 0.075 and 0.125** their slots fill, and they should sit at their cap-48 values: 0.89 to 1.61 requests a
   second and 13.6 to 29.9 s. At 0.075 that leaves about 130 to 170 sessions waiting for a slot at the wall cap,
   against 76 for `unified` (derived: 276 arrivals, less 48 in service, less the 55 to 100 sessions an hour that
@@ -1179,8 +1222,9 @@ The baselines are not modelled. Reasoned from the pilot (estimate):
 
 **Expected result (estimate):**
 - **0.025:** the five within a few tenths of a second of each other, each answering what arrives.
-- **0.050:** `unified` keeps up, with a mean TTFT of about a second (0.1 to 2.7 s over other seeds); each baseline
-  either keeps up too or has saturated, which is the finding.
+- **0.050:** `unified` keeps up, with a mean TTFT of about a second (0.1 to 2.7 s over other seeds).
+  `continuum_lmcache` saturates (its model: 12.9 s mean, 296 s p99). Each other baseline either keeps up or has
+  saturated, which is the finding.
 - **0.075 and 0.125:** `unified` level at 2.7 to 2.9 requests a second with a mean TTFT of 6 to 8 s; each baseline
   at 0.9 to 1.6 requests a second and 14 to 30 s. So `unified` answers 1.8 to 3.2 times as many requests, and
   fewer of its sessions wait for a slot.
@@ -1298,7 +1342,7 @@ path): at 0.050 `unified`,
 `sglang_hicache`, `tokencake`, `vllm_lmcache`. So the first hour is `unified` at 0.050.
 
 **Expected result:** ten `DONE` lines with `errors 0`, then `ALL DONE` (about 10.7 h). In `unified`'s run at
-0.050 the client's `live` averages about 31 from minute 15 on and does not stay at 48. At 0.075 it reaches 48
+0.050 the client's `live` is between about 23 and 40 from minute 15 on, and never 48. At 0.075 it reaches 48
 near minute 19 and stays (estimate, the model; minute 20 to 51 over other seeds). Then the author reviews these
 four, with §4.15.4's commands:
 
@@ -1307,7 +1351,7 @@ four, with §4.15.4's commands:
 | `unified` at 0.075 keeps its ceiling | With all slots in use: at least 2.6 requests a second (within 10% of the pilot's 2.85); minutes 40 to 50 no more than 10% under minutes 30 to 40; under 5% of its SSD read dispatches refused host room |
 | `unified` at 0.050 keeps up | Over the window: at least 2.5 requests a second (the model: 2.77, what arrives); mean TTFT under 3 s (the model: 1.35 s; 0.10 to 2.71 s over other seeds); its 48 slots not all in use for more than a few minutes |
 | The baselines at 0.075 repeat cap 48 | With all slots in use, each near its own cap-48 rate: 0.89, 1.48, 1.61 and 1.09 requests a second for `sglang_hicache`, `vllm_lmcache`, `continuum_lmcache` and `tokencake` |
-| The baselines at 0.050 | No pass or fail: record which keep up and which are saturated (their slots fill and stay full) |
+| The baselines at 0.050 | No pass or fail: record which keep up and which are saturated (their slots fill and stay full). The model has `continuum_lmcache`'s slots full from about minute 28 |
 
 **If it differs:**
 - `unified` at 0.075 slows through its plateau, with reads refused host room: the hold at cap 48 does not
@@ -1434,12 +1478,12 @@ docker exec -u "$(id -u):$(id -g)" -e MPLCONFIGDIR=/tmp/mpl sglang_hicache pytho
 -> prints `wrote .../evaluations/rate/r050/14B_FreeInference/figures/n48_s0_ttft_over_time.png, .pdf and .csv`.
 
 ```bash
-# host: this section's estimates again (about 15 s; it reads the pilot cell's runs and writes nothing)
+# host: this section's estimates again (about 30 s; it reads the pilot cell's runs and writes nothing)
 cd /home/wanhr/sglang/agent_cache && nice -n 19 ionice -c3 python3 -B evaluations/scripts/rate_sweep_estimate.py \
   evaluations/headline/14B_FreeInference
 ```
--> prints the check, sweep and spread tables. Pass: they equal
-`evaluations/profiles/rate_sweep_estimate_14B_FreeInference.txt`.
+-> prints, for `unified` and for `continuum_lmcache`, the check, sweep and spread tables, then the two side by
+side. Pass: they equal `evaluations/profiles/rate_sweep_estimate_14B_FreeInference.txt`.
 
 The sweep's own table and figure need one new script, `evaluations/scripts/plot_rate_sweep.py`, in the house style
 of `plot_ttft_vs_cap.py`:
