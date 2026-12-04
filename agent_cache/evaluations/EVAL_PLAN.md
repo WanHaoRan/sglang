@@ -1004,8 +1004,9 @@ non-determinism).
 ### 4.15 Arrival-rate sweep at a fixed cap
 
 **Status:** planned at the author's request on 2026-12-04, which reopens D8 (§2.2). The author chose the four rates
-the same day and launches the runs; nothing has run yet. This section's first proposal, declined on 2026-12-02, is
-kept at its end.
+the same day. A pilot of two methods, `unified` and `continuum_lmcache` at 0.125 and 0.025, was launched at the
+author's request at 19:08 UTC on 2026-12-04 (`evaluations/rate/README.md`); the other runs have not started. This
+section's first proposal, declined on 2026-12-02, is kept at its end.
 **Goal:** find the arrival rate at which each system saturates, and show what its throughput and TTFT do past that
 rate, on one cell: Qwen3-14B, FreeInference SWE-bench, at most 48 sessions in service.
 **Runs on:** one H200 a run (the current server setting, the launcher of §5.1); the summaries on the host, CPU only
@@ -1199,7 +1200,8 @@ so whether this sweep, the cap sweep or both should carry the headline.
 
 #### 4.15.1 Write the four points
 
-**Status:** not started
+**Status:** `r125` and `r025` written 2026-12-04 for the pilot with two methods each (`--systems ... --order fixed`;
+`evaluations/rate/README.md`); `r050` and `r075` not written
 **Goal:** one point folder per rate: the five methods' validated and frozen lines, cap 48, seed 0, a 1 h wall cap,
 and exactly the sessions that arrive before it.
 **Runs on:** host shell as `wanhr`, in `/home/wanhr/sglang/agent_cache`; CPU only
@@ -1328,7 +1330,9 @@ the design also saturates later than the baselines. Both decide whether the swee
 
 #### 4.15.3 Stage 2: rates 0.125 and 0.025
 
-**Status:** not started; after the author's review of stage 1
+**Status:** the pilot's four runs (`unified` and `continuum_lmcache` at both rates) launched 2026-12-04 at the
+author's request, ahead of stage 1; the other three methods at these rates are to be appended to the two points'
+`queue.txt` (`evaluations/rate/README.md`), so the method orders below no longer hold for these points
 **Goal:** complete the curve: one rate at 2.4 times `unified`'s capacity (0.125) and one at half of it (0.025).
 **Runs on:** host shell as `wanhr`, as §4.15.2
 **Touches:** the two point folders; ten run folders under `evaluations/rate/r125` and `r025`;
