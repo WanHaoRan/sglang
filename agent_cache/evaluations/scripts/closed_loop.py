@@ -19,7 +19,10 @@ the mean of the "lanes" records' live in the window (any run, e.g. a campaign's)
 Requests count by send time. Columns: the requests answered among those sent in the window, X (their count over the
 window's length), the mean TTFT, decode and think over those requests (think is 0 for a session's first request: a
 freed slot passes straight to the next session, so Little's law takes the mean over all requests), the cycle (their
-sum), N / X - (decode + think) beside the measured TTFT, and the median decode time per output token after the first.
+sum), N / X - (decode + think) beside the measured TTFT, the median decode time per output token after the first,
+and the work a request brought: the mean prompt, its uncached part (prompt - cached tokens, what the server
+prefilled) and the request's position in its session (k, 0 for its first). Across caps X counts requests, not work:
+a run whose sessions are further along sends longer prompts (the SWE-bench prompts grow with k).
 """
 import argparse
 import csv
@@ -52,8 +55,8 @@ def complete_points(cell: str, seed: int) -> list:
 
 
 def read_client(path: str) -> tuple:
-    """(answered requests as (t_send, ttft, decode, wait_s, is a session's first, output tokens),
-    lanes as (t, live, in_flight, timers))."""
+    """(answered requests as (t_send, ttft, decode, wait_s, is a session's first, output tokens, prompt tokens,
+    cached tokens, k), lanes as (t, live, in_flight, timers))."""
     reqs, lanes = [], []
     with open(path) as fh:
         for line in fh:
@@ -68,7 +71,8 @@ def read_client(path: str) -> tuple:
                 lanes.append((r["t"], r["live"], r["in_flight"], r["timers"]))
             elif r.get("phase") == "profile" and r.get("ttft") is not None and not r.get("error"):
                 reqs.append((r["t_send"], r["ttft"], (r.get("latency") or r["ttft"]) - r["ttft"], r.get("wait_s") or 0.0,
-                             r.get("stream", 0) == 0 and r.get("k", 0) == 0, r.get("completion_tokens") or 0))
+                             r.get("stream", 0) == 0 and r.get("k", 0) == 0, r.get("completion_tokens") or 0,
+                             r.get("prompt_tokens") or 0, r.get("cached_tokens") or 0, r.get("k", 0)))
     return reqs, lanes
 
 
@@ -88,7 +92,8 @@ def accounting(reqs: list, lanes: list, lo: float, hi: float, n_slots) -> dict:
                 cycle_s=round(ttft + dec + think, 2), little_ttft_s=round(big_n / x - (dec + think), 2),
                 decode_ms_per_token_p50=round(per_tok[len(per_tok) // 2], 1) if per_tok else None,
                 live=round(live, 1), in_flight=round(sum(v[2] for v in ln) / len(ln), 1),
-                timers=round(sum(v[3] for v in ln) / len(ln), 1))
+                timers=round(sum(v[3] for v in ln) / len(ln), 1), prompt_tok=round(sum(r[6] for r in w) / n),
+                uncached_tok=round(sum(r[6] - r[7] for r in w) / n), k_mean=round(sum(r[8] for r in w) / n, 1))
 
 
 def full_slot_window(lanes: list, cap: int, settle: float, duration: float):
@@ -101,12 +106,13 @@ def full_slot_window(lanes: list, cap: int, settle: float, duration: float):
 
 def print_rows(rows: list) -> None:
     print(f"{'method':18s} {'N':>5s} {'window s':>12s} {'requests':>8s} {'X /s':>6s} {'TTFT':>7s} {'decode':>7s} "
-          f"{'think':>6s} {'cycle':>7s} {'N/X-(d+t)':>9s} {'ms/tok':>6s} {'live':>5s} {'in fl':>5s} {'timers':>6s}")
+          f"{'think':>6s} {'cycle':>7s} {'N/X-(d+t)':>9s} {'ms/tok':>6s} {'live':>5s} {'in fl':>5s} {'timers':>6s} "
+          f"{'prompt':>7s} {'uncach':>6s} {'k':>5s}")
     for r in rows:
         print(f"{r['method']:18s} {r['cap']:>5} {r['window_from_s']:5.0f}-{r['window_to_s']:<6.0f} {r['requests']:8d} "
               f"{r['x_per_s']:6.3f} {r['ttft_s']:7.2f} {r['decode_s']:7.2f} {r['think_s']:6.2f} {r['cycle_s']:7.2f} "
               f"{r['little_ttft_s']:9.2f} {r['decode_ms_per_token_p50'] or 0:6.1f} {r['live']:5.1f} {r['in_flight']:5.1f} "
-              f"{r['timers']:6.1f}")
+              f"{r['timers']:6.1f} {r['prompt_tok']:7d} {r['uncached_tok']:6d} {r['k_mean']:5.1f}")
 
 
 def cell_rows(cell: str, seed: int, settle: float) -> list:

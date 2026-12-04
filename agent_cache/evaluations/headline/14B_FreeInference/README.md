@@ -17,14 +17,14 @@ cap 128, seed 0, then stop for the author's review (`EVAL_PLAN.md` §3, §4.1). 
 - **Methods:** `unified` (ours: campaign 46's `unified_load` line on `frozen/engine_main1f68_20261201`, switches
   `evaluations/systems/unified.env`), `sglang_hicache`, `vllm_lmcache`, `continuum_lmcache`, `tokencake` (frozen
   lines, `baselines/FROZEN.md`).
-- **Order:** cap 24, then cap 128 (the author's order); within a point the methods run in an order shuffled with the
-  point's name as seed.
+- **Order:** cap 24, then cap 128 (the author's order), then caps 48 and 96 (see Running); within a point the methods
+  run in an order shuffled with the point's name as seed.
 
 ## Layout
 
 - `points/n<N>_s0/`: settings.env, queue.txt, inputs.sha256 (the trace and scripts pinned at launch), manifest.txt
-  (finished methods), launcher.log, one driver log per method. `n48_s0` and `n96_s0` are written with the same
-  settings but not scheduled.
+  (finished methods), launcher.log, one driver log per method. `n48_s0` and `n96_s0` were added later with the same
+  settings but the cap (see Running).
 - `<method>/n<N>_s0/`: the method's server folder (server.log, run.txt, metrics) with the client's
   `programs_<UTC>_<method>/` inside (client.jsonl, summary.txt).
 - `figures/`: `<point>_ttft_over_time.png`, `.pdf` and `.csv` (`evaluations/scripts/plot_ttft_over_time.py`), and
@@ -41,7 +41,10 @@ cap 128, seed 0, then stop for the author's review (`EVAL_PLAN.md` §3, §4.1). 
   `closed_loop_s0.csv` (`evaluations/scripts/closed_loop.py`).
 - `trace_fidelity_s0.csv`: each finished run checked against the trace (`evaluations/scripts/trace_fidelity.py`). The
   check confirms each session played at most once and each recorded request was sent once, in order, with the trace's
-  prompt and output lengths, and that only the 3 h wall cap ended sessions short. All 19 finished runs pass (measured
+  prompt and output lengths, and that only the 3 h wall cap ended sessions short. All 20 runs pass (measured
+  2026-12-04, rerun after cap 96 ended). One timing caveat: TokenCake's client waits for its two event calls (stall_started, stall_finished)
+  inside each recorded wait. Its waits therefore ran longer than recorded, by a median of 62, 186, 270 and 284 ms at
+  caps 24, 48, 96 and 128 (p99 0.5 to 1.2 s). The other systems' overhead is about 2.5 ms (measured from client.jsonl,
   2026-12-04).
 - `runner.log`: the launcher's output.
 
@@ -101,7 +104,7 @@ cd /home/wanhr/sglang/agent_cache && python3 -B evaluations/scripts/cell_summary
 | n24_s0 | 5 of 5 | 18:31 to 23:12 UTC, 54 to 58 min a method with its boot; every method 72/72 sessions, 4,245 requests, 0 errors (table below) |
 | n128_s0 | 5 of 5 | 23:12 UTC on 2026-12-02 to 14:28 UTC on 2026-12-03, 3 h 3 min a method with its boot; every method ended at the wall cap, 0 errors (table below); the runner then exited (`ALL DONE` in `points/n128_s0/launcher.log`) |
 | n48_s0 | 5 of 5 | 16:41 UTC on 2026-12-03 to 01:29 UTC on 2026-12-04 (order: `vllm_lmcache`, `continuum_lmcache`, `tokencake`, `unified`, `sglang_hicache`), 1 h 6 min (`unified`) to 2 h 26 min (`sglang_hicache`) a method with its boot; every method 144/144 sessions, 7,957 requests, 0 errors (table below); settings and method lines as caps 24 and 128 but the cap, and the same pinned trace and scripts (`inputs.sha256` equal to `n24_s0`'s) |
-| n96_s0 | 0 of 5, running | launched 02:55 UTC on 2026-12-04 at the author's request, after the hold of 2026-12-03 (see Running); order: `sglang_hicache`, `tokencake`, `vllm_lmcache`, `continuum_lmcache`, `unified`; 288 sessions, 16,568 requests; `inputs.sha256` equal to `n128_s0`'s; expected end about 18:00 UTC on 2026-12-04 (estimate: about 3 h 4 min a method, as at cap 128, less if a method finishes its 288 sessions before the wall cap) |
+| n96_s0 | 5 of 5 | 02:55 to 17:44 UTC on 2026-12-04, at the author's request after the hold of 2026-12-03 (see Running); order: `sglang_hicache`, `tokencake`, `vllm_lmcache`, `continuum_lmcache`, `unified`; 3 h 3 to 3 h 4 min a method with its boot for the three that ended at the wall cap, 2 h 47 min (`continuum_lmcache`) and 2 h 53 min (`unified`) for the two that finished all 288 sessions (16,568 requests); 0 errors (table below); `inputs.sha256` equal to `n128_s0`'s and unchanged at the end; the runner then exited (`ALL DONE` in `points/n96_s0/launcher.log`) |
 
 ### Cap 24 (measured, `points/n24_s0/cell_summary.csv`)
 
@@ -190,6 +193,107 @@ Figures (drawn 2026-12-04): `figures/n48_s0_ttft_over_time.png`, five `figures/n
 `figures/n48_s0_compare.png`, whose ECDFs need no cut here since every method answered all 7,957 requests;
 `figures/ttft_vs_cap_s0.png` and `figures/queue_vs_cap_s0.png` now hold caps 24, 48 and 128.
 
+### Cap 96 (measured, `points/n96_s0/cell_summary.csv`)
+
+TTFT in seconds over every request answered, counted as at cap 128 (next section). A cut session was between requests
+when the wall cap came. A request unfinished at the stop has no record: 40 such requests had their first token (18,
+20 and 2 for `sglang_hicache`, `tokencake` and `vllm_lmcache`), and counting them would move a mean by at most 0.15 s.
+The steady third is sessions 96 to 191 in arrival order. Slot wait covers the finished and cut sessions only, so it
+does not compare the methods that hit the wall cap.
+
+| Method | Sessions finished / cut / started, of 288 | Requests (skipped) | Mean | p50 | p90 | p99 | Steady third (requests) | Cached share | Slot wait, mean / max |
+|---|---|---|---|---|---|---|---|---|---|
+| `continuum_lmcache` | 288 / 0 / 288 | 16,568 (0) | 31.53 | 1.022 | 14.77 | 1,420.78 | 41.75 (5,503) | 0.974 | 1,906 / 6,091 s |
+| `unified` | 288 / 0 / 288 | 16,568 (0) | 32.16 | 2.576 | 106.17 | 129.34 | 35.71 (5,503) | 0.903 | 1,509 / 5,770 s |
+| `tokencake` | 150 / 17 / 246 | 10,683 (543) | 68.63 | 50.17 | 164.31 | 231.88 | 73.87 (4,407) | 0.408 | 1,803 / 10,340 s |
+| `vllm_lmcache` | 166 / 26 / 261 | 11,047 (887) | 84.36 | 95.02 | 163.12 | 186.36 | 102.25 (4,479) | 0.966 | 1,780 / 10,228 s |
+| `sglang_hicache` | 119 / 18 / 215 | 8,725 (724) | 86.36 | 99.98 | 143.63 | 162.65 | 113.12 (3,513) | 0.205 | 1,058 / 8,572 s |
+
+A session's first request against the rest, TTFT in seconds from the client records (measured 2026-12-04; medians as
+the figure's footnote, `cell_summary.py`'s percentile):
+
+| Method | First requests: n, mean, p50, max | Later requests: n, mean, p50, p99 |
+|---|---|---|
+| `continuum_lmcache` | 288, 1,214.8, 1,509.4, 2,224.0 | 16,280, 10.59, 0.99, 229.7 |
+| `unified` | 288, 16.32, 0.87, 122.3 | 16,280, 32.44, 2.60, 129.4 |
+| `tokencake` | 246, 2.99, 0.53, 248.4 | 10,437, 70.18, 52.75, 232.5 |
+| `vllm_lmcache` | 261, 38.13, 33.39, 190.3 | 10,786, 85.48, 99.23, 186.5 |
+| `sglang_hicache` | 215, 51.51, 14.93, 166.6 | 8,510, 87.24, 100.58, 162.7 |
+
+Per method, in run order (times UTC on 2026-12-04):
+- `sglang_hicache` (02:55 to 05:58, client 02:57:32, no error line): it ended at the wall cap with 119 sessions
+  finished of 215 started. Its cached share was 0.205 (0.171 at cap 128). Of its own answered returning requests, 73%
+  recomputed most of their prefix (`figures/n96_s0_compare.png`, tier panel).
+- `tokencake` (05:58 to 09:02, client 06:01:15, 0 client errors): it ended at the wall cap with 150 sessions finished
+  of 246 started. With no SSD tier its cached share was 0.408 (0.347 at cap 128). Its first requests have the lowest
+  median, 0.53 s. Its server log's errors are the one empty `POST /v1/tokencake/events` at the client's start, as at
+  every cap. The server also answered 13 of the client's event posts with HTTP 404 (`notify_error` records). No
+  request failed.
+- `vllm_lmcache` (09:02 to 12:04, client 09:03:50, no error line in the vLLM or LMCache log): it ended at the wall cap
+  with 166 sessions finished of 261 started. As at cap 128, reading from the SSD set its pace. Of the tokens LMCache
+  found, 92% were on disk (153.4 M against 12.5 M in host memory). It loaded 517,304 chunks of 256 tokens from disk:
+  21.7 TB at 160 KiB a token, 2.0 GB/s over the 3 h client (derived; 516,123 chunks at cap 128). Its disk store ended
+  at 977 GB (the launcher's `du`).
+- `continuum_lmcache` (12:04 to 14:51, client 12:06:45, no error line): it finished all 288 sessions after 164.8 min
+  of client time. Its scheduler again served admitted sessions first. The first 96 first requests were answered at a
+  median 0.19 s. Every later session's first request waited 1,038 s or more (1,625 s at the median). First requests,
+  1.7% of its requests, carry 67% of its TTFT (78% at cap 128). Its later requests have the lowest median, 0.99 s.
+  Its disk store ended at 1.7 TB (the launcher's `du`).
+- `unified` (14:51 to 17:44, client 14:54:08, no error line): it finished all 288 sessions after 170.2 min of client
+  time.
+  - *Where prompt tokens came from* (client summary; cap 128 in brackets): 28.0% from the GPU pool (23%), 43.7% from
+    host memory (30%), 18.7% from the SSD (22%), and 9.7% recomputed (25%).
+  - *SSD reads refused host room:* 10,822 of its 17,726 SSD read dispatches (61%). None were refused in the first 10
+    minutes, then 59 to 73% in each 10-minute bin from minute 30 to 120 (`KNEE.md` §3). Cap 48 refused none of
+    1,157; cap 128 refused 80%.
+  - *SSD traffic:* it read 94.6 M tokens from the SSD (15.5 TB, 1.52 GB/s over the client) and wrote 26.3 M (4.3 TB,
+    0.42 GB/s). Source: `figures/n96_s0_compare.csv` (s2h and h2s tokens), derived at 160 KiB a token.
+  - *Two-speed TTFT:* 65% of its later requests took under 10 s and 31% took 60 s or more. The slow ones recomputed
+    ten times as many tokens (6,366 against 638 a request) and followed longer think gaps (5.3 against 1.5 s). Why
+    is not examined yet. The same split makes its 5-minute median jump in the figure, from 0.4 to 7.4 s in most bins
+    to 15 to 103 s in six.
+
+Reading cap 96: the cap is about 3.7 times this cell's knee. Every method queues: queuing delay is 97.8 to 99.8% of
+each mean TTFT.
+- **Only two methods finished.** `continuum_lmcache` and `unified` finished all 288 sessions before the wall cap. The
+  other three ended at it with 119 to 166 finished.
+- **`unified` and `continuum_lmcache` tie on mean TTFT** (32.16 and 31.53 s over the same 16,568 requests), but they
+  share the wait differently. `continuum_lmcache` has the lower median (1.02 against 2.58 s) and p90 (14.8 against
+  106.2 s). `unified` has the lower p99 (129 against 1,421 s) and steady third (35.7 against 41.8 s). As at caps 48
+  and 128, `continuum_lmcache`'s first requests carry its wait.
+- **Among the three that hit the wall cap,** `tokencake` has the lowest mean (68.6 s), then `vllm_lmcache` (84.4 s)
+  and `sglang_hicache` (86.4 s).
+- **Throughput fell after half an hour.** In minutes 7 to 30 `unified` served 2.81 requests a second and its mean
+  TTFT followed `KNEE.md`'s ceiling line. After that it served 1.45 a second, as SSD reads began to be refused host
+  room. Cap 128 fell the same way. Each baseline that ended at the wall cap answered 2 to 6% fewer requests a second
+  than at cap 128, because its sessions got further and sent longer prompts; its prompt tokens a second held
+  (`KNEE.md` §3, §4).
+
+Sessions timed from their arrival (`points/n96_s0/session_summary.csv`, measured 2026-12-04). All 288 sessions arrive
+within 430 s. A session with no first reply, or not finished, by the client's stop counts as later than every observed
+one; "past stop" means over half of the group was.
+
+| Method | First reply from arrival, p50 (all 288) | Same, sessions 97 to 288 | Sessions finished in 3 h | Finished from arrival, p50 (all 288) | Finished within 1 h / 2 h of arrival | Later-request TTFT p50 |
+|---|---|---|---|---|---|---|
+| `unified` | 613 s | 2,036 s (all 192 replied) | 288 | 4,024 s | 136 / 229 | 2.6 s |
+| `continuum_lmcache` | 2,688 s | 4,208 s (all 192 replied) | 288 | 4,557 s | 116 / 226 | 1.0 s |
+| `vllm_lmcache` | 1,484 s | 5,113 s (165) | 166 | 9,275 s | 74 / 116 | 99.2 s |
+| `tokencake` | 1,739 s | 5,855 s (150) | 150 | 9,563 s | 71 / 111 | 52.7 s |
+| `sglang_hicache` | 2,146 s | 7,453 s (119) | 119 | past stop | 63 / 93 | 101 s |
+
+At cap 96 the two views agree on `unified`. It gives sessions their first reply soonest: median 10 min from arrival,
+against 25 to 45 min for the others. It also finishes them soonest: median 67 min, against 76 min for
+`continuum_lmcache` and over 2.5 h for the other three.
+
+Figures (drawn 2026-12-04):
+- `figures/n96_s0_ttft_over_time.png`. In 5-minute bins of send time from minute 10 to 150, `unified`'s mean is below
+  those of the three methods that hit the wall cap in 27 of 28 bins (all but minutes 50 to 55). `continuum_lmcache`'s
+  p99 is 902 to 2,149 s until minute 110 and 605 s or less after that.
+- Five `figures/n96_s0_timeline_<method>.png`.
+- `figures/n96_s0_compare.png`. Its ECDFs take the 7,836 requests every method answered before minute 152 (202
+  first, 7,634 returning).
+- `figures/ttft_vs_cap_s0.png` and `figures/queue_vs_cap_s0.png` now hold all four caps.
+
 ### Cap 128 (measured, `points/n128_s0/cell_summary.csv`)
 
 TTFT in seconds over every request answered. Every method ended at the 3 h wall cap. A session is finished when all
@@ -252,10 +356,12 @@ finishes the most sessions, sooner (median 103 min from arrival against 133 min 
 sessions their first reply soonest and advances each one more slowly. At cap 24 the views agree: `unified` has the
 lowest median first reply (240 s; the others 244 to 269 s) and session completion (743 s; the others 766 to 895 s).
 
-Queuing delay (`figures/queue_vs_cap_s0.png` and `.csv`, measured 2026-12-03, cap 48 added 2026-12-04): each server's
-own time from a request entering its waiting queue to its first forward pass, over the requests the client answered.
-At cap 128 it is 98.6 to 99.8% of every method's mean TTFT (means 56.2 s `continuum_lmcache`, 69.8 `unified`, 92.8
-`tokencake`, 109.8 `vllm_lmcache`, 112.5 `sglang_hicache`); at cap 48 it is 93.9 to 98.9% (means 5.14 s `unified`,
+Queuing delay (`figures/queue_vs_cap_s0.png` and `.csv`, measured 2026-12-03, caps 48 and 96 added 2026-12-04): each
+server's own time from a request entering its waiting queue to its first forward pass, over the requests the client
+answered. At cap 128 it is 98.6 to 99.8% of every method's mean TTFT (means 56.2 s `continuum_lmcache`, 69.8 `unified`,
+92.8 `tokencake`, 109.8 `vllm_lmcache`, 112.5 `sglang_hicache`); at cap 96 it is 97.8 to 99.8% (means 30.8 s
+`continuum_lmcache`, 31.7 `unified`, 67.3 `tokencake`, 84.2 `vllm_lmcache`, 84.7 `sglang_hicache`); at cap 48 it is
+93.9 to 98.9% (means 5.14 s `unified`,
 8.90 `continuum_lmcache`, 16.05 `tokencake`, 18.05 `vllm_lmcache`, 21.03 `sglang_hicache`); at cap 24 it is 40 to 67%
 (0.10 to 0.39 s). SGLang logs it per request (ReqTimeStats) and Continuum in `scheduler_timestamps`; `vllm_lmcache`
 and `tokencake` have only vLLM's end-of-run histogram, exact for the mean but not for percentiles, so their medians
@@ -411,6 +517,15 @@ N = 128 (D6). Cap 128 raises three questions for that review:
 
 Open with the author after cap 48 (2026-12-04): the author chose to run cap 96 (launched 02:55 UTC) and to decide
 later what to do with it; still open are a change of grid (caps 16, 24, 32 and 48 suggested above, with 128 as an
-overload point), seeds 1 and 2, and the refused-read fix, which matters only at cap 128. Caps 48 and 128 answer the
-review's last two questions: the knee is near 26 sessions (24 to 28, `KNEE.md`; cap 24 sits just below it), and at
-caps 48 and 128 queuing delay is 94 to 99.8% of every method's mean TTFT.
+overload point), seeds 1 and 2, and the refused-read fix. Caps 48 and 128 answer the review's last two questions: the
+knee is near 26 sessions (24 to 28, `KNEE.md`; cap 24 sits just below it), and at caps 48 and 128 queuing delay is 94
+to 99.8% of every method's mean TTFT.
+
+Open with the author after cap 96 (it ended 17:44 UTC on 2026-12-04):
+- **What to do with cap 96.** The author chose at launch to decide this once it ended. `unified` and
+  `continuum_lmcache` finished all 288 sessions and tie on mean TTFT (32.2 and 31.5 s); the other three ended at the
+  wall cap.
+- **The refused-read fix matters at cap 96 too.** It was thought to matter only at cap 128. At cap 96, 61% of
+  `unified`'s SSD read dispatches were refused host room, and its throughput halved from minute 30 (`KNEE.md` §3).
+- **Still open:** the grid change, and seeds 1 and 2.
+- **Not yet explained:** `unified`'s two-speed TTFT at cap 96 (65% of later requests under 10 s, 31% at 60 s or more).

@@ -40,7 +40,8 @@ the same tree at `/sgl-workspace/sglang/agent_cache/`.
     points (§2.6).
   - `trace_fidelity.py`: checks that each finished run followed its trace strictly: no session added, repeated, split
     or started mid-way, and each recorded request sent once, in order, with the trace's lengths (§2.6).
-  - `closed_loop.py`: a cell's closed-loop accounting while every slot is in use, behind the cell's `KNEE.md`.
+  - `closed_loop.py`: a cell's closed-loop accounting while every slot is in use, behind the cell's `KNEE.md`, with
+    the work a request brought (mean prompt, uncached tokens, position k in its session) to compare caps.
   - `trace_profile.py`, `knees_c30.py`: planning profiles (`EVAL_PLAN.md` §3).
 - `checks/<model>/`: check-boot logs, `summary.txt`, `rope/` probes.
 - `columns/<column>.md`: how each column trace was converted (written with its converter).
@@ -270,7 +271,7 @@ cd /home/wanhr/sglang/agent_cache && python3 -B evaluations/scripts/trace_fideli
 - only the wall cap ended sessions short.
 
 FAIL names the first failures (exit 1); RUNNING (a run still going) checks only its requests so far. About 6 s for a
-cell. Measured 2026-12-04: all 19 finished runs of `headline/14B_FreeInference` pass. Since 2026-12-04 the author's
+cell. Measured 2026-12-04: all 20 runs of `headline/14B_FreeInference` pass (caps 24, 48, 96 and 128). Since 2026-12-04 the author's
 rule is that the replay follows the trace strictly, with no appended or shrunk sessions. The author kept the 3 h wall
 cap the same day: sessions still running at the cap stop there.
 
@@ -308,7 +309,7 @@ returning)` for the pilot's cap 128 (measured 2026-12-03), and `cut: none` when 
 # host: mean, median and 99th-percentile TTFT by cap over the cell's finished points, drawn in the container
 docker exec -u "$(id -u):$(id -g)" -e MPLCONFIGDIR=/tmp/mpl sglang_hicache python3 -B /sgl-workspace/sglang/agent_cache/evaluations/scripts/plot_ttft_vs_cap.py evaluations/headline/14B_FreeInference
 ```
--> `caps [24, 128]; wrote .../figures/ttft_vs_cap_s0.png, .pdf and .csv` (2026-12-03); a point joins once every
+-> `caps [24, 48, 96, 128]; wrote .../figures/ttft_vs_cap_s0.png, .pdf and .csv` (2026-12-04); a point joins once every
 method of its queue is in its manifest. No footnote (the author's choice): the CSV has the mean, median, 95th and 99th
 percentiles, the requests answered and the first requests' count and median, for each method and cap. At cap 128
 Continuum's first requests, 2.1% of its requests, lie above its 95th percentile and set its 99th.
@@ -317,8 +318,8 @@ Continuum's first requests, 2.1% of its requests, lie above its 95th percentile 
 # host: mean, median and 99th-percentile queuing delay by cap, drawn in the container as the host user
 docker exec -u "$(id -u):$(id -g)" -e MPLCONFIGDIR=/tmp/mpl sglang_hicache python3 -B /sgl-workspace/sglang/agent_cache/evaluations/scripts/plot_queue_vs_cap.py evaluations/headline/14B_FreeInference
 ```
--> `caps [24, 128]; ranges for ['tokencake', 'vllm_lmcache']; wrote .../figures/queue_vs_cap_s0.png, .pdf and .csv`
-(2026-12-03). SGLang's queue time comes from ReqTimeStats in server.log, Continuum's from `scheduler_timestamps`, the
+-> `caps [24, 48, 96, 128]; ranges for ['tokencake', 'vllm_lmcache']; wrote .../figures/queue_vs_cap_s0.png, .pdf and .csv`
+(2026-12-04). SGLang's queue time comes from ReqTimeStats in server.log, Continuum's from `scheduler_timestamps`, the
 other vLLM-based servers' from vLLM's request_queue_time histogram in `metrics_end_vllm.txt` (its mean exact; its
 percentiles as ranges, since interpolating within its buckets missed by up to 85 times on the servers with per-request
 times). A `STOP` that a histogram's count differs from the client's answered requests means another population.
