@@ -84,14 +84,18 @@ def first_and_later(path: str) -> tuple:
 
 
 def last_start_s(path: str, k: int):
-    """When the run's last session started, if all K ended before the client stopped (each wrote a play record); else
-    None (the slots may have stayed full to the end)."""
-    starts = []
+    """When the run's last session started, if all K started (each wrote a play record) and the last one waited for a
+    slot; else None (the slots may have stayed full to the end, or never filled, as at a low arrival rate)."""
+    plays = []
     for line in open(path):
         d = json.loads(line)
         if d.get("kind") == "play" and d.get("start") is not None:
-            starts.append(d["start"])
-    return max(starts) if k and len(starts) >= k else None
+            plays.append(d)
+    if not k or len(plays) < k:
+        return None
+    last = max(plays, key=lambda d: d["start"])
+    # Arbitrary: a session that finds a free slot starts within milliseconds (client bookkeeping).
+    return last["start"] if last["start"] - last["arrival_s"] > 1.0 else None
 
 
 def bins_of(reqs: list, bin_s: int) -> dict:
@@ -124,6 +128,28 @@ def log_axis(ax, values: list) -> None:
     ax.set_yticks(ticks)
     ax.set_yticklabels([f"{t:g}" for t in ticks])
     ax.yaxis.set_minor_locator(NullLocator())
+
+
+def clear_labels(fig, ax, pad: float = 0.03) -> None:
+    """Raise a linear panel's top until the labels at its top clear its lines. An open-loop run's rate stays high to the
+    end, under the last-bin label; a closed loop's has fallen there, and its panel keeps its limits."""
+    r = fig.canvas.get_renderer()
+    lo, top = ax.get_ylim()
+    x_lo, x_hi = ax.get_xlim()
+    need = top
+    for t in ax.texts:
+        bb = t.get_window_extent(r).transformed(ax.transAxes.inverted())
+        a, b = x_lo + bb.x0 * (x_hi - x_lo), x_lo + bb.x1 * (x_hi - x_lo)
+        ys = []
+        for ln in ax.get_lines():   # the points under the label, and each line where it enters and leaves the label
+            pts = list(zip(ln.get_xdata(), ln.get_ydata()))
+            ys += [y for x, y in pts if a <= x <= b]
+            for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+                ys += [y0 + (y1 - y0) * (e - x0) / (x1 - x0) for e in (a, b) if x0 < e < x1]
+        if ys and max(ys) > lo + (bb.y0 - pad) * (top - lo):
+            need = max(need, lo + (max(ys) - lo) / (bb.y0 - pad))
+    if need > top:
+        ax.set_ylim(lo, need)
 
 
 def fits(fig, artist, right: float = 0.985) -> bool:
@@ -283,7 +309,7 @@ def main() -> int:
             ax.set_ylim(bottom=0)
         else:
             log_axis(ax, values)
-    rate = axes[-1]   # the bands are labelled in the rate panel, whose top is clear of the lines there
+    rate = axes[-1]   # the bands are labelled in the rate panel, its top raised later to clear the lines
     if len(starts) == len(methods):
         rate.text((min(starts) + max(starts)) / 120, 0.97, "last sessions start", transform=rate.get_xaxis_transform(),
                   ha="center", va="top", fontsize=8.5, color=jv.INK2)
@@ -298,9 +324,10 @@ def main() -> int:
     trace = os.path.basename(s["TRACE"]).split(".")[0]
     bench = BENCHMARKS.get(trace, trace)
     header(fig, axes[0], [f"{model}, {bench}, at most {n} sessions at once: TTFT over the run",
-                          f"{model}, {bench}, {n} sessions at once: TTFT over the run"], x=0.085)
+                          f"{model}, {bench}, {n} session slots: TTFT over the run"], x=0.085)
     lines = footnote(fig, 0.085, paragraphs_of(s, prof, methods, whole, tier, last, split))
     fig.subplots_adjust(top=0.878, bottom=0.07 + 0.0148 * lines, left=0.085, right=0.97, hspace=0.42)
+    clear_labels(fig, rate)
 
     out = os.path.join(os.path.dirname(os.path.dirname(os.path.normpath(pd))), "figures")
     os.makedirs(out, exist_ok=True)
