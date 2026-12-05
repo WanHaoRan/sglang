@@ -107,9 +107,9 @@ setsid nohup bash /home/wanhr/sglang/agent_cache/baselines/common/run_baselines.
 | 11 | 0.125 | `vllm_lmcache` | done 12:05 UTC, 6,532 requests, 0 errors, `trace_fidelity.py` PASS (147 of 461 started, 100 full, 47 cut by the wall cap; the server's 6,532 requests = the client's); window 900-3000 s: 1.42 requests a second (offered 7.34), mean TTFT 26.9 s, p50 26.9, p95 56.6, p99 62.2, 259 output tokens a second; all 48 slots in use from 540 s to the wall cap; of the 256 sessions arriving in the window 234 never started, median wait for a slot at least 1,653 s; 245 sessions waiting at 3,000 s. Uncached prompt tokens stay at 560 to 910 a request (five-minute TTFT 23 to 30 s, decode 3.3 to 5.0 s). Minutes 30-50, slots full: 1.43 requests a second, mean TTFT 26.8 s (its cap-48 closed loop: 1.48, 25.1 s), 3% below. The same minutes at 0.075 gave 1.73: there they were 12 to 32 minutes after the slots filled, here 21 to 41, so this run is nearer its closed loop |
 | 12 | 0.125 | `tokencake` | done 13:08 UTC, 5,280 requests, 0 errors, `trace_fidelity.py` PASS (131 of 461 started, 83 full, 48 cut by the wall cap; the server's 5,280 requests = the client's); window 900-3000 s: 1.11 requests a second (offered 7.34), mean TTFT 21.0 s, p50 16.9, p95 51.5, p99 84.5, 210 output tokens a second; all 48 slots in use from 540 s to the wall cap; of the 256 sessions arriving in the window 250 never started, median wait for a slot at least 1,653 s; 268 sessions waiting at 3,000 s. Five-minute rates fall from 3.41 (minutes 5-10) to 1.04 by minutes 20-25 and stay at 0.92 to 1.21, as the uncached prompt tokens a request climb from about 1,400 to 5,500-10,000 (five-minute TTFT 14 to 27 s, decode 15 to 21 s). Minutes 30-50, slots full: 0.99 requests a second, mean TTFT 24.3 s (its cap-48 closed loop: 1.09, 21.5 s), 9% below; the same minutes at 0.075, sooner after its slots filled, gave 1.05 |
 | 13 | 0.125 | `sglang_hicache` | done 14:11 UTC, 4,870 requests, 0 errors, `trace_fidelity.py` PASS (120 of 461 started, 73 full, 47 cut by the wall cap); window 900-3000 s: 0.78 requests a second (offered 7.34), mean TTFT 34.0 s, p50 31.1, p95 57.0, p99 65.9, 156 output tokens a second; all 48 slots in use from 540 s to the wall cap; none of the 256 sessions arriving in the window started, median wait for a slot at least 1,653 s; 275 sessions waiting at 3,000 s. The cliff of 0.075 again: five-minute rates fall from 4.15 (minutes 5-10) to 1.78, then 0.88 (minutes 15-20), and stay at 0.61 to 1.01 to minute 50, as the uncached prompt tokens a request climb from about 690 to 10,700-16,400; minutes 50-60 recover to 0.97 and 1.14 as they fall to 9,400 and 7,800. Minutes 30-50, slots full: 0.72 requests a second, mean TTFT 37.1 s (its cap-48 closed loop: 0.89, 29.9 s), 20% below; the same minutes at 0.075, sooner after its slots filled, gave 1.01 |
-| 14 | 0.025 | `vllm_lmcache` | launched 14:11 UTC |
-| 15 | 0.025 | `sglang_hicache` | queued |
-| 16 | 0.025 | `tokencake` | queued |
+| 14 | 0.025 | `vllm_lmcache` | done 15:13 UTC, 5,143 requests, 0 errors, `trace_fidelity.py` PASS (99 started, 84 full, 15 cut by the wall cap; the server's 5,143 requests = the client's); window 900-3000 s: 1.52 requests a second (offered 1.51), mean TTFT 0.148 s, p50 0.125, p95 0.282, p99 0.499, 282 output tokens a second; 6 to 17 sessions in service from minute 15 (five-minute means), never 48, and no session waited for a slot. Minutes 30-50: 1.39 requests a second, mean TTFT 0.144 s. Keeps up, as `unified` (mean 0.097 s, p99 0.43) and `continuum_lmcache` (0.111 s, 0.45) did at this rate: 0.05 s slower on the mean (its cap-48 closed loop: 1.48 requests a second, 25.1 s) |
+| 15 | 0.025 | `sglang_hicache` | done 16:15 UTC, 5,147 requests, 0 errors, `trace_fidelity.py` PASS (99 started, 84 full, 15 cut by the wall cap); window 900-3000 s: 1.52 requests a second (offered 1.51), mean TTFT 0.103 s, p50 0.080, p95 0.237, p99 0.458, 282 output tokens a second; 6 to 17 sessions in service from minute 15 (five-minute means), never 48, and no session waited for a slot. Minutes 30-50: 1.39 requests a second, mean TTFT 0.100 s. Keeps up and ties `unified` (0.097 s, p99 0.43) |
+| 16 | 0.025 | `tokencake` | done 17:18 UTC, 5,126 requests, 0 errors, `trace_fidelity.py` PASS (99 started, 84 full, 15 cut by the wall cap; the server's 5,126 requests = the client's); window 900-3000 s: 1.51 requests a second (offered 1.51), mean TTFT 0.131 s, p50 0.113, p95 0.258, p99 0.410, 282 output tokens a second; 6 to 17 sessions in service from minute 15 (five-minute means), never 48, and no session waited for a slot. Minutes 30-50: 1.39 requests a second, mean TTFT 0.132 s. Keeps up: 0.03 s above `unified` on the mean, and the lowest p99 of the five (`unified` 0.427) |
 
 ### Stage 1 (§4.15.2): all ten runs done 11:04 UTC
 
@@ -183,6 +183,88 @@ the other three.
 
 Figures (drawn 14:13 UTC, as stage 1's): `r125/14B_FreeInference/figures/` redrawn with all five methods, replacing
 the pilot's two-method files.
+
+### 0.025: all five methods done 17:18 UTC
+
+Every run had 0 errors and passes `trace_fidelity.py` (99 started, 84 full, 15 cut by the wall cap). Window 900-3000 s
+(`plot_rate_sweep.py`; offered 1.51 requests a second): every method answers 1.51 to 1.52 a second, no method had all
+48 slots in use, and no session waited for a slot.
+
+| Method | Mean TTFT s | p50 s | p95 s | p99 s |
+|---|---|---|---|---|
+| `unified` | 0.097 | 0.070 | 0.230 | 0.427 |
+| `sglang_hicache` | 0.103 | 0.080 | 0.237 | 0.458 |
+| `continuum_lmcache` | 0.111 | 0.086 | 0.252 | 0.452 |
+| `tokencake` | 0.131 | 0.113 | 0.258 | 0.410 |
+| `vllm_lmcache` | 0.148 | 0.125 | 0.282 | 0.499 |
+
+All five keep up, within 0.051 s of each other on the mean and 0.09 s on p99: the pilot's tie at this rate holds for
+the three baselines added. In `n48_s0_compare.png`'s prefix bars (whole run) 99% of every method's returning turns
+found a cached prefix (558 to 582 uncached prompt tokens a returning turn).
+
+Figures (drawn 17:20 UTC, as stage 1's): `r025/14B_FreeInference/figures/` redrawn with all five methods, replacing
+the pilot's two-method files.
+
+§4.15.4's per-rate tables (17:21 UTC, host, CPU only) for 0.025, 0.050, 0.075 and 0.125: `cell_summary.csv` and
+`session_summary.csv` in each point folder, `trace_fidelity_s0.csv` in each rate folder. All 20 runs pass: 0 errors,
+no `NOT CLEAN` or `CHECK` line, `PASS` on every `trace_fidelity.py` row, and the expected `WALL CAP` line at each rate.
+
+## 0.100, added 2026-12-05 at the author's request
+
+The author asked at 15:30 UTC (10:30 AM ET) to add the rate 0.1 to the queue. The running runner's list of points is
+fixed at its launch (it re-reads each point's `queue.txt`, not the list), so 0.100 is a fifth point whose runner a
+waiter starts when the 16 runs end. EVAL_PLAN.md §4.15 still lists four rates; the merge is staged, so the fifth is
+recorded here.
+
+What was written and checked (host, CPU only, 15:31-15:32 UTC):
+- `r100` by §4.15.1's block with `100:372` (`make_cell.py ... --study rate/r100 --sessions 372 --wall-s 3600`, then
+  `RATE=0.100`). K = 372 is the count of the client's seeded arrivals before 3,600 s
+  (`rate_sweep_estimate.arrival_times`, which gives 99, 186, 276 and 461 at the other four rates); 208 of them arrive
+  in the window 900-3000 s (0.099 a second). The seeded method order: `vllm_lmcache`, `tokencake`, `unified`,
+  `continuum_lmcache`, `sglang_hicache`.
+- §4.15.1's check block: `RATE=0.100 CAP=48 DURATION=3600 SEED=0`, `--trees,372`, 5 methods. Against `r075`,
+  `settings.env` differs only in `RATE` and `RUNS` (and its comment lines), and every queue line only in `--trees`.
+- The four points' `inputs.sha256` verify at 15:32 UTC, so `r100`'s, written at its launch, lists the same trace and
+  scripts. GPU unit unchanged (`GPU-dfe98332-...`).
+
+```bash
+# host: the waiter (pid 776601, started 15:32:46 UTC): when the runner of the 16 runs (pid 648146) ends with ALL DONE
+# in r025's launcher.log, it becomes the runner of 0.100's five; otherwise it prints why and launches nothing
+R=/home/wanhr/sglang/agent_cache/evaluations/rate; setsid nohup bash -c 'R=/home/wanhr/sglang/agent_cache/evaluations/rate
+while kill -0 648146 2>/dev/null; do sleep 15; done
+if tail -n 1 $R/r025/14B_FreeInference/points/n48_s0/launcher.log | grep -q "^ALL DONE 2026-12-05"; then
+  echo "r100 chain: pid 648146 ended with ALL DONE; launching r100 at $(date -u +%FT%TZ)"
+  exec bash /home/wanhr/sglang/agent_cache/baselines/common/run_baselines.sh $R/r100/14B_FreeInference/points/n48_s0
+fi
+echo "r100 chain: pid 648146 ended without ALL DONE at $(date -u +%FT%TZ); r100 not launched"' >> $R/runner.log 2>&1 < /dev/null &
+```
+-> prints nothing; `runner.log` gets the `r100 chain:` line, then the runner's lines.
+
+After a preemption: delete the interrupted method's run folder, driver log and launcher.log lines, note it below, then
+relaunch. Before the 16 runs are done, that is the launch command of "The rest of the sweep" with
+`$R/r100/14B_FreeInference/points/n48_s0` appended as a fifth folder (finished methods are skipped); after, this:
+
+```bash
+# host: relaunch 0.100's runner alone (r025's launcher.log already ends with ALL DONE)
+R=/home/wanhr/sglang/agent_cache/evaluations/rate
+setsid nohup bash /home/wanhr/sglang/agent_cache/baselines/common/run_baselines.sh \
+  $R/r100/14B_FreeInference/points/n48_s0 >> $R/runner.log 2>&1 < /dev/null &
+```
+
+Expected (estimate, 63 min a run): the 16 runs end near 17:20 UTC, 0.100's five near 22:40 UTC (5:40 PM ET).
+
+The chain worked: the 16 runs ended with `ALL DONE` at 17:18:18 UTC, the waiter wrote `r100 chain: pid 648146 ended
+with ALL DONE; launching r100 at 2026-12-05T17:18:32Z` to `runner.log` and became the runner (pid 776601, now in
+`results/.run_baselines.pid`), and `r100`'s `inputs.sha256`, written at that launch, equals `r025`'s (26 lines). The
+first launch line shows `RATE=0.100 CAP=48 ... DURATION=3600 ... SEED=0` and `--trees 372`.
+
+| # | Rate | Method | Status |
+|---|---|---|---|
+| 17 | 0.100 | `vllm_lmcache` | done 18:21 UTC, 6,622 requests, 0 errors, `trace_fidelity.py` PASS (150 of 372 started, 102 full, 48 cut by the wall cap; the server's 6,622 requests = the client's); window 900-3000 s: 1.52 requests a second (offered 5.89), mean TTFT 24.4 s, p50 22.0, p95 54.4, p99 61.0, 277 output tokens a second; all 48 slots in use from 720 s to the wall cap; of the 208 sessions arriving in the window 157 never started, median wait for a slot at least 1,395 s; 169 sessions waiting at 3,000 s. Uncached prompt tokens stay at 580 to 770 a request. Minutes 30-50, slots full: 1.51 requests a second, mean TTFT 24.8 s (its cap-48 closed loop: 1.48, 25.1 s), 2% above. Window values fall between its 0.075 run (1.78, 19.1 s) and its 0.125 run (1.42, 26.9 s) |
+| 18 | 0.100 | `tokencake` | done 19:24 UTC, 5,358 requests, 0 errors, `trace_fidelity.py` PASS (131 of 372 started, 84 full, 47 cut by the wall cap; the server's 5,358 requests = the client's, so its one retried request reached the server once); window 900-3000 s: 1.11 requests a second (offered 5.89), mean TTFT 20.7 s, p50 16.5, p95 54.3, p99 79.8, 212 output tokens a second; all 48 slots in use from 660 s to the wall cap; of the 208 sessions arriving in the window 176 never started, median wait for a slot at least 1,641 s; 194 sessions waiting at 3,000 s. Five-minute rates fall from 3.52 (minutes 5-10) to 1.55 (minutes 15-20) and stay at 0.90 to 0.99 in minutes 30-55, as the uncached prompt tokens a request climb from about 900 to 9,000-10,600. Minutes 30-50, slots full: 0.94 requests a second, mean TTFT 25.6 s (its cap-48 closed loop: 1.09, 21.5 s), 14% below. The window's 1.11 a second equals its 0.125 run's |
+| 19 | 0.100 | `unified` | launched 19:24 UTC |
+| 20 | 0.100 | `continuum_lmcache` | queued |
+| 21 | 0.100 | `sglang_hicache` | queued |
 
 ## The sweep's table and figures (§4.15.4)
 
