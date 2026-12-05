@@ -6,12 +6,16 @@ Per-request TTFT leaves out a session's wait for a slot under the cap, and a sys
 (Continuum's job-level FCFS) moves that wait into its first request's TTFT instead. Timing every session from its
 arrival puts both waits in one number. Arrival times are the client's own (random.Random("<seed>:arrivals"),
 expovariate(RATE)); session i is the i-th to arrive (play ids follow arrival order, cell_summary.py's fifo column). A
-session with no reply, or not finished, when the client stopped counts as waiting past the stop (censored), so medians
-over all K stay defined while fewer than half are censored. Per method:
+session with no reply, or not finished, when the client stopped is censored: all that is known is that it took longer
+than the stop minus its arrival. A quantile over all K is exact when the censored sessions cannot move it, i.e. ranking
+them above every observed value and putting them at their censoring times pick the same value; otherwise the table
+prints the range it lies in (lo-hi), and "past stop" when it falls among the censored (the lower bound is in the CSV).
+Per method:
   first reply   time from arrival to the first token of the session's first request
   finished      time from arrival to the session's last reply, for sessions whose every request was answered
   later TTFT    median TTFT of the requests after the first (the wait within a session)
---csv also writes <point>/session_summary.csv (one row a method and session group).
+--csv also writes <point>/session_summary.csv (one row a method and session group). Each quantile has three columns:
+<name>_s, the value where exact (else empty), and <name>_lo_s and <name>_hi_s, its bounds (hi empty: past stop).
 """
 import argparse
 import csv
@@ -67,11 +71,28 @@ def sessions(path: str, k: int) -> tuple:
     return first, end, later, stop
 
 
-def quantile(xs: list, p: float):
-    """cs.q over all sessions, with censored ones (None) above every observed value; None when the quantile is one."""
-    xs = sorted(xs, key=lambda x: (x is None, x or 0.0))
-    v = xs[min(len(xs) - 1, int(p * len(xs)))] if xs else None
-    return v
+def quantile_bounds(xs: list, cens: list, p: float) -> tuple:
+    """(lo, hi) of cs.q's p-quantile over all sessions, xs[i] None for a censored session, known only to exceed
+    cens[i]: hi ranks the censored above every observed value (None when the quantile falls among them), lo puts each
+    at cens[i]. The quantile is exact when lo == hi."""
+    if not xs:
+        return None, None
+    hi = cs.q(xs=[math.inf if x is None else x for x in xs], p=p)
+    lo = cs.q(xs=[c if x is None else x for x, c in zip(xs, cens)], p=p)
+    return lo, None if hi == math.inf else hi
+
+
+def quantile_columns(name: str, xs: list, cens: list, p: float) -> dict:
+    """The CSV's three columns of one quantile: the value where exact (else None), and its bounds."""
+    lo, hi = quantile_bounds(xs=xs, cens=cens, p=p)
+    return {f"{name}_s": lo if lo == hi else None, f"{name}_lo_s": lo, f"{name}_hi_s": hi}
+
+
+def shown(row: dict, name: str) -> str:
+    """A quantile as the table prints it: the exact value, the range lo-hi it lies in, or past stop."""
+    lo, hi = row[f"{name}_lo_s"], row[f"{name}_hi_s"]
+    num = lambda x: f"{x:,.0f}" if x >= 100 else f"{x:.1f}"
+    return "past stop" if hi is None else num(hi) if lo == hi else f"{num(lo)}-{num(hi)}"
 
 
 def main() -> int:
