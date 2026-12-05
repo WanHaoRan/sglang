@@ -1710,6 +1710,20 @@ TokenCake's `--tensor-parallel-size`; `baselines/FROZEN.md` (a second kernel tab
 **Takes:** about 3 to 4 days (estimate); GPUs busy for the check boots, the level check and the side-by-side runs
 (about 25 GPU-hours, §3.8)
 
+**Verified 2026-12-05 against the scripts and the engine (`RTX_70B_HANDOFF.md` §2, which now holds this step's
+instructions and the 70B's arrival-rate sweep):**
+- **Our arm does not boot at TP 4.** The next-turn prefetcher refuses any TP or PP above 1
+  (`python/sglang/srt/mem_cache/next_turn_prefetch.py:597-603`), and the load hold, the admission pass-over and the
+  retention switches assume one rank. A bf16 70B fits no single 96 GB GPU. So the 70B's `unified` runs wait for an
+  engine change (the hand-off's §4); the four baselines' setup does not.
+- **The launcher was written for one GPU.** At TP 4, SGLang's `--hicache-size` is per rank, the vLLMs'
+  `--kv-cache-memory-bytes` is per GPU, and Continuum's in-process LMCache builds one engine per worker; the hand-off
+  sets each (its §2 table) and carries the script changes as `evaluations/rtx70b/launcher.patch`.
+- **Step 4 needs no script edit** (a later `--tensor-parallel-size 4` wins), and **step 7 is dropped**: two runs side
+  by side are not built (§5.1), and the sweep is about a day on one half of the box.
+- **Nothing caps SSD reads** at the H200 box's rate, which §3.3's table assumes for this row; the hand-off measures
+  the rate and leaves the cap to the author.
+
 Steps:
 1. Inventory the box: GPU topology (`nvidia-smi topo -m`: which four GPUs share a PCIe switch or a NUMA node), one SSD
    per run (§3.7), the driver, the CUDA toolkits (12.9 or newer with lib64 for TokenCake's FlashInfer; 12.8 or 12.9
