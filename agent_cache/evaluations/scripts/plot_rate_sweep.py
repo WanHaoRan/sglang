@@ -1,26 +1,24 @@
-"""The arrival-rate sweep at one cap (EVAL_PLAN.md section 4.15.4): throughput, TTFT and the wait for a slot against the
-arrival rate, one line per method. Needs matplotlib, which the sglang_hicache container has (run it there as the host
-user, so the figures stay yours):
+"""The arrival-rate sweep at one cap (EVAL_PLAN.md section 4.15.4): throughput and TTFT against the arrival rate, one
+line per method, and a table that adds the wait for a slot. Needs matplotlib, which the sglang_hicache container has
+(run it there as the host user, so the figures stay yours):
 
     docker exec -u "$(id -u):$(id -g)" -e MPLCONFIGDIR=/tmp/mpl sglang_hicache python3 -B \
         /sgl-workspace/sglang/agent_cache/evaluations/scripts/plot_rate_sweep.py [--seed 0] [--partial] \
-        [--window-lo 900] [--window-hi 3000] [--out evaluations/rate/figures]
+        [--window-lo 900] [--window-hi 3000] [--cell 14B_FreeInference] [--cap 48] [--out evaluations/rate/figures_14B]
 
-Input: every point evaluations/rate/r*/14B_FreeInference/points/n48_s<seed> whose queue's methods are all in its
-manifest, and only the runs its manifest lists; the points left out are printed with the methods they wait for.
+Input: every point evaluations/rate/r*/<cell>/points/n<cap>_s<seed> (--cell and --cap; by default the 14B's sweep,
+14B_FreeInference at cap 48) whose queue's methods are all in its manifest, and only the runs its manifest lists; the
+points left out are printed with the methods they wait for.
 --partial takes every point, for interim views: a method with no finished run at a rate leaves a gap in its line.
-Writes in --out, relative to agent_cache/ or absolute (in the container an absolute path is the container's own: /tmp/x
-stays inside it, for docker cp), and prints the CSV's rows as tables:
-  rate_sweep_s<seed>.png, .pdf          three panels over the sessions arriving a second in the window: requests
-                                        answered a second beside the offered line, mean TTFT (log scale), and the
-                                        sessions waiting for a slot at the window's end. Right of a dotted line, not
-                                        joined to the lines: the pilot cell's cap-48 runs (evaluations/headline/
-                                        14B_FreeInference, seed 0: 144 sessions at 0.65 a second, run to completion)
-                                        over their closed-loop windows (closed_loop.py's cell_rows, settle 240 s)
+Writes in --out, by default evaluations/rate/figures_<model> (the cell's part before its first "_": figures_14B,
+figures_30B; the file names carry no cell), relative to agent_cache/ or absolute (in the container an absolute path is
+the container's own: /tmp/x stays inside it, for docker cp), and prints the CSV's rows as tables:
+  rate_sweep_s<seed>.png, .pdf          two panels over the sessions arriving a second in the window: requests
+                                        answered a second and mean TTFT (log scale)
   rate_sweep_tokens_s<seed>.png, .pdf   Strata's form: mean TTFT (log scale) against output tokens a second, one
                                         marker per rate, joined in rate order
-  rate_sweep_s<seed>.csv                every value drawn: a row a rate (kind "rate"), a row a run ("run"), a row a
-                                        method for the pilot ("pilot", its closed-loop window's values only)
+  rate_sweep_s<seed>.csv                every value drawn and the tables' others: a row a rate (kind "rate", with the
+                                        offered requests a second), a row a run ("run", with the wait for a slot)
 The figures have no footnote, as the cross-cap ones (plot_ttft_vs_cap.py, plot_queue_vs_cap.py): the CSV has every
 value. --footnote adds one carrying the numbers and, under --partial, the runs still to come.
 Per rate, over the window [lo, hi): the sessions arriving a second, from the client's seeded arrival times
@@ -57,25 +55,29 @@ import session_summary as ss  # noqa: E402
 from matplotlib import patheffects  # noqa: E402
 
 cs, jv, plt = pto.cs, pto.jv, pto.plt
+# The default sweep. sweep_points and the titles read these two when they run: main sets them from --cell and --cap,
+# as plot_rate_ttft.py and plot_rate_session_time.py do from theirs.
 CELL, CAP = "14B_FreeInference", 48
-# The reference far past saturation (EVAL_PLAN.md section 4.15): the pilot cell's cap-48 point, which has seed 0 only.
-REFERENCE, REFERENCE_SEED = os.path.join("evaluations", "headline", CELL), 0
-SETTLE_S = 240.0   # closed_loop.py's default --settle, behind the pilot cell's KNEE.md
 PCTS = (0.5, 0.9, 0.95, 0.99)
 # The client writes arrival_s to the millisecond; a larger gap means play ids do not follow the seeded arrivals.
 ARRIVAL_TOL_S = 0.002
 # The client's once-a-minute records (replay_programs.MONITOR_S): a start read from them is at most this late.
 MINUTE_S = 60.0
 FOOT_LINE_IN = 8 * 1.45 / 72   # one line of pto.footnote: 8 pt at a line spacing of 1.45
-OFFERED_DASH, DOTTED = (0, (4, 2.5)), (0, (1, 2.5))
+OFFERED_DASH = (0, (4, 2.5))   # plot_rate_session_time.py's reference lines
 GAP_NOTE = ' ("-": no finished run)'
 PANELS = (("answered_per_s", "Requests answered per second", "requests/s"),
-          ("ttft_mean_s", "Mean time to first token (log scale)", "seconds"),
-          ("waiting_at_window_end", "Sessions waiting for a slot at {hi}", "sessions"))
+          ("ttft_mean_s", "Mean time to first token (log scale)", "seconds"))
 COLUMNS = ("kind", "seed", "rate", "K", "arrivals_per_s", "offered_req_per_s", "method", "window_from_s", "window_to_s",
            "requests", "unanswered_in_window", "answered_per_s", "out_tok_per_s", "ttft_mean_s", "ttft_p50_s",
            "ttft_p90_s", "ttft_p95_s", "ttft_p99_s", "in_service_mean", "all_slots_from_s", "arrived_in_window",
            "slot_wait_p50_s", "never_started", "waiting_at_window_end", "run")
+
+
+def figures_dir(cell: str) -> str:
+    """The default --out of a sweep's figures here and in plot_rate_ttft.py and plot_rate_session_time.py:
+    evaluations/rate/figures_<model>, <model> the cell's part before its first "_"."""
+    return os.path.join("evaluations", "rate", f"figures_{cell.split('_')[0]}")
 
 
 def finished_runs(pd: str) -> dict:
@@ -233,19 +235,6 @@ def run_row(path: str, v: dict, lo: float, hi: float, s: dict) -> dict:
                 waiting_at_window_end=sum(t < hi and starts.get(i, math.inf) > hi for i, t in enumerate(arr)))
 
 
-def pilot_rows() -> tuple:
-    """(a row per method: the pilot cell's closed-loop window at cap 48, from closed_loop.cell_rows; its settings)."""
-    cell = os.path.join(cs.AC, REFERENCE)
-    pd = os.path.join(cell, "points", f"n{CAP}_s{REFERENCE_SEED}")
-    s, k = cs.settings(pd), max(cs.trees_of(pd).values())
-    rows = [dict(kind="pilot", seed=REFERENCE_SEED, rate=float(s["RATE"]), K=k, method=r["method"],
-                 window_from_s=r["window_from_s"], window_to_s=r["window_to_s"], requests=r["requests"],
-                 answered_per_s=r["x_per_s"], ttft_mean_s=r["ttft_s"], in_service_mean=r["live"],
-                 run=os.path.relpath(pd, cs.AC))
-            for r in cl.cell_rows(cell=cell, seed=REFERENCE_SEED, settle=SETTLE_S) if r["cap"] == CAP]
-    return rows, s
-
-
 def print_tables(rates: list, rows: list) -> None:
     f = lambda r, key, d: "-" if r.get(key, "") == "" else f"{r[key]:.{d}f}"
     print(f"{'rate':>6} {'K':>4} {'arrive /s':>9} {'offered req/s':>13}")
@@ -269,7 +258,7 @@ def print_tables(rates: list, rows: list) -> None:
 
 # ----------------------------------------------------------------------------- figures
 def legend_entries(ax, rows: list) -> None:
-    """A legend entry per method drawn anywhere (the pilot has all of them), in plot_ttft_over_time.py's order."""
+    """A legend entry per method drawn anywhere, in plot_ttft_over_time.py's order."""
     for m, label, _short, color in pto.METHODS:
         if any(r["method"] == m for r in rows):
             ax.plot([], [], color=color, lw=1.8, marker=pvc.MARKERS.get(m, "o"), ms=6.5, mfc=color, mec=jv.SURFACE,
@@ -288,17 +277,6 @@ def method_lines(ax, rows: list, rates: list, x_key: str, y_key: str) -> list:
                 mew=1.0, solid_capstyle="round", zorder=3 if m == pto.OURS else 2)
         values += [r[y_key] for r in by.values()]
     return values
-
-
-def pilot_markers(ax, pilot: list, key: str, x: float, step: float) -> list:
-    """The pilot's value per method, hollow and unjoined, side by side around x (step apart, in the legend's order) so
-    none hides another; the values drawn."""
-    drawn = [m for m in pto.METHODS if any(r["method"] == m[0] for r in pilot)]
-    for i, (m, _label, _short, color) in enumerate(drawn):
-        for r in (r for r in pilot if r["method"] == m):
-            ax.plot([x + (i - (len(drawn) - 1) / 2) * step], [r[key]], ls="none", marker=pvc.MARKERS.get(m, "o"),
-                    ms=6.5, mfc=jv.SURFACE, mec=color, mew=1.6, zorder=3 if m == pto.OURS else 2)
-    return [r[key] for r in pilot]
 
 
 def rate_labels(ax, rows: list) -> None:
@@ -345,44 +323,29 @@ def save(fig, base: str) -> None:
     plt.close(fig)
 
 
-def draw_sweep(rates: list, rows: list, pilot: list, hi: float, titles: list, foot: list, base: str) -> None:
+def draw_sweep(rates: list, rows: list, titles: list, foot: list, base: str) -> None:
     xs, keys = [r["arrivals_per_s"] for r in rates], [r["rate"] for r in rates]
     span = (max(xs) - min(xs)) or 0.05
-    # The pilot's five markers sit 0.07 of the span apart, the diamond's width here, right of a dotted line.
-    x_sep, x_pilot, step = max(xs) + 0.16 * span, max(xs) + 0.38 * span, 0.07 * span
     fig, axes = plt.subplots(1, len(PANELS), figsize=(12.0, 4.6), facecolor=jv.SURFACE)
-    legend_entries(axes[0], rows + pilot)
+    legend_entries(axes[0], rows)
     for ax, (key, title, unit) in zip(axes, PANELS):
-        jv.style(ax, title.format(hi=f"{hi:,.0f}{pto.NB}s"), unit)
+        jv.style(ax, title, unit)
         values = method_lines(ax=ax, rows=rows, rates=keys, x_key="arrivals_per_s", y_key=key)
-        ticks, labels = list(xs), [f"{x:.3f}" for x in xs]
-        if key == "answered_per_s":
-            offered = [r["offered_req_per_s"] for r in rates]
-            ax.plot(xs, offered, color=jv.INK2, lw=1.3, ls=OFFERED_DASH, marker="o", ms=2.8, zorder=1,
-                    label="Offered: the requests of the sessions arriving, a second")
-            values += offered
-        right = max(xs) + 0.1 * span
-        # No pilot marker for the slot queue: the pilot's sessions all arrive in its first minutes, not at a rate.
-        if key != "waiting_at_window_end" and pilot:
-            values += pilot_markers(ax=ax, pilot=pilot, key=key, x=x_pilot, step=step)
-            ax.axvline(x_sep, color=jv.AXIS, lw=1.0, ls=DOTTED, zorder=1)
-            ticks.append(x_pilot)
-            labels.append("pilot\nslots full")   # not its rate: no session arrives in the pilot's windows
-            right = x_pilot + 0.2 * span
         if key == "ttft_mean_s":
             pto.log_axis(ax, values)
         else:
             top = 1.08 * max(values + [1])
             ax.set_ylim(-pcl.BELOW_ZERO * top, top)
-        ax.set_xticks(ticks)
-        ax.set_xticklabels(labels)
-        ax.set_xlim(min(xs) - 0.1 * span, right)
+        ax.set_xticks(xs)
+        ax.set_xticklabels([f"{x:.3f}" for x in xs])
+        ax.set_xlim(min(xs) - 0.1 * span, max(xs) + 0.1 * span)
         ax.set_xlabel("sessions arriving per second in the window", color=jv.INK2)
     fig.align_xlabels(axes)
     pto.header(fig, axes[0], titles, x=0.055)
     lines = pto.footnote(fig, 0.055, foot) if foot else 0
-    fig.subplots_adjust(**fit_height(fig, axes[0], width=12.0, plot_in=4.6, below_in=0.68, lines=lines), left=0.055,
-                        right=0.985, wspace=0.26)
+    # The figure width and wspace of plot_rate_session_time.py's two panels.
+    fig.subplots_adjust(**fit_height(fig, axes[0], width=12.0, plot_in=4.6, below_in=0.55, lines=lines), left=0.055,
+                        right=0.985, wspace=0.2)
     save(fig, base)
 
 
@@ -435,37 +398,25 @@ def interim_note(rates: list, rows: list) -> str:
     return f"Interim: {len(rows)} of {len(rows) + missing} runs finished; to come: {to_come}. "
 
 
-def sweep_paragraphs(rates: list, rows: list, pilot: list, pilot_s: dict, lo: float, hi: float, seed: int) -> list:
+def sweep_paragraphs(rates: list, rows: list, lo: float, hi: float, seed: int) -> list:
     s = rates[0]["s"]
     keys, cap, wall = [r["rate"] for r in rates], int(s["CAP"]), float(s["DURATION"])
     at = lambda key, fmt: by_method(rows=rows, rates=keys, key=key, fmt=fmt)
     gaps = GAP_NOTE if any(r["missing"] for r in rates) else ""
     first = (f"Over the requests each run sent from {lo:,.0f} to {hi:,.0f}{pto.NB}s, values at the rates in order"
              f"{gaps}. Requests answered a second: {at('answered_per_s', lambda v: f'{v:.2f}')}. "
-             f"Mean TTFT in seconds: {at('ttft_mean_s', secs)}. Sessions waiting for a slot at {hi:,.0f}{pto.NB}s: "
-             f"{at('waiting_at_window_end', str)}. Median wait for a slot of the sessions arriving in the window, in "
-             f"seconds: {at('slot_wait_p50_s', secs)}; of them never started: {at('never_started', str)} (each counted "
-             f"as waiting until the wall cap, so a median with any is a lower bound).")
+             f"Mean TTFT in seconds: {at('ttft_mean_s', secs)}. TTFT leaves out the wait for a slot. Median wait of "
+             f"the sessions arriving in the window, in seconds: {at('slot_wait_p50_s', secs)}; of them never started: "
+             f"{at('never_started', str)} (each counted as waiting until the wall cap, so a median with any is a lower "
+             f"bound).")
     second = (f"x: the sessions arriving in the window a second, from the client's seeded arrival times: "
               f"{pto.listing([r['arrivals_per_s'] for r in rates], lambda v: f'{v:.4f}')} at nominal rates "
               f"{pto.listing([r['s']['RATE'] for r in rates])}, of {pto.listing([r['K'] for r in rates])} sessions "
-              f"arriving before the {wall / 3600:g}{pto.NB}h wall cap. Offered: the trace's requests of those sessions "
-              f"over the window's length, {pto.listing([r['offered_req_per_s'] for r in rates], lambda v: f'{v:.2f}')} "
-              f"a second. At most {cap} sessions in service; all {cap} slots first in use, by minute: "
+              f"arriving before the {wall / 3600:g}{pto.NB}h wall cap. At most {cap} sessions in service; all {cap} "
+              f"slots first in use, by minute: "
               f"{at('all_slots_from_s', lambda v: 'never' if v == '' else f'{v / 60:.0f}')}.")
-    paragraphs = [first, second]
-    if pilot:
-        pw = float(pilot_s["DURATION"])
-        paragraphs.append(
-            f"Right of the dotted line, hollow and side by side in the legend's order: the pilot cell's cap-{cap} "
-            f"runs, {pilot[0]['K']} sessions arriving at {pilot[0]['rate']:g} a second and run to completion (a "
-            f"{pw / 3600:g}{pto.NB}h wall cap), over the stretch with all {cap} slots in use from "
-            f"{SETTLE_S:.0f}{pto.NB}s after they filled (closed_loop.py): requests answered a second "
-            f"{pto.listing([r['answered_per_s'] for r in pilot], lambda v: f'{v:.2f}')} and mean TTFT "
-            f"{pto.listing([r['ttft_mean_s'] for r in pilot], secs)}{pto.NB}s, methods in the legend's order.")
-    paragraphs.append(interim_note(rates=rates, rows=rows)
-                      + f"One run each (seed {seed}); where lines coincide, ours is drawn on top.")
-    return paragraphs
+    return [first, second, interim_note(rates=rates, rows=rows)
+            + f"One run each (seed {seed}); where lines coincide, ours is drawn on top."]
 
 
 def tokens_paragraphs(rates: list, rows: list, lo: float, hi: float, seed: int, model: str, bench: str) -> list:
@@ -478,27 +429,32 @@ def tokens_paragraphs(rates: list, rows: list, lo: float, hi: float, seed: int, 
              f"One marker per rate, joined in rate order{breaks}; the numbers by our markers are the sessions arriving "
              f"in the window a second. Output tokens a second over the requests sent from {lo:,.0f} to "
              f"{hi:,.0f}{pto.NB}s, at the rates in order{GAP_NOTE if gaps else ''}: "
-             f"{at('out_tok_per_s', lambda v: f'{v:,.0f}')}. The mean TTFT is rate_sweep_s{seed}'s middle panel.")
+             f"{at('out_tok_per_s', lambda v: f'{v:,.0f}')}. The mean TTFT is rate_sweep_s{seed}'s right panel.")
     second = (f"TTFT leaves out the wait for a slot. Median wait of the sessions arriving in the window, in seconds: "
               f"{at('slot_wait_p50_s', secs)}; of them never started: {at('never_started', str)} (each counted as "
-              f"waiting until the wall cap, so a median with any is a lower bound). The sessions waiting for a slot at "
-              f"{hi:,.0f}{pto.NB}s are rate_sweep_s{seed}'s right panel.")
+              f"waiting until the wall cap, so a median with any is a lower bound). Sessions waiting for a slot at "
+              f"{hi:,.0f}{pto.NB}s: {at('waiting_at_window_end', str)}.")
     return [first, second, interim_note(rates=rates, rows=rows)
             + f"One run each (seed {seed}); where lines coincide, ours is drawn on top."]
 
 
 def main() -> int:
+    global CELL, CAP
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--partial", action="store_true", help="also take points with fewer finished methods")
     ap.add_argument("--window-lo", type=float, default=900.0, help="the window's start, seconds since the client began")
     ap.add_argument("--window-hi", type=float, default=3000.0, help="the window's end")
-    ap.add_argument("--out", default=os.path.join("evaluations", "rate", "figures"),
-                    help="the output folder, absolute or relative to agent_cache/")
+    ap.add_argument("--cell", default=CELL, help="the sweep's cell folder, <model>_<benchmark>")
+    ap.add_argument("--cap", type=int, default=CAP, help="the sweep's cap, the N of its points n<N>_s<seed>")
+    ap.add_argument("--out", default=None, help="the output folder, absolute or relative to agent_cache/; by default "
+                    "evaluations/rate/figures_<model>, <model> the cell's part before its first _")
     ap.add_argument("--footnote", action="store_true", help="add a footnote carrying the numbers to each figure")
     a = ap.parse_args()
     lo, hi = a.window_lo, a.window_hi
-    out = a.out if os.path.isabs(a.out) else os.path.join(cs.AC, a.out)
+    CELL, CAP = a.cell, a.cap
+    rel = a.out or figures_dir(CELL)
+    out = rel if os.path.isabs(rel) else os.path.join(cs.AC, rel)
     try:   # before the reading, so a folder this side cannot reach (a host path in the container) stops at once
         os.makedirs(out, exist_ok=True)
     except OSError as e:
@@ -525,8 +481,7 @@ def main() -> int:
             path = p["runs"][m]
             rows.append(dict(rate, kind="run", method=m, **run_row(path=path, v=v, lo=lo, hi=hi, s=p["s"]),
                              run=os.path.relpath(os.path.dirname(path), cs.AC)))
-    pilot, pilot_s = pilot_rows()
-    print_tables(rates=rates, rows=rows + pilot)
+    print_tables(rates=rates, rows=rows)
 
     plt.rcParams.update({"font.size": 9.5, "axes.edgecolor": jv.AXIS, "xtick.color": jv.INK2, "ytick.color": jv.INK2,
                          "axes.labelcolor": jv.INK2, "pdf.fonttype": 42})
@@ -535,12 +490,9 @@ def main() -> int:
     bench = pto.BENCHMARKS.get(os.path.basename(s["TRACE"]).split(".")[0], s["TRACE"])
     note = " (interim)" if any(r["missing"] for r in rates) else ""
     base = os.path.join(out, f"rate_sweep_s{a.seed}")
-    draw_sweep(rates=rates, rows=rows, pilot=pilot, hi=hi, base=base,
-               foot=sweep_paragraphs(rates=rates, rows=rows, pilot=pilot, pilot_s=pilot_s, lo=lo, hi=hi, seed=a.seed)
-               if a.footnote else [],
-               titles=[f"{model}, {bench}, at most {CAP} sessions in service: throughput, TTFT and the wait for a slot "
-                       f"by arrival rate{note}",
-                       f"{model}, {bench}, {CAP} slots: throughput, TTFT and the wait for a slot by arrival rate{note}",
+    draw_sweep(rates=rates, rows=rows, base=base,
+               foot=sweep_paragraphs(rates=rates, rows=rows, lo=lo, hi=hi, seed=a.seed) if a.footnote else [],
+               titles=[f"{model}, {bench}, {CAP} slots: throughput and TTFT by arrival rate{note}",
                        f"{model}, {bench}, {CAP} slots: by arrival rate{note}"])
     draw_tokens(rates=rates, rows=rows, base=os.path.join(out, f"rate_sweep_tokens_s{a.seed}"),
                 foot=tokens_paragraphs(rates=rates, rows=rows, lo=lo, hi=hi, seed=a.seed, model=model, bench=bench)
@@ -551,7 +503,7 @@ def main() -> int:
     with open(f"{base}.csv", "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=COLUMNS, restval="", extrasaction="ignore")
         w.writeheader()
-        w.writerows(rates + rows + pilot)
+        w.writerows(rates + rows)
     print(f"\nrates {pto.listing([r['s']['RATE'] for r in rates])}; wrote {base}.png, .pdf and .csv and "
           f"{os.path.join(out, f'rate_sweep_tokens_s{a.seed}')}.png and .pdf")
     return 0

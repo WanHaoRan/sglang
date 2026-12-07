@@ -20,6 +20,7 @@ Per method:
 import argparse
 import csv
 import json
+import math
 import os
 import random
 import sys
@@ -92,6 +93,8 @@ def shown(row: dict, name: str) -> str:
     """A quantile as the table prints it: the exact value, the range lo-hi it lies in, or past stop."""
     lo, hi = row[f"{name}_lo_s"], row[f"{name}_hi_s"]
     num = lambda x: f"{x:,.0f}" if x >= 100 else f"{x:.1f}"
+    if lo is None:
+        return "-"
     return "past stop" if hi is None else num(hi) if lo == hi else f"{num(lo)}-{num(hi)}"
 
 
@@ -111,24 +114,30 @@ def main() -> int:
         label, k = f[0], trees.get(f[0])
         arr = arrivals(int(s["SEED"]), float(s["RATE"]), k)
         first, end, later, stop = sessions(os.path.join(cs.RES, f[1], f[2], "client.jsonl"), k)
+        if stop is None:
+            sys.exit(f"STOP: {label}'s client.jsonl has no summary record, so the client's stop is unknown")
         for g, keep in GROUPS:
             ids = [i for i in range(k) if keep(i, n)]
             fr = [first[i] - arr[i] if i in first else None for i in ids]
             fin = [end[i] - arr[i] if i in end else None for i in ids]
+            cens = [stop - arr[i] for i in ids]   # a censored session took longer than this
             rows.append({"method": label, "group": g, "sessions": len(ids),
-                         "replied": sum(x is not None for x in fr), "first_reply_p50_s": quantile(fr, 0.5),
-                         "first_reply_p90_s": quantile(fr, 0.9), "finished": sum(x is not None for x in fin),
-                         "finished_p50_s": quantile(fin, 0.5),
+                         "replied": sum(x is not None for x in fr),
+                         **quantile_columns(name="first_reply_p50", xs=fr, cens=cens, p=0.5),
+                         **quantile_columns(name="first_reply_p90", xs=fr, cens=cens, p=0.9),
+                         "finished": sum(x is not None for x in fin),
+                         **quantile_columns(name="finished_p50", xs=fin, cens=cens, p=0.5),
                          "finished_by_1h": sum(x is not None and x <= 3600 for x in fin),
                          "finished_by_2h": sum(x is not None and x <= 7200 for x in fin),
                          "later_ttft_p50_s": cs.q(later, 0.5) if g == "all" else None, "stop_s": stop})
-    f = lambda x: "past stop" if x is None else f"{x:,.0f}" if x >= 100 else f"{x:.1f}"
+    f = lambda x: f"{x:,.0f}" if x >= 100 else f"{x:.1f}"
     print(f"point {a.point}: K sessions from arrival, censored at the client's stop; N = {n}")
-    print(f"{'method':>18} {'group':>18} | {'replied':>7} {'1st reply p50':>13} {'p90':>9} | {'finished':>8} "
-          f"{'p50':>9} {'by 1 h':>6} {'by 2 h':>6} | later TTFT p50")
+    print(f"{'method':>18} {'group':>18} | {'replied':>7} {'1st reply p50':>13} {'p90':>11} | {'finished':>8} "
+          f"{'p50':>11} {'by 1 h':>6} {'by 2 h':>6} | later TTFT p50")
     for r in rows:
-        print(f"{r['method']:>18} {r['group']:>18} | {r['replied']:>3}/{r['sessions']:<3} {f(r['first_reply_p50_s']):>13} "
-              f"{f(r['first_reply_p90_s']):>9} | {r['finished']:>8} {f(r['finished_p50_s']):>9} "
+        print(f"{r['method']:>18} {r['group']:>18} | {r['replied']:>3}/{r['sessions']:<3} "
+              f"{shown(row=r, name='first_reply_p50'):>13} {shown(row=r, name='first_reply_p90'):>11} | "
+              f"{r['finished']:>8} {shown(row=r, name='finished_p50'):>11} "
               f"{r['finished_by_1h']:>6} {r['finished_by_2h']:>6} | "
               f"{'' if r['later_ttft_p50_s'] is None else f(r['later_ttft_p50_s'])}")
     if a.csv:

@@ -158,15 +158,15 @@ def fits(fig, artist, right: float = 0.985) -> bool:
 
 def header(fig, ax, titles: list, x: float, ncol: int = 3) -> None:
     """jv.header's layout in rows of three (matplotlib fills legend columns first, so reorder to read by rows), with the
-    first title that fits the width."""
+    first title that fits the width, else the last one at the largest size that fits (10 at the least)."""
     handles, labels = ax.get_legend_handles_labels()
     rows = -(-len(handles) // ncol)
     order = [r * ncol + c for c in range(ncol) for r in range(rows) if r * ncol + c < len(handles)]
     fig.legend([handles[i] for i in order], [labels[i] for i in order], loc="upper left", bbox_to_anchor=(x, 0.958),
                ncol=ncol, frameon=False, fontsize=9.5, handlelength=1.8, columnspacing=1.6, labelcolor=jv.INK)
-    for title in titles:
-        t = fig.text(x, 0.985, title, fontsize=12, color=jv.INK, va="top", weight="semibold")
-        if fits(fig, t) or title is titles[-1]:
+    for title, size in [(t, 12) for t in titles] + [(titles[-1], 11), (titles[-1], 10)]:
+        t = fig.text(x, 0.985, title, fontsize=size, color=jv.INK, va="top", weight="semibold")
+        if fits(fig, t) or size == 10:
             return
         t.remove()
 
@@ -324,7 +324,8 @@ def main() -> int:
     trace = os.path.basename(s["TRACE"]).split(".")[0]
     bench = BENCHMARKS.get(trace, trace)
     header(fig, axes[0], [f"{model}, {bench}, at most {n} sessions at once: TTFT over the run",
-                          f"{model}, {bench}, {n} session slots: TTFT over the run"], x=0.085)
+                          f"{model}, {bench}, {n} session slots: TTFT over the run",
+                          f"{model}, {bench}, {n} slots: TTFT over the run"], x=0.085)
     lines = footnote(fig, 0.085, paragraphs_of(s, prof, methods, whole, tier, last, split))
     fig.subplots_adjust(top=0.878, bottom=0.07 + 0.0148 * lines, left=0.085, right=0.97, hspace=0.42)
     clear_labels(fig, rate)

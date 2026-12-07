@@ -3,11 +3,12 @@ marker per run, in the form of one of two papers' figures. Needs matplotlib and 
 (no trace, no GPU), so it runs on the host or in the sglang_hicache container alike:
 
     python3 -B evaluations/scripts/plot_rate_ttft.py [--x rate|throughput] [--stat mean|p50|p90|p95|p99] [--seed 0] \
-        [--partial] [--window-lo 900] [--window-hi 3000] [--out evaluations/rate/figures] \
+        [--partial] [--window-lo 900] [--window-hi 3000] [--out evaluations/rate/figures_14B] \
         [--cell 14B_FreeInference] [--cap 48]
 
---cell and --cap name another sweep under evaluations/rate/r*/<cell>/points/n<cap>_s<seed> (the 70B's, for one); give
-it its own --out, since the file names carry no cell.
+--cell and --cap name another sweep under evaluations/rate/r*/<cell>/points/n<cap>_s<seed> (the 70B's, for one). --out
+is by default its own folder, evaluations/rate/figures_<model> (plot_rate_sweep.figures_dir), since the file names
+carry no cell.
 
 Writes <out>/ttft_vs_<x>_s<seed>.png, .pdf and .csv for the mean and ttft_<stat>_vs_<x>_s<seed>.* for a percentile, and
 prints the CSV's rows (a row per run drawn, with every statistic). Both axes are linear; y is the mean or the
@@ -23,8 +24,8 @@ markers carry their nominal rates.
 The points, the runs and the values are plot_rate_sweep.py's (its sweep_points and run_row), so they equal
 rate_sweep_s<seed>.csv's: a point counts once every method of its queue is in its manifest; --partial also takes a
 point with fewer finished methods, and a method with no finished run at a rate has no marker there (its line starts
-or breaks at the gap). That script's figures have these axes with a log TTFT scale beside the offered load and the
-wait for a slot; it needs the trace, for the offered load, which these figures do not draw.
+or breaks at the gap). That script's rate_sweep figure has these axes with a log TTFT scale beside the requests
+answered a second; it needs the trace for the offered load of its table, which these figures do not draw.
 """
 import argparse
 import csv
@@ -186,13 +187,14 @@ def main() -> int:
     ap.add_argument("--partial", action="store_true", help="also take points with fewer finished methods")
     ap.add_argument("--window-lo", type=float, default=900.0, help="the window's start, seconds since the client began")
     ap.add_argument("--window-hi", type=float, default=3000.0, help="the window's end")
-    ap.add_argument("--out", default=os.path.join("evaluations", "rate", "figures"),
-                    help="the output folder, absolute or relative to agent_cache/")
+    ap.add_argument("--out", default=None, help="the output folder, absolute or relative to agent_cache/; by default "
+                    "evaluations/rate/figures_<model>, <model> the cell's part before its first _")
     ap.add_argument("--cell", default=prs.CELL, help="the sweep's cell folder, <model>_<benchmark>")
     ap.add_argument("--cap", type=int, default=prs.CAP, help="the sweep's cap, the N of its points n<N>_s<seed>")
     a = ap.parse_args()
     lo, hi = a.window_lo, a.window_hi
-    out = a.out if os.path.isabs(a.out) else os.path.join(cs.AC, a.out)
+    rel = a.out or prs.figures_dir(a.cell)
+    out = rel if os.path.isabs(rel) else os.path.join(cs.AC, rel)
     # sweep_points reads these two module values when it globs the points
     prs.CELL, prs.CAP = a.cell, a.cap
     points = prs.sweep_points(seed=a.seed, partial=a.partial)

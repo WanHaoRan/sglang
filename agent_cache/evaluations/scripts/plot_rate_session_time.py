@@ -4,10 +4,10 @@ figures stay yours), and it reads the trace for each session's request count (ce
 
     docker exec -u "$(id -u):$(id -g)" -e MPLCONFIGDIR=/tmp/mpl -w /sgl-workspace/sglang/agent_cache sglang_hicache \
         python3 -B evaluations/scripts/plot_rate_session_time.py [--seed 0] [--partial] [--window-lo 900] \
-        [--window-hi 3000] [--out evaluations/rate/figures] [--cell 14B_FreeInference] [--cap 48]
+        [--window-hi 3000] [--out evaluations/rate/figures_14B] [--cell 14B_FreeInference] [--cap 48]
 
---cell and --cap name another sweep under evaluations/rate/r*/<cell>/points/n<cap>_s<seed>; give it its own --out, since
-the file names carry no cell.
+--cell and --cap name another sweep under evaluations/rate/r*/<cell>/points/n<cap>_s<seed>. --out is by default its
+own folder, evaluations/rate/figures_<model> (plot_rate_sweep.figures_dir), since the file names carry no cell.
 
 Left panel: a session's time to finish runs from its arrival (the client's seeded arrival time) to its last reply, the
 wait for one of the cap's slots included: a job's completion time. The sessions are those that arrived in the window,
@@ -140,7 +140,7 @@ def method_lines(ax, rows: list, rates: list, key: str, hollow) -> list:
 
 
 def reference_line(ax, rates: list, key: str, label) -> list:
-    """A rate's value shared by every method (rate_sweep's offered-load style), drawn grey and dashed."""
+    """A rate's value shared by every method, drawn grey and dashed."""
     xs, ys = [r["rate"] for r in rates], [r[key] for r in rates]
     ax.plot(xs, ys, color=jv.INK2, lw=1.3, ls=prs.OFFERED_DASH, marker="o", ms=2.8, zorder=1, label=label)
     return ys
@@ -186,13 +186,14 @@ def main() -> int:
     ap.add_argument("--partial", action="store_true", help="also take points with fewer finished methods")
     ap.add_argument("--window-lo", type=float, default=900.0, help="the window's start, seconds since the client began")
     ap.add_argument("--window-hi", type=float, default=3000.0, help="the window's end")
-    ap.add_argument("--out", default=os.path.join("evaluations", "rate", "figures"),
-                    help="the output folder, absolute or relative to agent_cache/")
+    ap.add_argument("--out", default=None, help="the output folder, absolute or relative to agent_cache/; by default "
+                    "evaluations/rate/figures_<model>, <model> the cell's part before its first _")
     ap.add_argument("--cell", default=prs.CELL, help="the sweep's cell folder, <model>_<benchmark>")
     ap.add_argument("--cap", type=int, default=prs.CAP, help="the sweep's cap, the N of its points n<N>_s<seed>")
     a = ap.parse_args()
     lo, hi = a.window_lo, a.window_hi
-    out = a.out if os.path.isabs(a.out) else os.path.join(cs.AC, a.out)
+    rel = a.out or prs.figures_dir(a.cell)
+    out = rel if os.path.isabs(rel) else os.path.join(cs.AC, rel)
     prs.CELL, prs.CAP = a.cell, a.cap   # sweep_points reads these two module values when it globs the points
     points = prs.sweep_points(seed=a.seed, partial=a.partial)
     if not any(p["runs"] for p in points):
@@ -211,7 +212,8 @@ def main() -> int:
     s = rates[0]["s"]
     model = pto.env(os.path.join(cs.AC, s["MODEL_PROFILE"]))["MODEL"].split("/")[-1]
     bench = pto.BENCHMARKS.get(os.path.basename(s["TRACE"]).split(".")[0], s["TRACE"])
-    note = " (interim)" if any(r["missing"] for r in rates) else ""
+    # Over the points, not the rates drawn: a point with no finished run is not drawn but still leaves the sweep interim.
+    note = " (interim)" if any(p["missing"] for p in points) else ""
     what = f"time to finish a session by arrival rate{note}"
     wall = pto.listing(sorted(f"{w:,.0f}{pto.NB}s" for w in walls))
     span = f"{lo:,.0f}-{hi:,.0f}{pto.NB}s"
