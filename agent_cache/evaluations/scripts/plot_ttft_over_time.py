@@ -39,7 +39,8 @@ METHODS = (("unified", "Unified design (ours)", "ours", "#a0307a"),
            ("tokencake", "TokenCake", "TokenCake", "#eda100"))
 OURS = "unified"
 BENCHMARKS = {"freeinference_swebench": "FreeInference SWE-bench", "lmcache_agentic": "LMCache agentic",
-              "copilot2026_span90m_vs": "GitHub Copilot 2026"}
+              "copilot2026_span90m_vs": "GitHub Copilot 2026", "openhands_gaia": "GAIA",
+              "terminal_bench": "Terminal-Bench 2.0"}
 PANELS = (("mean", "Mean time to first token (log scale)", "seconds"),
           ("p50", "Median time to first token (log scale)", "seconds"),
           ("p99", "99th-percentile time to first token (log scale)", "seconds"),

@@ -2,9 +2,9 @@
 marker per run, in the form of one of two papers' figures. Needs matplotlib and reads only the runs' client records
 (no trace, no GPU), so it runs on the host or in the sglang_hicache container alike:
 
-    python3 -B evaluations/scripts/plot_rate_ttft.py [--x rate|throughput] [--stat mean|p50|p90|p95|p99] [--seed 0] \
-        [--partial] [--window-lo 900] [--window-hi 3000] [--out evaluations/rate/figures_14B] \
-        [--cell 14B_FreeInference] [--cap 48]
+    python3 -B evaluations/scripts/plot_rate_ttft.py [--x rate|throughput] [--stat mean|p50|p90|p95|p99] \
+        [--tail p90|p95|p99 [--panels] [--log]] [--seed 0] [--partial] [--window-lo 900] [--window-hi 3000] \
+        [--out evaluations/rate/figures_14B] [--cell 14B_FreeInference] [--cap 48]
 
 --cell and --cap name another sweep under evaluations/rate/r*/<cell>/points/n<cap>_s<seed> (the 70B's, for one). --out
 is by default its own folder, evaluations/rate/figures_<model> (plot_rate_sweep.figures_dir), since the file names
@@ -21,6 +21,12 @@ wait for one of the cap's slots is not part of TTFT, so the CSV carries the sess
 joined in rate order. Unlike Strata's lines, a line here can fold back to the left: with all slots in use a method can
 answer fewer tokens a second at a higher arrival rate. So an arrow on each segment points to the higher rate, and our
 markers carry their nominal rates.
+--tail (with --x rate) puts two statistics in one panel and writes ttft_<stat>_<tail>_vs_rate_s<seed>.*: --stat as
+the one-statistic figure's solid lines, and the --tail percentile as dashed lines in the same colours with the same
+markers. --panels draws the two in two panels side by side instead, each as its one-statistic figure with its own
+scale, under one legend (ttft_<stat>_<tail>_panels_vs_rate_s<seed>.*). The y axes are linear, as the one-statistic
+figures'; --log draws log scales (the file name gains _log), on which the rates below saturation, which collapse near
+zero on a linear axis, stay apart.
 The points, the runs and the values are plot_rate_sweep.py's (its sweep_points and run_row), so they equal
 rate_sweep_s<seed>.csv's: a point counts once every method of its queue is in its manifest; --partial also takes a
 point with fewer finished methods, and a method with no finished run at a rate has no marker there (its line starts
@@ -55,6 +61,10 @@ STATS = {"mean": ("ttft_mean_s", "Mean", "mean"), "p50": ("ttft_p50_s", "Median"
          "p99": ("ttft_p99_s", "99th-percentile", "p99")}
 # Arbitrary: a segment shorter than this on the page gets no arrow; its two markers would crowd it.
 MIN_ARROW_PT = 32.0
+# --tail's choices, keys of STATS, and the dashes of its lines (--stat's are solid).
+TAILS = ("p90", "p95", "p99")
+TAIL_DASH = (0, (4, 2.2))
+PANELS_WIDTH_IN, PANELS_LEFT = 12.0, 0.06   # plot_rate_session_time.py's two panels
 COLUMNS = ("seed", "rate", "arrivals_per_s", "K", "method", "window_from_s", "window_to_s", "requests",
            "unanswered_in_window", "answered_per_s", "out_tok_per_s", "ttft_mean_s", "ttft_p50_s", "ttft_p90_s",
            "ttft_p95_s", "ttft_p99_s", "all_slots_from_s", "waiting_at_window_end", "run")
@@ -165,6 +175,77 @@ def draw(rates: list, rows: list, by: str, y_key: str, panel: str, titles: list,
     prs.save(fig=fig, base=base)
 
 
+def stat_lines(ax, rows: list, rates: list, y_key: str, dash) -> list:
+    """plot_rate_sweep.method_lines' lines over the arrival rate in one line style (dash; "-" is solid), every marker
+    above every line, since the panel holds two lines a method; the values drawn."""
+    values = []
+    for m, _label, _short, color in pto.METHODS:
+        by = {r["rate"]: r for r in rows if r["method"] == m}
+        if not by:
+            continue
+        ys = [by[x][y_key] if x in by else math.nan for x in rates]
+        z = 3 if m == pto.OURS else 2
+        ax.plot(rates, ys, color=color, lw=1.8, ls=dash, solid_capstyle="round", zorder=z)
+        ax.plot(rates, ys, ls="none", marker=prs.pvc.MARKERS.get(m, "o"), ms=6.5, mfc=color, mec=jv.SURFACE, mew=1.0,
+                zorder=z + 2)
+        values += [r[y_key] for r in by.values()]
+    return values
+
+
+def style_key(ax, names: list) -> None:
+    """A key inside the panel for the two line styles, in neutral ink; the methods' legend is the header's."""
+    marks = dict(color=jv.INK2, lw=1.8, marker="o", ms=6.5, mfc=jv.INK2, mec=jv.SURFACE, mew=1.0)
+    solid, = ax.plot([], [], **marks)
+    dashed, = ax.plot([], [], ls=TAIL_DASH, **marks)
+    ax.legend([solid, dashed], names, loc="upper left", frameon=False, fontsize=9, labelcolor=jv.INK2,
+              handlelength=3.4, borderaxespad=0.6)
+
+
+def draw_pair(rates: list, rows: list, y_keys: tuple, log: bool, panel: str, key: list, titles: list,
+              base: str) -> None:
+    """--tail's figure: draw's figure over the arrival rate with a second statistic as dashed lines."""
+    fig, ax = plt.subplots(figsize=(8.6, 4.8), facecolor=jv.SURFACE)
+    jv.style(ax=ax, title=panel, unit="seconds")
+    prs.legend_entries(ax=ax, rows=rows)
+    xs = [r["rate"] for r in rates]
+    values = stat_lines(ax=ax, rows=rows, rates=xs, y_key=y_keys[0], dash="-")
+    values += stat_lines(ax=ax, rows=rows, rates=xs, y_key=y_keys[1], dash=TAIL_DASH)
+    if log:
+        pto.log_axis(ax, values)
+    else:
+        top = 1.08 * max(values)
+        ax.set_ylim(-pcl.BELOW_ZERO * top, top)
+    rate_axis(ax=ax, rates=xs)
+    style_key(ax=ax, names=key)
+    pto.header(fig=fig, ax=ax, titles=titles, x=0.085)
+    edges = prs.fit_height(fig=fig, ax=ax, width=8.6, plot_in=4.8, below_in=0.55, lines=0)
+    fig.subplots_adjust(**edges, left=0.085, right=0.975)
+    prs.save(fig=fig, base=base)
+
+
+def draw_panels(rates: list, rows: list, y_keys: tuple, log: bool, panels: list, titles: list, foot: list,
+                base: str) -> None:
+    """--tail --panels' figure: draw's panel twice, a statistic each, with one legend and a footnote."""
+    fig, axes = plt.subplots(1, 2, figsize=(PANELS_WIDTH_IN, 4.8), facecolor=jv.SURFACE)
+    prs.legend_entries(ax=axes[0], rows=rows)
+    xs = [r["rate"] for r in rates]
+    for ax, y_key, panel in zip(axes, y_keys, panels):
+        jv.style(ax=ax, title=panel, unit="seconds")
+        values = prs.method_lines(ax=ax, rows=rows, rates=xs, x_key="rate", y_key=y_key)
+        if log:
+            pto.log_axis(ax, values)
+        else:
+            top = 1.08 * max(values)
+            ax.set_ylim(-pcl.BELOW_ZERO * top, top)
+        rate_axis(ax=ax, rates=xs)
+    fig.align_xlabels(axes)
+    pto.header(fig=fig, ax=axes[0], titles=titles, x=PANELS_LEFT)
+    lines = pto.footnote(fig=fig, x=PANELS_LEFT, paragraphs=foot)
+    edges = prs.fit_height(fig=fig, ax=axes[0], width=PANELS_WIDTH_IN, plot_in=4.8, below_in=0.55, lines=lines)
+    fig.subplots_adjust(**edges, left=PANELS_LEFT, right=0.985, wspace=0.2)
+    prs.save(fig=fig, base=base)
+
+
 def print_table(rows: list) -> None:
     print(f"\n{'rate':>5} {'arrive /s':>9} {'method':17} {'requests':>8} {'X /s':>6} {'out tok/s':>9} {'TTFT mean':>9} "
           f"{'p50':>7} {'p95':>7} {'p99':>8} {'full s':>6} {'waiting':>7}")
@@ -183,6 +264,11 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--x", choices=tuple(FORMS), default="rate", help="the x axis")
     ap.add_argument("--stat", choices=tuple(STATS), default="mean", help="the TTFT statistic on the y axis")
+    ap.add_argument("--tail", choices=TAILS, default=None, help="--x rate only: also draw this percentile, as dashed "
+                    "lines in the same colours with the same markers")
+    ap.add_argument("--panels", action="store_true", help="with --tail: two panels side by side, a statistic each, "
+                    "instead of dashed lines in one panel")
+    ap.add_argument("--log", action="store_true", help="with --tail: a log y axis instead of the linear one")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--partial", action="store_true", help="also take points with fewer finished methods")
     ap.add_argument("--window-lo", type=float, default=900.0, help="the window's start, seconds since the client began")
@@ -192,6 +278,10 @@ def main() -> int:
     ap.add_argument("--cell", default=prs.CELL, help="the sweep's cell folder, <model>_<benchmark>")
     ap.add_argument("--cap", type=int, default=prs.CAP, help="the sweep's cap, the N of its points n<N>_s<seed>")
     a = ap.parse_args()
+    if a.tail and (a.x != "rate" or a.tail == a.stat):
+        sys.exit("STOP: --tail needs --x rate and a percentile other than --stat")
+    if (a.log or a.panels) and not a.tail:
+        sys.exit("STOP: --log and --panels go with --tail; plot_rate_sweep.py draws the mean on a log scale")
     lo, hi = a.window_lo, a.window_hi
     rel = a.out or prs.figures_dir(a.cell)
     out = rel if os.path.isabs(rel) else os.path.join(cs.AC, rel)
@@ -216,11 +306,33 @@ def main() -> int:
     note = " (interim)" if any(r["missing"] for r in rates) else ""
     _x_key, panel, form = FORMS[a.x]
     y_key, stat, short = STATS[a.stat]
-    what = f"{short} {form}{note}"
     os.makedirs(out, exist_ok=True)
-    base = os.path.join(out, f"ttft_{'' if a.stat == 'mean' else a.stat + '_'}vs_{a.x}_s{a.seed}")
-    draw(rates=rates, rows=rows, by=a.x, y_key=y_key, panel=panel.format(stat=stat, cap=s["CAP"]), base=base,
-         titles=[f"{model}, {bench}, {s['CAP']} slots: {what}", f"{model}, {bench}: {what}", f"{model}, {bench}{note}"])
+    if a.tail:
+        tail_key, tail_stat, tail_short = STATS[a.tail]
+        what = f"{short} and {tail_short} TTFT"
+        titles = [f"{model}, {bench}, {s['CAP']} slots: {what} by arrival rate{note}",
+                  f"{model}, {bench}, {s['CAP']} slots: {what}{note}", f"{model}, {bench}: {what}{note}",
+                  f"{model}, {bench}{note}"]
+        name = f"ttft_{a.stat}_{a.tail}{'_panels' if a.panels else ''}_vs_rate{'_log' if a.log else ''}_s{a.seed}"
+        base = os.path.join(out, name)
+        if a.panels:
+            scale = " (log scale)" if a.log else ""
+            foot = [f"TTFT of the requests sent in {lo:,.0f}-{hi:,.0f}{pto.NB}s of each run; a session's wait for one "
+                    f"of the {s['CAP']} slots is not part of it. Each panel has its own scale."]
+            draw_panels(rates=rates, rows=rows, y_keys=(y_key, tail_key), log=a.log, base=base, titles=titles,
+                        foot=foot, panels=[f"{x} time to first token{scale}" for x in (stat, tail_stat)])
+        else:
+            draw_pair(rates=rates, rows=rows, y_keys=(y_key, tail_key), log=a.log, base=base, titles=titles,
+                      panel=f"{stat} (solid) and {tail_stat.lower()} (dashed) time to first token; "
+                            + ("log scale; slot waits are" if a.log else "a session's wait for a slot is")
+                            + " not part of it",
+                      key=[short, tail_stat.lower().replace("-", " ")])
+    else:
+        what = f"{short} {form}{note}"
+        base = os.path.join(out, f"ttft_{'' if a.stat == 'mean' else a.stat + '_'}vs_{a.x}_s{a.seed}")
+        draw(rates=rates, rows=rows, by=a.x, y_key=y_key, panel=panel.format(stat=stat, cap=s["CAP"]), base=base,
+             titles=[f"{model}, {bench}, {s['CAP']} slots: {what}", f"{model}, {bench}: {what}",
+                     f"{model}, {bench}{note}"])
     with open(f"{base}.csv", "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=COLUMNS, extrasaction="ignore")
         w.writeheader()

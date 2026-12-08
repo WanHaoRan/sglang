@@ -43,6 +43,13 @@ COLUMNS = {
     # capped span of at most 1.5 h (1,836 of 2,000), the lengths prefix rule, one system for the hint tables
     "copilot": {"name": "Copilot", "trace": "data/eval/copilot2026_span90m_vs.programs.jsonl.gz", "rate": 0.119,
                 "max_context": 131072},
+    # The author's columns 2 and 3 since 2026-12-08 (EVAL_PLAN.md section 3.2, D4; the traces: section 4.16.1): GAIA as
+    # OpenHands ran it and Terminal-Bench 2.0 as Terminus-2 ran it. Rates by section 3.1's rule over the sessions within
+    # 128K: 192 / 124.3 s and 192 / 429.8 s. A rate-sweep point sets its own RATE after this generator (section 4.16.4).
+    "gaia": {"name": "GAIA", "trace": "data/eval/openhands_gaia.programs.jsonl.gz", "rate": 1.5,
+             "max_context": 131072},
+    "terminal-bench": {"name": "TerminalBench", "trace": "data/eval/terminal_bench.programs.jsonl.gz", "rate": 0.45,
+                       "max_context": 131072},
 }
 # Folder names of the paper's three models (D3), by model profile (evaluations/models/<profile>.env).
 MODEL_NAMES = {"qwen3_14b": "14B", "qwen3_30b_a3b": "30B", "llama3_3_70b": "70B"}

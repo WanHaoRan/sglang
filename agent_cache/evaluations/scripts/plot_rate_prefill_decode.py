@@ -1,7 +1,7 @@
-"""Prefill and decode by arrival rate (EVAL_PLAN.md section 4.15): the prompt tokens each run's server computed a second
-and the output tokens it generated a second over the window, read from the server's own logs, one line per method.
-CPU only. It needs matplotlib, which the sglang_hicache container has (run it there as the host user, so the figures
-stay yours):
+"""Prefill and decode by arrival rate (EVAL_PLAN.md section 4.15): the number of prompt tokens each run's server
+computed over the window and the output tokens it generated a second there, read from the server's own logs, one line
+per method. CPU only. It needs matplotlib, which the sglang_hicache container has (run it there as the host user, so
+the figures stay yours):
 
     docker exec -u "$(id -u):$(id -g)" -e MPLCONFIGDIR=/tmp/mpl -w /sgl-workspace/sglang/agent_cache sglang_hicache \
         python3 -B evaluations/scripts/plot_rate_prefill_decode.py [--seed 0] [--partial] [--window-lo 900] \
@@ -10,9 +10,10 @@ stay yours):
 --cell and --cap name another sweep under evaluations/rate/r*/<cell>/points/n<cap>_s<seed>. --out is by default its
 own folder, evaluations/rate/figures_<model> (plot_rate_sweep.figures_dir), since the file names carry no cell.
 
-Left panel (log scale): prompt tokens computed a second, those a prefill ran through the model; a token found cached
-(on the GPU, in host memory, on SSD or in LMCache) is not computed and not counted. Right panel: output tokens generated a
-second. Both are the rates a run achieved, not an engine's peak speed: below saturation they follow the offered load.
+Left panel (log scale): the number of prompt tokens computed in the window, in millions, those a prefill ran through
+the model; a token found cached (on the GPU, in host memory, on SSD or in LMCache) is not computed and not counted. It
+is work done, not a speed: a higher line computed more tokens. Right panel: output tokens generated a second, the rate
+a run achieved, not an engine's peak speed. Below saturation both follow the offered load.
 None of the five logs a batch's compute time, so a peak prefill speed cannot be read from these logs.
 Sources, each logged interval spread evenly over the time it covers and its share inside the window [lo, hi) kept:
   unified, sglang_hicache (SGLang): a "Prefill batch" line per prefill batch, whose #new-token are the prompt tokens it
@@ -42,9 +43,10 @@ reported, at the first token; the output tokens spread from the first token to t
 prompts against the client's. A CHECK line names a run where the two counts differ by more than CHECK_TOL; a STOP ends
 the script where one differs by more than STOP_TOL (the log's clock or format is not what this script reads).
 Writes <out>/prefill_decode_vs_rate_s<seed>.png, .pdf and .csv, and prints the CSV's rows (a row per run drawn): the two
-values drawn; the prompt tokens a second with the cached ones and the cached share, from the client; the means over the
-window of the requests running and waiting and of the GPU KV cache in use, from the same log lines (each weighted by
-the time it covers); and the log-to-client ratios.
+values drawn (the CSV has the prompt tokens computed as the window's count, prefill_tokens, and a second,
+prefill_tok_per_s); the prompt tokens a second with the cached ones and the cached share, from the client; the means
+over the window of the requests running and waiting and of the GPU KV cache in use, from the same log lines (each
+weighted by the time it covers); and the log-to-client ratios.
 The points and runs are plot_rate_sweep.py's (sweep_points): a point counts once every method of its queue is in its
 manifest; --partial also takes a point with fewer finished methods.
 """
@@ -73,7 +75,8 @@ VL_MAX_GAP_S = 12.5    # arbitrary: after a line without tokens, a longer gap sk
 # 0.125 (0.988): a request scheduled at 789 s got its first token at 929 s, on the other side of the window's start.
 CHECK_TOL, STOP_TOL = 0.02, 0.10
 WIDTH_IN, PLOT_IN, LEFT = 12.0, 4.8, 0.06   # plot_rate_session_time.py's two panels and footnote
-PANELS = (("prefill_tok_per_s", "Prefill: prompt tokens computed per second (log scale)", "tokens/s"),
+LOG_PANEL = "prefill_tokens_m"   # the left panel: the window's count, in millions (not a CSV column)
+PANELS = ((LOG_PANEL, "Prefill: prompt tokens computed in the window (log scale)", "million tokens"),
           ("decode_tok_per_s", "Decode: output tokens generated per second", "tokens/s"))
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 SG_LINE = re.compile(r"^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3})\] (Prefill|Decode) batch")
@@ -84,9 +87,9 @@ SG_FIELDS = {"new": re.compile(r"#new-token: (\d+)"), "running": re.compile(r"#r
 VL_LINE = re.compile(r"INFO (\d\d)-(\d\d) (\d\d):(\d\d):(\d\d) \[loggers\.py:\d+\] Engine 000: Avg prompt throughput: "
                      r"([\d.]+) tokens/s, Avg generation throughput: ([\d.]+) tokens/s, Running: (\d+) reqs, "
                      r"Waiting: (\d+) reqs, .*?GPU KV cache usage: ([\d.]+)%")
-COLUMNS = ("seed", "rate", "arrivals_per_s", "K", "method", "window_from_s", "window_to_s", "prefill_tok_per_s",
-           "decode_tok_per_s", "prompt_tok_per_s", "cached_share", "running_mean", "waiting_mean", "kv_used_pct_mean",
-           "prefill_vs_client", "decode_vs_client", "whole_prompts_vs_client", "run")
+COLUMNS = ("seed", "rate", "arrivals_per_s", "K", "method", "window_from_s", "window_to_s", "prefill_tokens",
+           "prefill_tok_per_s", "decode_tok_per_s", "prompt_tok_per_s", "cached_share", "running_mean", "waiting_mean",
+           "kv_used_pct_mean", "prefill_vs_client", "decode_vs_client", "whole_prompts_vs_client", "run")
 
 
 def overlap(a: float, b: float, lo: float, hi: float) -> float:
@@ -222,7 +225,8 @@ def run_values(path: str, method: str, lo: float, hi: float, checks: list) -> di
         whole = ratio(log=v["prompt"], client=c["prompt"], what="whole prompts", run=run, checks=checks)
         v["prompt"] = continuum_computed(path=os.path.join(server, "scheduler_timestamps"), t0=c["t0"], lo=lo, hi=hi)
     w = hi - lo
-    return dict(prefill_tok_per_s=round(v["prompt"] / w, 1), decode_tok_per_s=round(v["out"] / w, 1),
+    return dict(prefill_tokens=round(v["prompt"]), prefill_tokens_m=v["prompt"] / 1e6,
+                prefill_tok_per_s=round(v["prompt"] / w, 1), decode_tok_per_s=round(v["out"] / w, 1),
                 prompt_tok_per_s=round(c["prompt"] / w, 1),
                 cached_share=round(c["cached"] / c["prompt"], 4) if c["prompt"] else "",
                 running_mean=v["running_mean"], waiting_mean=v["waiting_mean"],
@@ -258,7 +262,7 @@ def draw(rates: list, rows: list, titles: list, foot: list, base: str) -> None:
     for ax, (key, title, unit) in zip(axes, PANELS):
         jv.style(ax=ax, title=title, unit=unit)
         values = prs.method_lines(ax=ax, rows=rows, rates=keys, x_key="rate", y_key=key)
-        if key == "prefill_tok_per_s":
+        if key == LOG_PANEL:
             pto.log_axis(ax, values)
         else:
             top = 1.08 * max(values)
@@ -276,13 +280,14 @@ def print_table(rows: list, checks: list) -> None:
     def f(v, spec: str, width: int) -> str:
         return f"{v:{width}{spec}}" if v != "" else f"{'-':>{width}}"
 
-    print(f"\n{'rate':>5} {'method':17} {'prefill/s':>9} {'decode/s':>8} {'prompt/s':>9} {'cached':>6} {'running':>7} "
-          f"{'waiting':>7} {'KV %':>5} {'prefill log/client':>18} {'decode log/client':>17}")
+    print(f"\n{'rate':>5} {'method':17} {'prefill M':>9} {'prefill/s':>9} {'decode/s':>8} {'prompt/s':>9} "
+          f"{'cached':>6} {'running':>7} {'waiting':>7} {'KV %':>5} {'prefill log/client':>18} "
+          f"{'decode log/client':>17}")
     for r in rows:
-        print(f"{r['rate']:5.3f} {r['method']:17} {r['prefill_tok_per_s']:9,.0f} {r['decode_tok_per_s']:8,.0f} "
-              f"{r['prompt_tok_per_s']:9,.0f} {f(r['cached_share'], '.3f', 6)} {f(r['running_mean'], '.1f', 7)} "
-              f"{f(r['waiting_mean'], '.1f', 7)} {f(r['kv_used_pct_mean'], '.1f', 5)} {r['prefill_vs_client']:18.4f} "
-              f"{r['decode_vs_client']:17.4f}")
+        print(f"{r['rate']:5.3f} {r['method']:17} {r[LOG_PANEL]:9.2f} {r['prefill_tok_per_s']:9,.0f} "
+              f"{r['decode_tok_per_s']:8,.0f} {r['prompt_tok_per_s']:9,.0f} {f(r['cached_share'], '.3f', 6)} "
+              f"{f(r['running_mean'], '.1f', 7)} {f(r['waiting_mean'], '.1f', 7)} "
+              f"{f(r['kv_used_pct_mean'], '.1f', 5)} {r['prefill_vs_client']:18.4f} {r['decode_vs_client']:17.4f}")
     for line in checks:
         print(line)
 
@@ -323,12 +328,11 @@ def main() -> int:
     note = " (interim)" if any(p["missing"] for p in points) else ""
     what = f"prefill and decode by arrival rate{note}"
     span = f"{lo:,.0f}-{hi:,.0f}{pto.NB}s"
-    foot = [f"Tokens a second over {span} of each run, from each server's own log. Left: prompt tokens computed by "
-            f"prefill; a token found cached (on the GPU, in host memory, on SSD or in LMCache) is not counted. "
-            f"Continuum's log "
-            f"counts whole prompts, so its value comes from its scheduler's record of the tokens found cached. Right: "
-            f"output tokens generated. Both are rates achieved, not peak speeds: below saturation they follow the "
-            f"offered load."]
+    foot = [f"Over {span} of each run, from each server's own log. Left: the number of prompt tokens prefill computed, "
+            f"in millions; a token found cached (on the GPU, in host memory, on SSD or in LMCache) is not counted, so "
+            f"a higher line is more work, not more speed. Continuum's log counts whole prompts, so its value comes "
+            f"from its scheduler's record of the tokens found cached. Right: output tokens generated a second, a rate "
+            f"achieved, not a peak speed. Below saturation both follow the offered load."]
     os.makedirs(out, exist_ok=True)
     base = os.path.join(out, f"prefill_decode_vs_rate_s{a.seed}")
     draw(rates=rates, rows=rows, foot=foot, base=base,
