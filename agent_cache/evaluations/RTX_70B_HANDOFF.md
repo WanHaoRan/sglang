@@ -924,7 +924,8 @@ for x in rate throughput; do
     --out evaluations/rate/figures/70B_FreeInference | tail -2
 done
 ```
--> prints the table's rows, then `wrote .../ttft_vs_rate_s0.png, .pdf and .csv` (and `ttft_vs_throughput_s0`). The CSV
+-> prints the table's rows, then `wrote .../70B_FreeInference_ttft_vs_rate_s0.png, .pdf and .csv` (and
+`70B_FreeInference_ttft_vs_throughput_s0`; since 2026-12-09 every figure's name starts with its cell). The CSV
 has a row a run: the arrivals a second, K, requests answered and output tokens a second, TTFT mean and p50 to p99,
 when all slots first filled, and the sessions waiting at the window's end. Add `--stat p99` for the tail figure.
 

@@ -5,10 +5,10 @@ the figures stay yours):
 
     docker exec -u "$(id -u):$(id -g)" -e MPLCONFIGDIR=/tmp/mpl -w /sgl-workspace/sglang/agent_cache sglang_hicache \
         python3 -B evaluations/scripts/plot_rate_prefill_decode.py [--seed 0] [--partial] [--window-lo 900] \
-        [--window-hi 3000] [--out evaluations/rate/figures_14B] [--cell 14B_FreeInference] [--cap 48]
+        [--window-hi 3000] [--out <folder>] [--cell 14B_FreeInference] [--cap 48]
 
 --cell and --cap name another sweep under evaluations/rate/r*/<cell>/points/n<cap>_s<seed>. --out is by default its
-own folder, evaluations/rate/figures_<model> (plot_rate_sweep.figures_dir), since the file names carry no cell.
+folder, evaluations/rate/figures/<cell> (plot_rate_sweep.figures_dir), and the file names start with the cell.
 
 Left panel (log scale): the number of prompt tokens computed in the window, in millions, those a prefill ran through
 the model; a token found cached (on the GPU, in host memory, on SSD or in LMCache) is not computed and not counted. It
@@ -299,7 +299,7 @@ def main() -> int:
     ap.add_argument("--window-lo", type=float, default=900.0, help="the window's start, seconds since the client began")
     ap.add_argument("--window-hi", type=float, default=3000.0, help="the window's end")
     ap.add_argument("--out", default=None, help="the output folder, absolute or relative to agent_cache/; by default "
-                    "evaluations/rate/figures_<model>, <model> the cell's part before its first _")
+                    "evaluations/rate/figures/<cell>")
     ap.add_argument("--cell", default=prs.CELL, help="the sweep's cell folder, <model>_<benchmark>")
     ap.add_argument("--cap", type=int, default=prs.CAP, help="the sweep's cap, the N of its points n<N>_s<seed>")
     a = ap.parse_args()
@@ -334,7 +334,7 @@ def main() -> int:
             f"from its scheduler's record of the tokens found cached. Right: output tokens generated a second, a rate "
             f"achieved, not a peak speed. Below saturation both follow the offered load."]
     os.makedirs(out, exist_ok=True)
-    base = os.path.join(out, f"prefill_decode_vs_rate_s{a.seed}")
+    base = os.path.join(out, prs.figure_name(a.cell, f"prefill_decode_vs_rate_s{a.seed}"))
     draw(rates=rates, rows=rows, foot=foot, base=base,
          titles=[f"{model}, {bench}, {s['CAP']} slots: {what}", f"{model}, {bench}: {what}", f"{model}, {bench}{note}"])
     with open(f"{base}.csv", "w", newline="") as fh:

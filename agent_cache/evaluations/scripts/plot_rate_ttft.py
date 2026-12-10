@@ -4,13 +4,14 @@ marker per run, in the form of one of two papers' figures. Needs matplotlib and 
 
     python3 -B evaluations/scripts/plot_rate_ttft.py [--x rate|throughput] [--stat mean|p50|p90|p95|p99] \
         [--tail p90|p95|p99 [--panels] [--log]] [--seed 0] [--partial] [--window-lo 900] [--window-hi 3000] \
-        [--out evaluations/rate/figures_14B] [--cell 14B_FreeInference] [--cap 48]
+        [--out <folder>] [--cell 14B_FreeInference] [--cap 48]
 
 --cell and --cap name another sweep under evaluations/rate/r*/<cell>/points/n<cap>_s<seed> (the 70B's, for one). --out
-is by default its own folder, evaluations/rate/figures_<model> (plot_rate_sweep.figures_dir), since the file names
-carry no cell.
+is by default the cell's folder, evaluations/rate/figures/<cell> (plot_rate_sweep.figures_dir), and every file name
+starts with the cell (plot_rate_sweep.figure_name).
 
-Writes <out>/ttft_vs_<x>_s<seed>.png, .pdf and .csv for the mean and ttft_<stat>_vs_<x>_s<seed>.* for a percentile, and
+Writes <out>/<cell>_ttft_vs_<x>_s<seed>.png, .pdf and .csv for the mean and <cell>_ttft_<stat>_vs_<x>_s<seed>.* for a
+percentile, and
 prints the CSV's rows (a row per run drawn, with every statistic). Both axes are linear; y is the mean or the
 percentile (cell_summary.q's, xs[min(n - 1, int(p * n))]) of the TTFT of the requests a run sent in the window.
 --x rate (the default), the form of Continuum's Figure 8 (arXiv 2511.02230): x is the arrival rate, the sessions (their
@@ -274,7 +275,7 @@ def main() -> int:
     ap.add_argument("--window-lo", type=float, default=900.0, help="the window's start, seconds since the client began")
     ap.add_argument("--window-hi", type=float, default=3000.0, help="the window's end")
     ap.add_argument("--out", default=None, help="the output folder, absolute or relative to agent_cache/; by default "
-                    "evaluations/rate/figures_<model>, <model> the cell's part before its first _")
+                    "evaluations/rate/figures/<cell>")
     ap.add_argument("--cell", default=prs.CELL, help="the sweep's cell folder, <model>_<benchmark>")
     ap.add_argument("--cap", type=int, default=prs.CAP, help="the sweep's cap, the N of its points n<N>_s<seed>")
     a = ap.parse_args()
@@ -314,7 +315,7 @@ def main() -> int:
                   f"{model}, {bench}, {s['CAP']} slots: {what}{note}", f"{model}, {bench}: {what}{note}",
                   f"{model}, {bench}{note}"]
         name = f"ttft_{a.stat}_{a.tail}{'_panels' if a.panels else ''}_vs_rate{'_log' if a.log else ''}_s{a.seed}"
-        base = os.path.join(out, name)
+        base = os.path.join(out, prs.figure_name(a.cell, name))
         if a.panels:
             scale = " (log scale)" if a.log else ""
             foot = [f"TTFT of the requests sent in {lo:,.0f}-{hi:,.0f}{pto.NB}s of each run; a session's wait for one "
@@ -329,7 +330,8 @@ def main() -> int:
                       key=[short, tail_stat.lower().replace("-", " ")])
     else:
         what = f"{short} {form}{note}"
-        base = os.path.join(out, f"ttft_{'' if a.stat == 'mean' else a.stat + '_'}vs_{a.x}_s{a.seed}")
+        name = f"ttft_{'' if a.stat == 'mean' else a.stat + '_'}vs_{a.x}_s{a.seed}"
+        base = os.path.join(out, prs.figure_name(a.cell, name))
         draw(rates=rates, rows=rows, by=a.x, y_key=y_key, panel=panel.format(stat=stat, cap=s["CAP"]), base=base,
              titles=[f"{model}, {bench}, {s['CAP']} slots: {what}", f"{model}, {bench}: {what}",
                      f"{model}, {bench}{note}"])

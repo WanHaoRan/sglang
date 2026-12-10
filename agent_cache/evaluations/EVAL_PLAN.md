@@ -25,7 +25,7 @@ source), derived (with the inputs) or estimate. The trace numbers come from `eva
 | 9 | Llama-3.3-70B on the RTX box (four RTX PRO 6000 a run, two runs a box): the pilot's knees, then the headline sweep, mechanisms point 2 and hint robustness | §4.1, §3, §4.4, §4.6 | 135 | about 810 on the RTX box (estimate: 24, 720, 42 and 24) | P1 |
 | 10 | Stretch: the 8B model, long context, multi-agent, another GPU, live agents | §4.9 to §4.12, §4.14 | about 150 | about 160 (estimate) | P2 |
 | 11 | Arrival-rate sweep at a cap of 48 sessions, Qwen3-14B on FreeInference SWE-bench (planned 2026-12-04): stage 1 at two rates, the author's review, stage 2 at the other two | §4.15 | 20 | about 21 (estimate) | ready; the author launches it |
-| 12 | The same sweep on the columns the author chose on 2026-12-08 (D4), GAIA and Terminal-Bench 2.0, for Qwen3-14B and Qwen3-30B-A3B: build the two traces, then per cell a knee pilot for its cap and five rates in two stages | §4.16 | 16 pilot runs, 100 sweep runs | about 120 (estimate) | traces built on the laptop 2026-12-08 (§4.16.1); the author launches it |
+| 12 | The same sweep on the columns the author chose on 2026-12-08 (D4), GAIA and Terminal-Bench 2.0, for Qwen3-14B and Qwen3-30B-A3B: build the two traces, find each cell's knee and cap, then five rates per cell, `unified` and `continuum_lmcache` at the two end rates first | §4.16 | 100 sweep runs (the knee came from a calculation and 2 test runs instead of 16 pilot runs) | about 110 (estimate) | traces built and checked on the box 2026-12-08 (§4.16.1); caps decided 2026-12-09: the SWE-bench sweeps' 48 (14B) and 64 (30B) in all four cells (§4.16.3); the four 0.125 pairs run first, then the cells in the order 14B_GAIA, 30B_GAIA, 14B_TerminalBench, 30B_TerminalBench (§4.16.5) |
 
 **Totals (estimate; a headline run takes about 1 h with its boot on one H200, and §4's K = 3N runs are priced at 1.5 h, a
 margin (the timed §4.3 at its own length); a 70B run holds four RTX PRO 6000 for about 1.5 h, 6 GPU-hours; the pilot measures both):**
@@ -142,7 +142,8 @@ binds.
   - GitHub Copilot 2026 and LMCache's traces: set by the same rule from their profiles once converted (§5.3);
   - GAIA and Terminal-Bench 2.0, columns 2 and 3 since 2026-12-08 (§3.2): 1.5 and 0.45 by the same rule (192 /
     124.3 s and 192 / 429.8 s over the sessions within 128K; derived from `evaluations/profiles/openhands_gaia.json`
-    and `terminal_bench.json`). Their knee pilots run at these rates; their sweeps set their own (§4.16);
+    and `terminal_bench.json`). `14B_GAIA`'s two test runs (§4.16.3) ran at GAIA's 1.5, and a knee pilot would run at
+    these rates; their sweeps set their own (§4.16);
   - for reference, FreeInference's interactive subset: 0.2, and TraceLab: 0.57 (derived).
   - At campaign 30's 0.1, SWE-bench offers only 26 sessions, so caps above that would not bind (derived).
 - **Fewer sessions.** Each run replays the first K = 3N sessions of the seeded order: 72, 144, 288 or 384. All K finish
@@ -259,10 +260,16 @@ the source of its recorded runs stand beside it. The sessions within 128K, every
 - **GAIA.** Web research with search, a browser and a terminal; nobody in the loop. A session in service holds
   40,127 tokens on average (derived: prompt plus output, weighted by time over each session's span), 1.5 times
   SWE-bench's mean prompt, and a request brings 3.3 times SWE-bench's new tokens. Prefill and host memory weigh more.
+  Like for like, 1.35 times SWE-bench: by the same rule a SWE-bench session holds 29,805 tokens, not its mean prompt
+  of 26,536 (derived on the traces 2026-12-09, `/home/wanhr/agent_cache_dev/gaia_tb_knee/trace_check/result.json`).
 - **Terminal-Bench 2.0.** Shell tasks in a container: builds, installs, servers. Its tool waits average 10.4 s; 26%
   exceed 10 s and 8% a minute (measured, the trace's `.stats.json`), and a session spends 66% of its span waiting
   (derived). It is the one column where a prefix cache sits idle long enough to leave the GPU and be read back
-  before its next request. A session in service holds 25,994 tokens (derived, as GAIA's).
+  before its next request. A session in service holds 25,994 tokens (derived, as GAIA's), 0.87 times SWE-bench's by
+  the same rule. The 66% is at the trace's own pace (the converter's duration model, 0.742 s + 8.5 ms an output token
+  + 77 us a new token, as on GAIA); replayed on the H200 at 25 to 37 ms a token, a session waits about 35 to 40% of its
+  cycle below the knee (derived over the whole trace with a 0.5 s TTFT: 34 to 42%; 24 to 40% on seed 0's first 72 to
+  288 sessions; `/home/wanhr/agent_cache_dev/gaia_tb_knee/trace_check/result.json`).
 - **What the change costs.** No column is human-paced: §3.4's ranks 1 and 2 have no column, so the evidence for
   Fetch rests on Terminal-Bench's tool waits. LMCache's own benchmark set is no longer a column.
 - **Limits of the two traces.**
@@ -270,7 +277,9 @@ the source of its recorded runs stand beside it. The sessions within 128K, every
     Terminal-Bench's leaderboard dataset is Apache-2.0. tau2-bench was dropped on 2026-12-02 for stating none (D4).
   - GAIA's archives record no tool parameter schemas, so its rebuilt prompts are about 5,000 tokens short of the
     recorded ones: the first prompt is 6.8K tokens against 11.8K recorded (measured on MiniMax-M2.5's runs). The
-    shortfall is the same in every session.
+    shortfall is about 5,000 tokens on every session's first call (4,973 to 4,980 from p10 to p90, 4,897 to 6,570 in
+    all, over the 162 sessions with recorded usage) and smaller on later calls (median 4,058, p10 800; part of it is
+    the two tokenizers' drift; checked 2026-12-08 on MiniMax-M2.5's archive).
   - Sessions over 131,072 tokens are dropped: 60 of 1,297 on GAIA, 18 of 1,328 on Terminal-Bench (measured).
 - **Considered and left out** (measured 2026-12-08 on the public files; not filed):
   - DeepResearch Bench: no public record of it has per-call timing (its official dataset holds final reports;
@@ -1459,7 +1468,7 @@ TTFT against the arrival rate, with the wait for a slot beside them.
 `sglang_hicache` as the host user
 **Touches:** each point's `cell_summary.csv` and `session_summary.csv`; each rate folder's `figures/` and
 `trace_fidelity_s0.csv`; new: `evaluations/scripts/plot_rate_sweep.py` and
-`evaluations/rate/figures/rate_sweep_s0.png`, `.pdf` and `.csv`
+`evaluations/rate/figures/<cell>/<cell>_rate_sweep_s0.png`, `.pdf` and `.csv`
 **Takes:** about a minute a point; half a day to write the script (estimate)
 
 ```bash
@@ -1577,75 +1586,128 @@ cap, which binds on purpose.
 ### 4.16 The columns chosen 2026-12-08: GAIA and Terminal-Bench 2.0 at swept arrival rates
 
 **Status:** planned 2026-12-08 at the author's request, after the author replaced columns 2 and 3 that day (D4,
-§3.2). Both traces are built and checked on the laptop (§4.16.1); nothing has run on a GPU.
+§3.2). Both traces built and checked on the box 2026-12-08 (§4.16.1). Rates decided by the author on 2026-12-09 from a
+calculation on the box (§4.16.3); caps first 32, 48, 40 and 64 by the knee rule, then, after `14B_GAIA` ran at 0.125
+with caps 32 and 48, the author chose the SWE-bench sweeps' caps for all four cells, 48 on the 14B and 64 on the 30B,
+"for the consistency" (about 06:20 UTC). Running: `unified` and `continuum_lmcache` at 0.125 in each cell, then the
+rest of each cell in the order `14B_GAIA`, `30B_GAIA`, `14B_TerminalBench`, `30B_TerminalBench` (§4.16.5).
 **Goal:** §4.15's sweep, as it ran on FreeInference SWE-bench for the 14B and the 30B (25 runs each,
 `evaluations/rate/README.md`), on the two new columns: per cell, each system's throughput and TTFT over the arrival
 rate at one cap.
 **Runs on:** one H200 a run (the launcher of §5.1); the traces and the summaries on the host, CPU only
 **Touches:** new only: `data/raw/openhands_index_gaia/`, `data/raw/terminal_bench_2/`, two traces under `data/eval/`,
-`results/eval_knee_<cell>/`, `evaluations/rate/r<rate>/<cell>/`, `evaluations/rate/runner_<cell>.log`,
-`evaluations/rate/figures_<cell>/`; `/mnt/ssd` (wiped before each method)
-**Takes:** per cell 4 pilot runs of about 43 min and 25 sweep runs of about 65 min, about 30 GPU-hours; the four
-cells about 120 (estimate: the 30B's pilot and sweep runs took 43 and 64.5 min, measured)
+`results/eval_knee_<cell>/` (test runs), `evaluations/rate/r<rate>/<cell>/`, `evaluations/rate/runner_<cell>.log`,
+`evaluations/rate/figures/<cell>/`; `/mnt/ssd` (wiped before each method)
+**Takes:** per cell 25 sweep runs of about 65 min, about 27 GPU-hours; the four cells about 110 (estimate: the 30B's
+sweep runs took 64.5 min, measured). The knee pilots of the first plan (16 runs) were replaced by the calculation and
+two 40-min test runs.
 
 **The cells.** Two models by two columns. `<cell>` is a cell's folder name below; every block is written for
-`14B_GAIA`, and its first line changes for another cell as this table says.
+`14B_GAIA`, and its first line changes for another cell as this table says. Knee and cap: §4.16.3.
 
-| `<cell>` | `M` (`--model`) | `COL` (`--column`) | `CAPS`, the knee pilot's caps | `KN`, the pilot's sessions a cap | Knee, estimate | Cap, estimate |
+| `<cell>` | `M` (`--model`) | `COL` (`--column`) | Knee (sessions) | `CAP` (the author, 2026-12-09) | Cap over knee | Tokens in service at the cap, share of GPU pool + host tier |
 |---|---|---|---|---|---|---|
-| `14B_GAIA` | `qwen3_14b` | `gaia` | `16 24 32 48` | `6` | 21 sessions | about 39 |
-| `14B_TerminalBench` | `qwen3_14b` | `terminal-bench` | `24 32 48 64` | `3` | 30 | about 55 |
-| `30B_GAIA` | `qwen3_30b_a3b` | `gaia` | `16 24 32 48` | `6` | 27 | about 47 |
-| `30B_TerminalBench` | `qwen3_30b_a3b` | `terminal-bench` | `32 48 64 96` | `3` | 40 | about 71 |
+| `14B_GAIA` | `qwen3_14b` | `gaia` | 15 to 17 (derived from two test runs, neither below the knee) | 48 (the knee rule gave 32) | about 3 | 1.98M, 126% |
+| `14B_TerminalBench` | `qwen3_14b` | `terminal-bench` | 28 to 29 (calculated) | 48 | about 1.7 | 1.26M, 80% |
+| `30B_GAIA` | `qwen3_30b_a3b` | `gaia` | 20 to 23 (calculated) | 64 (the knee rule gave 40) | 2.8 to 3.2 | 2.64M, 115% |
+| `30B_TerminalBench` | `qwen3_30b_a3b` | `terminal-bench` | 38 to 39 (calculated) | 64 | about 1.65 | 1.68M, 73% |
 
-**The estimates** only place each pilot's caps; the pilot measures the knee. They scale the SWE-bench cells'
-measured values (`evaluations/headline/14B_FreeInference/KNEE.md` §3, `results/eval_qwen3_30b_knee/README.md` §3) by
-each column's profile (§3.2):
-- **Ceiling:** the SWE-bench cell's, times its 195 output tokens a request over the column's (399 on GAIA, 524 on
-  Terminal-Bench): 1.39 and 1.06 requests a second on the 14B (from 2.847), 2.19 and 1.67 on the 30B (from 4.482).
-  This takes decode as the bound and ignores the columns' larger prefills.
-- **Cycle below the knee:** the column's output at the SWE-bench cell's decode time a token (33.4 ms on the 14B,
-  24.6 ms on the 30B), plus the column's mean wait (1.59 s and 10.44 s), plus the cell's TTFT there (0.38 and
-  0.67 s): 15.3 and 28.3 s on the 14B, 12.1 and 24.0 s on the 30B.
-- **Knee and cap:** N* = ceiling x cycle; the cap is 1.85 N* on the 14B and 1.77 N* on the 30B, the two SWE-bench
-  sweeps' ratios (48 / 26 and 64 / 36.1).
-- **Capacity in sessions:** the ceiling over the requests a session (21.4 and 28.0): 0.065 and 0.038 sessions a
-  second on the 14B, 0.102 and 0.060 on the 30B, against 0.05 and 0.076 on SWE-bench (derived).
+The SWE-bench sweeps, for comparison: cap 48 at 1.85 times the 14B's knee of 26, cap 64 at 1.77 times the 30B's
+36.1. Tokens in service here are the cap times what a session holds over the whole trace at a nominal replay pace (30
+ms an output token, 0.5 s TTFT): 30.9K on SWE-bench, 41.2K on GAIA, 26.2K on Terminal-Bench (derived,
+`/home/wanhr/agent_cache_dev/gaia_tb_knee/mine/trace_inputs.json`); on it the SWE-bench caps hold 1.48M (94% of the
+14B's 1.57M of GPU pool plus host tier) and 1.97M (86% of the 30B's 2.30M). Simulated in the sweeps' own window at
+0.125 (`/home/wanhr/agent_cache_dev/gaia_tb_knee/simulation/`), the SWE-bench sweeps held less, 1.31M (84%) and 1.70M
+(74%): a session there holds about its mean prompt. On that measure the Terminal-Bench caps hold about as much as the
+SWE-bench sweeps did (pages shared between sessions counted once: 14B 1.24M against 1.29M, 30B 1.70M against 1.67M),
+and the GAIA caps of the knee rule (32 and 40) 77 to 84% of it, so stage 1's refused reads decide the Terminal-Bench
+caps. Terminal-Bench's knee rule gives the SWE-bench sweeps' caps; GAIA's longer contexts move its knees lower, and
+the author kept the SWE-bench caps there too, so the GAIA cells run about 3 times past their knees, as the 14B's
+SWE-bench cap-96 point did.
+
+**Why one cap per model (the author, 2026-12-09).** `14B_GAIA` at 0.125 with both caps, measured, `unified` against
+`continuum_lmcache` (`evaluations/rate/README.md`; cap 32's pair in `results/eval_cap32_14B_GAIA/`):
+
+| 14B GAIA, rate 0.125 | `unified` cap 32 | `continuum_lmcache` cap 32 | `unified` cap 48 | `continuum_lmcache` cap 48 |
+|---|---|---|---|---|
+| Requests a second | 0.938 | 0.850 | 0.932 | 0.840 |
+| Mean / median TTFT | 16.1 / 13.7 s | 11.9 / 0.44 s | 32.8 / 16.0 s | 30.1 / 0.45 s |
+| p95 / p99 TTFT | 35 / 46 s | 51 / 256 s | 81 / 91 s | 202 / 559 s |
+| A session's first request, mean TTFT | 14 s | 68 s | 29 s | 257 s |
+| SSD read dispatches refused host room | 0.1% | - | 12.6% | - |
+
+Cap 48 gives neither method more throughput, doubles every wait, lets Continuum's first requests starve four times as
+long, and refuses 12.6% of `unified`'s SSD reads (past §4.16.5's 5%). The author chose it for one cap per model
+across the three columns; the refused reads at cap 48 are a limit to state with the result.
+
+**The first estimates (2026-12-08, on the laptop; superseded by §4.16.3).** They scaled the SWE-bench cells' measured
+ceilings by output length alone, which takes decode as the bound and ignores the columns' larger prefills and
+contexts: knees 21, 30, 27 and 40 sessions and caps about 39, 55, 47 and 71, in the table's order. On the box, GAIA's
+contexts fill the GPU pool with about 15 running requests instead of SWE-bench's 20 on the 14B, and its requests
+prefill 3.3 times SWE-bench's tokens: its ceilings came out 26 to 34% under the estimates (the measured 1.017 at
+cap 32 is 27% under 1.39) and its knees about a quarter lower (14 to 34%). Terminal-Bench's came out within about
+10%.
 
 **What each column adds to SWE-bench** (§3.2, measured on the traces).
-- **GAIA: more context a session.** At equal caps it loads memory 1.5 times as much: 48 sessions hold 1.93M tokens
-  (derived: 48 x 40,127), against 1.27M on SWE-bench (48 x 26,536) and the 14B's 0.98M tokens of host memory.
-- **Terminal-Bench: long tool waits.** They average 10.4 s, against a p90 of 4.2 s on SWE-bench, and fill 66% of a
-  session's span. Its 48 sessions hold 1.25M tokens (48 x 25,994), as SWE-bench's.
+- **GAIA: more context a session.** At equal caps it loads memory 1.33 times as much as SWE-bench on the
+  whole-trace measure above (41.2K against 30.9K tokens a session): 48 sessions hold about 1.98M tokens, against
+  1.48M on SWE-bench and the 14B's 1.57M of GPU pool plus host tier.
+- **Terminal-Bench: long tool waits.** They average 10.4 s, against a p90 of 4.2 s on SWE-bench, and fill about 35
+  to 40% of a cycle at the replay's pace (66% at the trace's own pace, §3.2). Its 48 sessions hold about 1.26M
+  tokens on the whole-trace measure, less than SWE-bench's 1.48M; in the sweeps' own window about as much.
 
 **The design.** §4.15's, with each cell's own cap.
 - **Rates.** 0.025, 0.050, 0.075, 0.100 and 0.125 sessions a second, nominal: the five of the SWE-bench sweeps, so
   the columns share an axis. They offer K = 99, 186, 276, 372 and 461 sessions before the wall cap (derived: the
-  client's seeded arrival times, which do not depend on the trace). By the estimates they span 0.4 to 1.9 times
-  capacity on `14B_GAIA`, 0.7 to 3.3 on `14B_TerminalBench`, 0.2 to 1.2 on `30B_GAIA` and 0.4 to 2.1 on
-  `30B_TerminalBench`.
-- **More rates where five do not pass saturation.** If a cell's knee pilot puts its capacity above 0.083 sessions a
-  second, 0.125 is under 1.5 times it: add 0.175 and 0.250 (K = 644 and 900, derived) to that cell's stage 2. The
-  estimates expect this for `30B_GAIA` only. Both traces hold more sessions than any of these K (1,237 and 1,310).
-- **Cap.** One per cell, from its knee pilot by the 30B's rule (§4.16.3).
-- **A run, the window, the pairing, the GPU unit:** §4.15's. Arrival mode with a 1 h wall cap, requests sent from
-  900 to 3,000 s, the five methods of a point on the same sessions at the same times, every run on
-  `GPU-dfe98332-eaaa-89ef-7c02-f98ece56f758` (`evaluations/rate/README.md`).
-- **Stages, per cell.** The knee pilot (§4.16.3); stage 1, the two end rates 0.125 and 0.025 (§4.16.5); the
-  author's review; stage 2, the other three rates (§4.16.6).
-- **Order of the cells.** `14B_GAIA`, `14B_TerminalBench`, `30B_GAIA`, `30B_TerminalBench`: the 14B first, as the
+  client's seeded arrival times, which do not depend on the trace). Decided 2026-12-09: no cell needs 0.175 or 0.250,
+  since every cell's capacity, 0.038 to 0.076 sessions a second, is under 0.083 and 0.125 is 1.6 to 3.3 times it
+  (§4.16.3); least on `30B_GAIA`, whose simulated slots first fill at 0.100, so there 0.125 is 1.25 times its first
+  saturating rate. If a cell's stage 1 puts its capacity above 0.083, add 0.175 and 0.250 (K = 644 and 900, derived)
+  to its stage 2. Optional for the two 14B cells: 0.0375 (K = 141), decided after their stage 1 (below).
+- **Cap.** One per cell, the table's (§4.16.3).
+- **A run, the window, the pairing:** §4.15's. Arrival mode with a 1 h wall cap, requests sent from 900 to 3,000 s,
+  the five methods of a point on the same sessions at the same times.
+- **The GPU unit.** The SWE-bench sweeps all ran on `GPU-dfe98332-eaaa-89ef-7c02-f98ece56f758`. The box was
+  preempted twice on 2026-12-08 and came back with another H200 each time; `14B_GAIA` runs on
+  `GPU-2eb1bb10-d60c-8de3-8829-efc16d740cba`. The chain writes the unit into the cell's runner log when it starts
+  the pair (`14B_GAIA`'s, as run, also when it starts the rest); `run_baselines.sh` writes none, so a relaunch by hand
+  first appends `relaunch <time>, GPU <uuid>` to `evaluations/rate/runner_<cell>.log` (§4.16.5). A preemption can move
+  a cell's later runs to another unit (§4.15.3 says how to report that).
+- **Stages, per cell (the author, 2026-12-09).** Stage 1: `unified` and `continuum_lmcache` at 0.125 (`unified`
+  first) and at 0.025 (`continuum_lmcache` first), as the SWE-bench pilot ran. As run: the four cells' 0.125 pairs
+  first (04:07 to about 12:45 UTC), then per cell its 0.025 pair, the other three methods at both rates (appended by
+  `append_methods.py`) and stage 2 (0.050, 0.075 and 0.100, five methods each), in one chain without a stop
+  (§4.16.5, §4.16.6).
+- **Order of the cells (the author, 2026-12-09).** `14B_GAIA`, `30B_GAIA`, `14B_TerminalBench`, `30B_TerminalBench`
+  for the rest; the first plan was the 14B first, as the
   SWE-bench sweeps ran. The author may set another.
-- **Seeds.** Seed 0 only, as §4.15.
+- **Seeds.** Seed 0 only, as §4.15. Seed 0's first sessions are heavier than each trace's average (Terminal-Bench:
+  prompts 11 to 23% longer and think 7 to 30% shorter in the first 72 to 288; GAIA: 2 to 9% longer prompts), which
+  puts Terminal-Bench's simulated seed-0 knees at or near the lowest of seeds 0 to 7 (14B 27.6 against a median of
+  33.4; 30B 38.2 against 40.1), but not GAIA's (14B 13.8, the median; 30B 23.2 against 21.9) (derived:
+  `/home/wanhr/agent_cache_dev/gaia_tb_knee/mine/trace_inputs.json`, `simulation/result.json` there).
 
-**Expected result (estimate):** per cell the shape §4.15 measured on SWE-bench. At 0.025 the five are within a few
-tenths of a second of each other and answer what arrives. Past its capacity `unified` holds its knee pilot's
-throughput at the cell's cap, and each baseline answers fewer requests at a higher mean TTFT. How large the lead
-is on either column is the finding: no system has run on them.
+**Expected result (simulated, `unified` alone, at the caps):** requests answered a second and mean TTFT over the window.
+
+| `<cell>` (cap) | 0.025 | 0.050 | 0.075 | 0.100 | 0.125 |
+|---|---|---|---|---|---|
+| `14B_GAIA` (48) | 0.54, 0.25 s | 0.98, 4.7 s | 1.07, 25.7 s | 0.98, 30.3 s | 0.96, 31.7 s |
+| `14B_TerminalBench` (48) | 0.71, 0.16 s | 1.11, 9.8 s | 1.05, 15.9 s | 1.01, 18.4 s | 0.99, 18.9 s |
+| `30B_GAIA` (64) | 0.52, 0.17 s | 1.07, 0.30 s | 1.46, 4.7 s | 1.66, 19.1 s | 1.63, 25.3 s |
+| `30B_TerminalBench` (64) | 0.72, 0.10 s | 1.44, 0.21 s | 1.67, 9.7 s | 1.58, 16.4 s | 1.48, 18.6 s |
+
+So on the 30B cells 0.025 and 0.050 sit below `unified`'s capacity, 0.075 at its bend and 0.100 and 0.125 past it,
+as on the 30B's SWE-bench sweep. On the 14B cells `unified` is at or past capacity already at 0.050: the stretch where
+it keeps up and the baselines do not, SWE-bench's 0.050 on the 14B, lies between 0.025 and 0.050 here. Hence the
+optional 0.0375: add it if, at stage 1, the five tie at 0.025 and the four baselines have saturated well before
+0.125. The simulation has no host memory or SSD, so it cannot show refused reads; the baselines were not simulated.
 
 **If it differs:**
 - `unified`'s throughput falls during its plateau at 0.125, with SSD read dispatches refused host room: the cap
-  loads host memory beyond what the design holds. On SWE-bench the 14B kept its ceiling with 1.27M tokens in
-  service (cap 48) and lost it with 2.5M (cap 96). Take the next lower pilot cap and rerun stage 1.
+  loads host memory beyond what the design holds. On SWE-bench the 14B kept its ceiling with about 1.48M tokens in
+  service (cap 48) and lost it with about 2.96M (cap 96), on the whole-trace measure. Take the next lower multiple of 8
+  as the cell's cap (or measure it first with §4.16.3's knee pilot), write the cell's five points at it (§4.16.4), and
+  launch its chain again (§4.16.5).
 - The five tie at every rate of a cell: its rates are below every system's capacity. Check the sessions in service
   (`live`) at 0.125, then add the two higher rates.
 - A baseline leads `unified` at an overloaded rate: report it as measured, after checking that both had all slots
@@ -1658,18 +1720,28 @@ tool waits (Terminal-Bench), and at which cap for each.
 - **Recorded sessions of other models.** Each column replays sessions that other models produced, with forced
   output lengths, as SWE-bench does: GAIA's from four models' OpenHands runs, Terminal-Bench's from three models'
   Terminus-2 runs.
-- **GAIA's prompts are about 5,000 tokens short** of the recorded ones, the same in every session (§3.2).
+- **GAIA's prompts are about 5,000 tokens short** of the recorded ones on every first call, less on later ones (§3.2).
 - **OpenHands's archives state no licence** (§3.2).
 - **§4.15's limits hold here too:** the cap bounds the claim, one seed, and TTFT leaves out the wait for a slot.
+- **GAIA's caps sit about 3 times past its knees** (one cap per model, the author's choice), where `unified` on the
+  14B refused 12.6% of its SSD reads at 0.125 and its TTFT split into requests under 10 s and over a minute.
+- **The knees rest on one tested cell.** `14B_GAIA` has two test runs, neither below the knee; the other three were
+  calculated. The simulator predicted both runs' throughput within 3% (0.922 against 0.938, recorded during that run;
+  0.990 against 1.017); the closed form matched cap 16 within 1% and read cap 32 5 to 6% low (0.958 against 1.017,
+  recorded before it ran) (§4.16.3). Each cell's stage 1 at 0.125 checks its cap.
 
 #### 4.16.1 Build the two traces
 
-**Status:** built and checked on the laptop 2026-12-08 (there in `data/converted/`); not yet on the box
+**Status:** built and checked on the laptop 2026-12-08 (there in `data/converted/`), then on the box the same day
+(GAIA 22:20 UTC, Terminal-Bench 23:33 UTC): the check block's two lines (`openhands_gaia: kept 1237 | ...` and
+`terminal_bench: kept 1310 | ...`) came out exactly as below. The plan's
+Terminal-Bench download failed on the box (HTTP 429, below); the folder-by-folder block replaced it
 **Goal:** the two pinned traces under `data/eval/`, equal to the laptop's.
 **Runs on:** host shell as `wanhr`, in `/home/wanhr/sglang/agent_cache`; CPU only
 **Touches:** new `data/raw/openhands_index_gaia/` (four archives, 956 MB) and `data/raw/terminal_bench_2/` (2,667
 files, 188 MB); new `data/eval/openhands_gaia.programs.jsonl.gz`, `data/eval/terminal_bench.programs.jsonl.gz`,
-their `.stats.json` and two logs. Nothing existing changes: the converters refuse to overwrite a trace.
+their `.stats.json` and two logs; `/home/wanhr/agent_cache_dev/venv_lmc` (new, only when missing: the converters'
+venv, from the network). Nothing existing changes: the converters refuse to overwrite a trace.
 **Takes:** minutes to download; 4.4 min and 2.6 min to convert (measured on the laptop, one core each); GPU idle
 
 `scripts/convert_openhands_index.py` and `scripts/convert_terminal_bench.py` rebuild each call's messages from the
@@ -1685,7 +1757,16 @@ echo "transformers: $($PY -c 'import transformers; print(transformers.__version_
 $PY -B -m unittest test_convert_openhands_index test_convert_terminal_bench 2>&1 | tail -3
 ```
 -> prints the transformers version, then `Ran 30 tests in ...` and `OK`. Pass: `OK`. `No such file` for `$PY`:
-make the venv first (`evaluations/columns/lmcache.md` §6.1).
+make the venv first. On the box (2026-12-08) it was made with the laptop's transformers, from the network:
+
+```bash
+# host: the converters' venv with the laptop's transformers 4.57.0 (network; about a minute)
+uv venv --python 3.12 /home/wanhr/agent_cache_dev/venv_lmc && \
+  uv pip install -p /home/wanhr/agent_cache_dev/venv_lmc/bin/python "transformers==4.57.0" jinja2 huggingface_hub numpy
+```
+-> `+ transformers==4.57.0` among the installed packages (uv warns that 4.57.0 is yanked; it works). A transformers
+5.19.0 venv built the same Terminal-Bench trace (`trees_sha256` `1d76089056afa514`, checked 2026-12-08); GAIA was
+not built with it.
 
 ```bash
 # host: GAIA: the run archives of four models into a new folder (956 MB), then their checksums
@@ -1734,6 +1815,48 @@ S=data/raw/terminal_bench_2/submissions/terminal-bench/2.0
 echo "step logs: $(find $S -name trajectory.json | wc -l); results: $(find $S -name result.json | wc -l)"
 ```
 -> `step logs: 1332; results: 1335`. Pass: both counts (three Kimi-K2.5 trials have no step log in the dataset).
+On the box (2026-12-08) this block failed: `snapshot_download` lists the whole dataset (about 200 pages of 1,000
+files) and Hugging Face answered HTTP 429 to the anonymous client before the list was done. This one lists only the
+three run folders and fetches each file with retries; it is resumable (files already there are skipped), and its
+`allow_patterns` filter is `snapshot_download`'s, so it fetches the same 2,667 files:
+
+```bash
+# host: the same download folder by folder, with retries on 429 (resumable; about 15 min with the rate limit's waits)
+cd /home/wanhr/sglang/agent_cache && /home/wanhr/agent_cache_dev/venv_lmc/bin/python - <<'EOF'
+import concurrent.futures as cf, os, time
+from huggingface_hub import HfApi, hf_hub_download
+from huggingface_hub.errors import LocalEntryNotFoundError
+from huggingface_hub.utils import HfHubHTTPError, filter_repo_objects
+REPO, TYPE, LOCAL = "harborframework/terminal-bench-2-leaderboard", "dataset", "data/raw/terminal_bench_2"
+runs = ("Terminus2__Minimax-m2.5", "Terminus2__Kimi-k2.5", "Terminus2__DeepSeek-V3.2")
+allow = [f"submissions/terminal-bench/2.0/{r}/*/*/{f}" for r in runs for f in ("agent/trajectory.json", "result.json")]
+def retry(fn, what):
+    for i in range(12):
+        try:
+            return fn()
+        except (HfHubHTTPError, LocalEntryNotFoundError, OSError) as e:
+            code = getattr(getattr(e, "response", None), "status_code", None)
+            if (not isinstance(e, LocalEntryNotFoundError) and isinstance(e, HfHubHTTPError)
+                    and code not in (429, 500, 502, 503, 504)):
+                raise
+            print(f"{what}: HTTP {code}, retry {i + 1}", flush=True); time.sleep(min(120, 5 * 2 ** i))
+    raise SystemExit(f"STOP: {what} kept failing")
+api, paths = HfApi(), []
+for r in runs:
+    d = f"submissions/terminal-bench/2.0/{r}"
+    listed = retry(lambda: [e.path for e in api.list_repo_tree(REPO, repo_type=TYPE, path_in_repo=d, recursive=True)
+                            if hasattr(e, "size")], f"list {r}")
+    paths += list(filter_repo_objects(listed, allow_patterns=allow))
+todo = [p for p in paths if not os.path.exists(os.path.join(LOCAL, p))]
+print(f"to download: {len(todo)} of {len(paths)}", flush=True)
+with cf.ThreadPoolExecutor(2) as ex:
+    list(ex.map(lambda p: retry(lambda: hf_hub_download(REPO, p, repo_type=TYPE, local_dir=LOCAL), p), todo))
+EOF
+S=data/raw/terminal_bench_2/submissions/terminal-bench/2.0
+echo "step logs: $(find $S -name trajectory.json | wc -l); results: $(find $S -name result.json | wc -l)"
+```
+-> `to download: 2667 of 2667` (fewer when resumed), retry lines while the rate limit holds, then the same counts as
+above. Pass: `step logs: 1332; results: 1335`.
 
 ```bash
 # host: convert Terminal-Bench (about 3 min; writes the trace, its stats and a log; stops if the trace exists)
@@ -1813,13 +1936,84 @@ grep -c '"openhands_gaia": "GAIA"' evaluations/scripts/plot_ttft_over_time.py ev
 
 #### 4.16.3 The knee and the cap of a cell
 
-**Status:** not started; the author launches it
-**Goal:** the cell's knee by `KNEE.md` §1 and §3, and from it the cap of its sweep, as the 30B's on SWE-bench
-(`results/eval_qwen3_30b_knee/README.md`).
-**Runs on:** host shell as `wanhr`; the H200, one run at a time
-**Touches:** new `results/eval_knee_<cell>/` (four points, `unified`'s four runs, `runner.log`, then
-`closed_loop_s0.csv` and `trace_fidelity_s0.csv`); `/mnt/ssd` (wiped before each run)
-**Takes:** four runs of about 43 min, about 2.9 GPU-hours a cell (estimate: the 30B's pilot, measured); GPU busy
+**Status:** done 2026-12-09 for the four cells: a calculation on the box, checked against two test runs of
+`14B_GAIA`; the knee rule gave caps 32, 48, 40 and 64 and the author decided the rates the same day. After
+`14B_GAIA` ran at 0.125 with caps 32 and 48, the author chose 48 and 64, the SWE-bench sweeps' caps, for all four
+cells (§4.16). The knee pilot below, the first plan, did not run; it stays for a cell whose stage 1 rejects its cap.
+**Goal:** each cell's knee by `KNEE.md` §1 and §3, and from it the cap of its sweep, as the 30B's on SWE-bench
+(`results/eval_qwen3_30b_knee/README.md`), without four pilot runs a cell.
+**Runs on:** host, CPU only (the calculation); the H200 for the test runs
+**Touches:** the working folder `/home/wanhr/agent_cache_dev/gaia_tb_knee/` (outside the repository: the cost-model
+fits `cal14b/` and `cal30b/`, the closed form `analytic/`, the simulator `simulation/sim.py`, the trace checks
+`trace_check/`); `results/eval_knee_14B_GAIA/` (two test runs, README there)
+**Takes:** about 2 h of CPU for the calculation, 1.5 GPU-hours for the two test runs
+
+**How the knees were found.** Three steps, each checked against the SWE-bench measurements before use.
+1. **The H200's cost, fitted on the SWE-bench runs' server logs** (14B: 18 runs, `unified` and `sglang_hicache` at
+   caps 24 to 128 and at the five rates; 30B: 16 runs, `unified` at its knee pilot's six caps and both methods at the
+   five rates, 12 of them in the final fit):
+   - 14B: a decode step takes 8.40 ms - 0.037 ms x B + 43.95 ns x K (B running requests, K tokens of KV read; KV read
+     at 3.73 TB/s; R2 0.99); a prefill batch 8.35 ms + 42.0 us a new token + 1.42 ns a new-token x context-token pair.
+   - 30B: 2.98 ms + 0.006 ms x B + 25.4 ns x K + 4.33 ms x (1 - 0.85^B) a step (the last term the experts a batch
+     touches); prefill 16.7 ms + 11.9 us a token + 1.35 ns a pair.
+   - At saturation the GPU pool bounds the running batch: B = 0.96 x pool / (KV a decoding request holds). So a
+     column's ceiling falls with its contexts as well as its output: GAIA's run about 15 requests at once on the 14B
+     where SWE-bench's ran 20.
+2. **Two estimates of each knee from those costs**, on the sessions seed 0 replays: a closed form on the requests a
+   pilot's window serves, and a simulation of the server (admission into the GPU pool, chunked prefill, decode steps)
+   driven by the client's own seeded arrivals. Checked on SWE-bench, in sample (the cost fits came from these runs'
+   logs; the closed form also takes their measured below-knee TTFT): as applied to the cells, the closed form gives N*
+   26.2 (14B) and 37.8 (30B) and the simulator 25.8 and 36.4, against 25.9 and 36.1 derived from the measured runs
+   (KNEE.md §3, `results/eval_qwen3_30b_knee/README.md` §3); the simulator reproduced all eleven 30B SWE-bench runs'
+   throughput within 2.0%.
+3. **Two test runs on the new GPU unit** (`results/eval_knee_14B_GAIA/`, `unified` alone, §4.16.3's pilot setting):
+   cap 16, 0.938 requests a second, mean TTFT 1.39 s; cap 32, 1.017 a second, 14.5 s, 0 of 539 SSD reads refused.
+   The simulation's predictions, recorded at 00:35:53 UTC (28 minutes into the cap-16 run, before any of its records
+   were read; before the cap-32 run launched at 00:48), had 0.922 and 1.39 s, then 0.990 and 14.8 s.
+
+**The result** (the cells' knee inputs and runs: `/home/wanhr/agent_cache_dev/gaia_tb_knee/`; capacity is the
+ceiling over the requests a session):
+
+| `<cell>` | Ceiling, requests a second | Knee N* (closed form; simulation) | 1.85 or 1.77 x N* | Capacity, sessions a second | Cap by the rule (used) |
+|---|---|---|---|---|---|
+| `14B_GAIA` | 0.94 to 1.02 (1.017 measured at cap 32) | 16.2; 13.8; 15 to 17 from the test runs | 26 to 31 | 0.044 to 0.048 | 32 (48) |
+| `14B_TerminalBench` | 1.07 to 1.14 | 29.3; 27.6 | 51 to 54 | 0.038 to 0.041 | 48 (48) |
+| `30B_GAIA` | 1.44 to 1.63 (plateau 1.48 to 1.53) | 20.2; 23.2 | 36 to 41 | 0.067 to 0.076 | 40 (64) |
+| `30B_TerminalBench` | 1.68 to 1.81 | 39.1; 38.2 | 68 to 69 | 0.060 to 0.065 | 64 (64) |
+
+- **The cap:** 1.85 N* on the 14B and 1.77 N* on the 30B, the SWE-bench sweeps' ratios, rounded to a multiple of 8
+  (the author: "a nice number such as 24, 48, 64, 72, 96"): up on `14B_GAIA` (26 to 31, to 32), to 40 on `30B_GAIA`
+  (36 to 41), and down on the two Terminal-Bench cells, to the SWE-bench sweeps' own caps 48 and 64 (51 to 54 lies
+  between 48 and 56, 68 to 69 between 64 and 72), after the author asked whether the same caps could serve. Every
+  cap's tokens in service stay under the SWE-bench sweeps' on §4.16's whole-trace measure; simulated in the sweeps'
+  window the Terminal-Bench caps hold about as much as they did, so stage 1's refused reads decide those two caps.
+- **14B_GAIA's knee rests on two test runs, neither below it.** Cap 16 is just past the knee (TTFT 1.39 s, 2.9 to
+  3.0 s in the minutes whose prompts averaged 40K to 47K tokens), and cap 32 doubled the sessions for 8% more
+  throughput. With no sub-second cap run (cap 12 was cancelled), N* is derived: 0.938 to 1.017 requests a second times
+  cap 16's cycle, its TTFT at 0.5 s or as measured (16.2 to 17.1 s), gives 15 to 17; the simulated cycle at cap 12
+  (13.97 s) would give 14. Its cap-32 run already filled the host tier and read about 1 GB/s from the SSD (about 15M
+  tokens in 40 min), with no read refused. Cap 48 would hold about a third more tokens than the 14B's SWE-bench cap
+  48 on §4.16's measure (1.98M against 1.48M), and about a fifth more counting each shared page once (1.49M against
+  1.24M, simulated).
+- **The SWE-bench caps on GAIA, tried at the author's request:** `unified` at 0.125 with cap 48 on `14B_GAIA` ran 22
+  min before the author chose cap 32 and stopped it (`results/eval_r125_check/14B_GAIA/`, kept as a record); the
+  other three such checks did not run.
+- **What the trace checks changed:** 74 of the 78 checks of this plan's trace numbers (the new columns, §3.2's
+  SWE-bench row and the K of each rate) match the traces; four differ. §3.2 now corrects two (the memory comparison
+  and GAIA's prompt shortfall); the other two were inputs of the first estimates, now superseded. The memory comparison with SWE-bench was not like for like (a SWE-bench
+  session holds 29,805 tokens by GAIA's rule, not 26,536), GAIA's prompt shortfall varies after the first call, the
+  SWE-bench decode times a token were 7 to 9% low (35.9 and 27.0 ms, not 33.4 and 24.6), and think per request with 0
+  for a session's first is 1.51 and 10.07 s, not the waits' 1.59 and 10.44 s.
+
+**Expected lessons:** a column's knee moves with the KV a running request holds as much as with its output; GAIA's
+long contexts cut the sessions a cap can carry on the 14B by about a third (cap 32 against SWE-bench's 48; knee 15
+to 17 against 26) before host memory and the SSD bind, while Terminal-Bench's long waits let more sessions share the
+same GPU.
+
+**The knee pilot (the first plan; not run).** For a cell whose stage 1 rejects its cap, or to measure a calculated
+knee. Each block is written for `14B_GAIA`; per cell, the caps bracket the knee above (`CAPS`) with `KN` sessions a
+cap: `14B_GAIA` `12 16 24 32`, `KN=6`; `14B_TerminalBench` `24 32 48 64`, `KN=3`; `30B_GAIA` `16 24 32 48`, `KN=6`;
+`30B_TerminalBench` `32 48 64 96`, `KN=3`. `14B_GAIA`'s caps 16 and 32 have run (above).
 
 The 30B pilot's setting on the cell's column: `unified` alone, a 40 min wall cap, sessions arriving at the column's
 rate (1.5 a second on GAIA, 0.45 on Terminal-Bench), seed 0. K is 3N on Terminal-Bench, as there. On GAIA it is 6N:
@@ -1827,23 +2021,27 @@ a GAIA session has 21 requests against SWE-bench's 59, so 3N of them would keep 
 (estimate).
 
 ```bash
-# host: write the cell's four knee points (CPU only, seconds)
-cd /home/wanhr/sglang/agent_cache && M=qwen3_14b; COL=gaia; CELL=14B_GAIA; CAPS="16 24 32 48"; KN=6
+# host: write the cell's knee points not yet written (CPU only, seconds); points written 2026-12-09 for the
+# cancelled test flights are kept (each equals what this block would write)
+cd /home/wanhr/sglang/agent_cache && M=qwen3_14b; COL=gaia; CELL=14B_GAIA; CAPS="12 24"; KN=6
 for n in $(echo $CAPS); do
+  [ -f results/eval_knee_$CELL/$CELL/points/n${n}_s0/queue.txt ] && { echo "n${n}_s0: written before, kept"; continue; }
   python3 -B evaluations/scripts/make_cell.py --model $M --column $COL --cap $n --seed 0 \
     --study ../results/eval_knee_$CELL --systems unified --sessions $((KN * n)) --wall-s 2400 || break
 done
 sed -i 's#evaluations/\.\./results/#results/#g' results/eval_knee_$CELL/$CELL/points/n*_s0/settings.env
 grep -H -E '^(RATE|CAP|DURATION|RUNS)=' results/eval_knee_$CELL/$CELL/points/n*_s0/settings.env
 ```
--> four lines `... 1 methods (unified), K = <KN x cap>, wall cap 2400 s`, then per point its `RATE` (1.5 on GAIA,
+-> one line per cap in `CAPS`, either `n<cap>_s0: written before, kept` or `... 1 methods (unified), K = <KN x cap>,
+wall cap 2400 s` (for `14B_GAIA`: `n12_s0: written before, kept`, then `.../n24_s0: ... K = 144, ...`), then per point
+its `RATE` (1.5 on GAIA,
 0.45 on Terminal-Bench), `CAP`, `DURATION=2400` and `RUNS=results/eval_knee_<cell>/<cell>`. Pass: no `STOP` line and
 no `evaluations/../` left in a `RUNS` (checked 2026-12-08 on a copy of the generator, for `14B_GAIA` and
 `30B_TerminalBench`). `$(echo $CAPS)` splits the list in bash and in zsh.
 
 ```bash
-# host: launch the cell's knee pilot (four runs of about 43 min; GPU busy). Run §4.15.2's first block before it
-AC=/home/wanhr/sglang/agent_cache; CELL=14B_GAIA; CAPS="16 24 32 48"
+# host: launch the cell's knee pilot (one run of about 43 min for each cap in CAPS; GPU busy). §4.15.2's first block first
+AC=/home/wanhr/sglang/agent_cache; CELL=14B_GAIA; CAPS="12 24"
 setsid nohup bash $AC/baselines/common/run_baselines.sh \
   $(for n in $(echo $CAPS); do echo $AC/results/eval_knee_$CELL/$CELL/points/n${n}_s0; done) \
   >> $AC/results/eval_knee_$CELL/runner.log 2>&1 < /dev/null &
@@ -1864,16 +2062,20 @@ The derivation, as the 30B's (`results/eval_qwen3_30b_knee/README.md` §3):
 - **Ceiling:** X_max, `unified`'s highest window throughput among the caps where it stopped rising.
 - **Cycle below the knee:** TTFT + decode + think at the largest cap whose TTFT is still under a second.
 - **Knee:** N* = X_max x cycle. **Cap:** 1.85 N* (the 14B's 48 / 26), rounded; the author sets it, as 64 for the
-  30B on SWE-bench (1.77 N*). It is `<CAP>` in the blocks below.
+  30B on SWE-bench (1.77 N*). It is `CAP` in the blocks below (48 there, `14B_GAIA`'s; §4.16's table gives each
+  cell's).
 - **Capacity:** X_max over the column's requests a session (21.4 on GAIA, 28.0 on Terminal-Bench). Above 0.083
-  sessions a second, add the rates 0.175 and 0.250 (§4.16.4).
-- **Memory at the cap:** `<CAP>` x 40,127 tokens on GAIA or x 25,994 on Terminal-Bench (§3.2), against the SWE-bench
-  sweeps' 1.27M (the 14B at 48) and 1.70M (the 30B at 64; both derived from the mean prompt, 26,536).
+  sessions a second, add the rates 0.175 and 0.250 (K 644 and 900; §4.16.4).
+- **Memory at the cap:** `<CAP>` x 41.2K tokens on GAIA or x 26.2K on Terminal-Bench (a session at the replay's
+  pace), against the SWE-bench sweeps' 1.48M (the 14B at 48) and 1.97M (the 30B at 64; 30.9K a session, like for
+  like; the first plan's 1.27M and 1.70M used SWE-bench's mean prompt, 26,536).
 
 Write the rows, the derivation and the author's cap into `results/eval_knee_<cell>/README.md`, as the 30B's.
 
-**Expected result (estimate):** throughput rises with the cap and levels near the table's knee: about 21 sessions on
-`14B_GAIA`, 30 on `14B_TerminalBench`, 27 on `30B_GAIA`, 40 on `30B_TerminalBench`, each within about a third.
+**Expected result (estimate):** throughput rises with the cap and levels near the calculated knee above. In a 40 min
+pilot it keeps creeping up past the knee, since at higher caps the window holds younger, shorter sessions (simulated
+on `14B_GAIA`: the window's mean prompt falls from 38K to 31K tokens between caps 24 and 128), so N* by this rule
+depends on which caps ran.
 **If it differs:**
 - Throughput still rises at the top cap: add the next cap (64 after 48, 96 after 64, 128 after 96) by the first
   block with `CAPS` set to it alone, and launch that point, as the 30B's pilot did.
@@ -1887,20 +2089,36 @@ and longer waits let more sessions share it.
 
 #### 4.16.4 Write a cell's points
 
-**Status:** not started
-**Goal:** one point folder per rate: the five methods' frozen lines at the cell's cap, seed 0, a 1 h wall cap, and
-exactly the sessions that arrive before it.
+**Status:** all four cells written 2026-12-09 at the caps the author chose (48 on the 14B, 64 on the 30B): the 0.125
+pairs 04:07 to 04:15 UTC, the other points 06:20 UTC. `14B_GAIA`'s cap-32 points of 01:54 UTC: the 0.125 pair's two
+runs moved to `results/eval_cap32_14B_GAIA/`, the unrun points deleted
+**Goal:** one point folder per rate: the methods' frozen lines at the cell's cap, seed 0, a 1 h wall cap, and exactly
+the sessions that arrive before it. The two end points start with the stage-1 pair only (§4.16.5).
 **Runs on:** host shell as `wanhr`, in `/home/wanhr/sglang/agent_cache`; CPU only
 **Touches:** new folders `evaluations/rate/r<rate>/<cell>/` beside the SWE-bench cells', each with
-`points/n<CAP>_s0/settings.env` and `queue.txt` and five empty method folders. Nothing existing changes.
+`points/n<CAP>_s0/settings.env` and `queue.txt` and empty method folders. Nothing existing changes.
 **Takes:** seconds; GPU idle
 
-As §4.15.1: `make_cell.py` writes the column's rate, so the block sets each point's `RATE` right after it.
+As §4.15.1: `make_cell.py` writes the column's rate, so the blocks set each point's `RATE` right after it. `CAP` is
+the cell's, from §4.16's table: 48 on the 14B, 64 on the 30B.
 
 ```bash
-# host: write the cell's five points (seed 0, 1 h wall cap, K sessions), then set each point's arrival rate
-cd /home/wanhr/sglang/agent_cache && M=qwen3_14b; COL=gaia; CELL=14B_GAIA; CAP=<CAP>
-for p in 025:99 050:186 075:276 100:372 125:461; do
+# host: the two end points with the stage-1 pair: 0.125 (unified first) and 0.025 (continuum_lmcache first)
+cd /home/wanhr/sglang/agent_cache && M=qwen3_14b; COL=gaia; CELL=14B_GAIA; CAP=48
+for p in 125:461:unified,continuum_lmcache 025:99:continuum_lmcache,unified; do
+  IFS=: read -r tag k sys <<< "$p"; pt=evaluations/rate/r$tag/$CELL/points/n${CAP}_s0
+  python3 -B evaluations/scripts/make_cell.py --model $M --column $COL --cap $CAP --seed 0 \
+      --study rate/r$tag --sessions "$k" --wall-s 3600 --systems "$sys" --order fixed \
+    && sed -i "s/^RATE=.*/RATE=0.$tag/" "$pt/settings.env"
+done
+```
+-> two lines, `...r125/<cell>/points/n<CAP>_s0: 2 methods (unified, continuum_lmcache), K = 461, ...` and
+`...r025/...: 2 methods (continuum_lmcache, unified), K = 99, ...`.
+
+```bash
+# host: the other three points with all five methods, in each point's seeded order
+cd /home/wanhr/sglang/agent_cache && M=qwen3_14b; COL=gaia; CELL=14B_GAIA; CAP=48
+for p in 050:186 075:276 100:372; do
   tag=${p%%:*}; k=${p##*:}; pt=evaluations/rate/r$tag/$CELL/points/n${CAP}_s0
   python3 -B evaluations/scripts/make_cell.py --model $M --column $COL --cap $CAP --seed 0 \
       --study rate/r$tag --sessions "$k" --wall-s 3600 \
@@ -1908,7 +2126,9 @@ for p in 025:99 050:186 075:276 100:372 125:461; do
 done
 ```
 -> one line a point, `<point>: 5 methods (...), K = <K>, wall cap 3600 s; runs in ...`, with the point's seeded
-method order. For the two higher rates, run it again with `for p in 175:644 250:900`.
+method order. The optional 0.0375 of the 14B cells: `for p in 0375:141` (`RATE=0.0375`). The two higher rates, if
+a cell's stage 1 puts its capacity above 0.083 sessions a second (§4.16.5): `for p in 175:644 250:900` (K by
+`replay_programs.py`'s `run_arrivals`, seed 0, 3,600 s; recounted 2026-12-09).
 
 ```bash
 # host: check the cell's points before any launch
@@ -1916,39 +2136,63 @@ cd /home/wanhr/sglang/agent_cache && CELL=14B_GAIA; for d in evaluations/rate/r*
   echo "$d: $(grep -E '^(TRACE|RATE|CAP|DURATION|SEED)=' "$d/settings.env" | sed 's#.*/data/eval/##' | tr '\n' ' ')trees $(grep -o -- '--trees,[0-9]*' "$d/queue.txt" | sort -u | tr '\n' ' ')methods $(grep -vc '^#' "$d/queue.txt")"
 done
 ```
--> five lines, e.g. `evaluations/rate/r050/14B_GAIA/points/n<CAP>_s0: openhands_gaia.programs.jsonl.gz RATE=0.050
-CAP=<CAP> DURATION=3600 SEED=0 trees --trees,186 methods 5`. Pass: the column's trace, each `RATE` equal to its
-folder's tag, the cell's cap, `DURATION=3600`, `SEED=0`, one `--trees` value a point (99, 186, 276, 372, 461) and 5
-methods.
+-> five lines, e.g. `evaluations/rate/r050/14B_GAIA/points/n48_s0: openhands_gaia.programs.jsonl.gz RATE=0.050
+CAP=48 DURATION=3600 SEED=0 trees --trees,186 methods 5`. Pass: the column's trace, each `RATE` equal to its
+folder's tag, the cell's cap, `DURATION=3600`, `SEED=0`, one `--trees` value a point (99, 186, 276, 372, 461), 2
+methods at 0.125 and 0.025 and 5 at the others.
 
-**Expected result:** the five lines above (checked 2026-12-08 on a copy of the generator, for `14B_GAIA` at a cap
-of 32).
+**Expected result:** the five lines above. For `14B_GAIA` (2026-12-09): as printed, and each point's `settings.env`
+equals the SWE-bench cell's point of the same rate but for `TRACE`, `CAP`, `RUNS` and `POINT`, and each method's line
+equals the SWE-bench point's (checked by diff).
 **If it differs:** `RATE=1.5` or `RATE=0.45`: `make_cell.py` stopped before the `sed` (its `STOP` line says why).
-`STOP: no trace`: §4.16.1 has not run on this box.
+`STOP: no trace`: §4.16.1 has not run on this box. `STOP: .../points/n<CAP>_s0/queue.txt exists`: a point at that
+rate and cap is there already; look at it before anything else (the author's 0.125 checks of 2026-12-09 left two
+such points, moved to `results/eval_r125_check/14B_TerminalBench/` and `30B_TerminalBench/` the same day).
 **Expected lessons:** none beyond §4.15.1's: the nominal rate is a label, and the analysis counts the arrivals.
 
 #### 4.16.5 Stage 1 of a cell: rates 0.125 and 0.025
 
-**Status:** not started; the author launches it
-**Goal:** the two ends before the other 15 runs: does `unified` keep its pilot's throughput with all slots in use
-for most of an hour, how far behind are the baselines there, and do the five tie at the low end?
+**Status:** the four 0.125 pairs: `14B_GAIA` (cap 48) done 06:12 UTC, the other three in
+`/home/wanhr/agent_cache_dev/gaia_tb_knee/chain_r125_pairs.sh` from 06:12 UTC; then
+`/home/wanhr/agent_cache_dev/gaia_tb_knee/chain_rest_all.sh` runs each cell's 0.025 pair, the append and the rest,
+in the order of §4.16. All on `GPU-2eb1bb10-d60c-8de3-8829-efc16d740cba` so far; record in `evaluations/rate/README.md`.
+`14B_GAIA`'s first chain (cap 32, 01:54 UTC) was stopped after its 0.125 half when the author tried cap 48
+**Goal:** the two ends before the other runs: does `unified` keep its throughput with all slots in use for most of an
+hour, how far behind is `continuum_lmcache` there, and do the two tie at the low end; then the other three methods at
+both ends.
 **Runs on:** host shell as `wanhr` (the launcher boots SGLang in the container `sglang_hicache` and the baselines
 on the host)
-**Touches:** the two point folders (launcher.log, manifest.txt, inputs.sha256, driver logs); ten run folders under
-`evaluations/rate/r125/<cell>/` and `r025/<cell>/`; `evaluations/rate/runner_<cell>.log`; `/mnt/ssd` (wiped before
-each method)
-**Takes:** 10 runs, about 10.8 h (estimate: 65 min a run); GPU busy
+**Touches:** the two point folders (`queue.txt`, to which `append_methods.py` appends three methods; launcher.log,
+manifest.txt, inputs.sha256, driver logs); three new method folders and the run folders under
+`evaluations/rate/r125/<cell>/` and `r025/<cell>/`; through the chain, stage 2's points (§4.16.6);
+`evaluations/rate/runner_<cell>.log`; the new chain file `/home/wanhr/agent_cache_dev/gaia_tb_knee/chain_<cell>.sh`;
+`/mnt/ssd` (wiped before each method)
+**Takes:** the pair 4 runs, about 4.3 h; the other three methods 6 runs, about 6.5 h (estimate: 65 min a run); GPU busy
 
-Run §4.15.2's first block before launching: no other runner, an idle GPU, and the GPU id of the design above.
+The author's order (2026-12-09): the pair first, as the SWE-bench pilot ran, and the author looks at those four runs;
+the same chain then goes on to the other three methods at both ends and to stage 2. Run §4.15.2's first block before
+launching: no other runner, an idle GPU; write the GPU id into `evaluations/rate/README.md`.
 
 ```bash
-# host: launch the cell's stage 1: rate 0.125, then 0.025, five methods each (about 10.8 h; GPU busy)
-AC=/home/wanhr/sglang/agent_cache; R=$AC/evaluations/rate; CELL=14B_GAIA; CAP=<CAP>
-setsid nohup bash $AC/baselines/common/run_baselines.sh \
-  $R/r125/$CELL/points/n${CAP}_s0 $R/r025/$CELL/points/n${CAP}_s0 >> $R/runner_$CELL.log 2>&1 < /dev/null &
+# host: the chain, as a script file outside the repository (its command line must not name run_baselines.sh: the
+# append's runner guard looks for one). Pair, then append_methods.py, then the rest (stage 1's other methods, stage 2):
+# 25 runs, about 27 h; GPU busy; watch with the progress block below
+AC=/home/wanhr/sglang/agent_cache; CELL=14B_GAIA; CAP=48; M=qwen3_14b
+cat > /home/wanhr/agent_cache_dev/gaia_tb_knee/chain_$CELL.sh <<EOF
+R=$AC/evaluations/rate; P=$CELL/points/n${CAP}_s0
+echo "$CELL chain: the pair launched \$(date -u +%FT%TZ), GPU \$(nvidia-smi --query-gpu=uuid --format=csv,noheader)"
+bash $AC/baselines/common/run_baselines.sh \$R/r125/\$P \$R/r025/\$P
+sleep 5
+tail -n 1 \$R/r025/\$P/launcher.log | grep -q '^ALL DONE' || { echo "$CELL chain: no ALL DONE; the rest not launched"; exit 1; }
+python3 -B $AC/evaluations/scripts/append_methods.py --model $M --cell $CELL --cap $CAP || { echo "$CELL chain: append stopped"; exit 1; }
+exec bash $AC/baselines/common/run_baselines.sh \$R/r125/\$P \$R/r025/\$P \$R/r050/\$P \$R/r075/\$P \$R/r100/\$P
+EOF
+setsid nohup bash /home/wanhr/agent_cache_dev/gaia_tb_knee/chain_$CELL.sh >> $AC/evaluations/rate/runner_$CELL.log 2>&1 < /dev/null &
 ```
--> prints nothing. Within a minute `r125`'s `launcher.log` holds a `LAUNCH` line; a `STOP` line in
-`runner_<cell>.log` names what the launcher's checks refused.
+-> prints nothing. Within a minute `r125`'s `launcher.log` holds `unified LAUNCH`; `runner_<cell>.log` gets the
+chain's lines (`the pair launched`, later the append's two `appended ...` lines). `14B_GAIA`'s chain, as run, is
+`/home/wanhr/agent_cache_dev/gaia_tb_knee/chain_14b_gaia.sh` (the same steps; its append script is the one copied to
+`evaluations/scripts/append_methods.py`).
 
 ```bash
 # host: progress: each launched point's LAUNCH and DONE (or STOP) lines, and the running client's last minute
@@ -1957,23 +2201,32 @@ cut -c1-72 $R/r*/$CELL/points/n*_s0/launcher.log
 echo "last minute: $(grep -h '^\[' "$(ls -t $R/r*/$CELL/points/n*_s0/driver_*.log | head -1)" | tail -1)"
 ```
 -> a method's `DONE` line ends `errors 0`. The last minute reads `[1800 s] live 30, in flight 21, requests ...`
-(empty while a server boots); `live` is the sessions in service. Stop a stage with §4.15.2's stop block, then
-delete the interrupted method's run folder before the relaunch (`evaluations/README.md` §2.5).
+(empty while a server boots); `live` is the sessions in service.
 
-**Expected result:** ten `DONE` lines with `errors 0`, then `ALL DONE`. Then the author reviews the two rates with
-§4.16.7's blocks:
+Stop: `pkill -f '[c]hain_<cell>.sh'`, then §4.15.2's stop block (the brackets keep a pattern from matching the shell
+that runs the line). During the pair the first command alone lets the pair finish and launches nothing after it. After
+a preemption, delete the interrupted method's run folder, driver log and `launcher.log` lines, note it in
+`evaluations/rate/README.md`, append `relaunch <time>, GPU <uuid>` to `runner_<cell>.log`
+(`nvidia-smi --query-gpu=uuid --format=csv,noheader`), then relaunch:
+- if `runner_<cell>.log` has no `appended` line: the chain file again; its first runner skips finished methods, then
+  it appends and goes on;
+- otherwise: the chain's last line, `run_baselines.sh` on the five points (finished methods are skipped), as
+  `evaluations/rate/README.md` does for `14B_GAIA`.
+
+**Expected result:** four `DONE` lines with `errors 0`, then `ALL DONE`, then the author looks at them with §4.16.7's
+blocks:
 
 | What | Pass |
 |---|---|
-| `unified` at 0.125 keeps its ceiling | With all slots in use: within 10% of its knee pilot's requests a second at this cap; minutes 40 to 50 no more than 10% under minutes 30 to 40; under 5% of its SSD read dispatches refused host room |
-| The low end at 0.025 | Each method answers what arrives and never has all slots in use; the five mean TTFTs within a few tenths of a second |
-| The baselines at 0.125 | No pass or fail: each one's requests a second and mean TTFT against `unified`'s, with its slots in use |
+| `unified` at 0.125 keeps its ceiling | With all slots in use: within 10% of §4.16's expected requests a second at 0.125 (`14B_GAIA` 0.96; `14B_TerminalBench` 0.99; `30B_GAIA` 1.63; `30B_TerminalBench` 1.48); minutes 40 to 50 no more than 10% under minutes 30 to 40; under 5% of its SSD read dispatches refused host room |
+| The low end at 0.025 | Both answer what arrives and never have all slots in use; mean TTFTs within a few tenths of a second |
+| `continuum_lmcache` at 0.125 | No pass or fail: its requests a second and mean TTFT against `unified`'s, with its slots in use |
 
 **If it differs:**
-- `unified` slows through its plateau with reads refused host room: stop before stage 2, take the next lower
-  pilot cap as the cell's cap, and write and run the two points again at it (§4.16.4).
-- `unified`'s slots never fill at 0.125: the cell's capacity is above 0.125 sessions a second; add 0.175 and 0.250
-  and review them instead.
+- `unified` slows through its plateau with reads refused host room: stop the chain before the rest, take the next
+  lower multiple of 8 as the cell's cap (or measure it first with §4.16.3's knee pilot), write the cell's five points
+  at it (§4.16.4, both blocks), and launch its chain again.
+- `unified`'s slots never fill at 0.125: the cell's capacity is above 0.125 sessions a second; add 0.175 and 0.250.
 - A method's slots fill at 0.025: its capacity is below 0.025; record it, and consider one lower rate.
 - A `STOP` line: the driver log it names says why (`evaluations/README.md` §2.5).
 **Expected lessons:** whether the cell's cap carries the claim "keeps its throughput past saturation", and how
@@ -1981,40 +2234,46 @@ large the gap to the baselines is on this column.
 
 #### 4.16.6 Stage 2 of a cell: the other rates
 
-**Status:** not started; the author launches it after reviewing stage 1
+**Status:** in `chain_rest_all.sh` (§4.16.5), per cell after stage 1's other three methods; not started
 **Goal:** complete the cell's curve.
 **Runs on:** host shell as `wanhr`, as §4.16.5
 **Touches:** the three point folders; fifteen run folders under `evaluations/rate/r050/<cell>/`, `r075/<cell>/`
 and `r100/<cell>/`; `evaluations/rate/runner_<cell>.log`; `/mnt/ssd` (wiped before each method)
-**Takes:** 15 runs, about 16.3 h (estimate); 10 more runs and 10.8 h with the two higher rates; GPU busy
+**Takes:** 15 runs, about 16.3 h (estimate); 5 more runs and 5.4 h with the optional 0.0375 of the 14B cells; GPU
+busy
 
-Run §4.15.2's first block again; its GPU id must equal stage 1's.
+The chain of §4.16.5 runs this stage without a stop after stage 1 (the author's order of 2026-12-09); the block
+below is for a cell launched by hand. The optional 0.0375 (14B cells only, §4.16): if, at stage 1, the five tie at
+0.025 and the baselines have saturated well before 0.125, write its point (§4.16.4) and append it to the list. For a
+launch by hand, run §4.15.2's first block first; its GPU id must equal stage 1's (`evaluations/rate/README.md`).
 
 ```bash
 # host: launch the cell's stage 2: rates 0.050, 0.075 and 0.100, five methods each (about 16.3 h; GPU busy)
-AC=/home/wanhr/sglang/agent_cache; R=$AC/evaluations/rate; CELL=14B_GAIA; CAP=<CAP>
+AC=/home/wanhr/sglang/agent_cache; R=$AC/evaluations/rate; CELL=14B_GAIA; CAP=48
+echo "$CELL stage 2 launched $(date -u +%FT%TZ), GPU $(nvidia-smi --query-gpu=uuid --format=csv,noheader)" >> $R/runner_$CELL.log
 setsid nohup bash $AC/baselines/common/run_baselines.sh \
   $R/r050/$CELL/points/n${CAP}_s0 $R/r075/$CELL/points/n${CAP}_s0 $R/r100/$CELL/points/n${CAP}_s0 \
   >> $R/runner_$CELL.log 2>&1 < /dev/null &
 ```
--> prints nothing; watch and stop it as §4.16.5. With the two higher rates, append
-`$R/r175/$CELL/points/n${CAP}_s0 $R/r250/$CELL/points/n${CAP}_s0` to the point list. To skip the review, append
-this block's points to stage 1's launch instead.
+-> prints nothing; watch and stop it as §4.16.5. With the optional rate, append `$R/r0375/$CELL/points/n${CAP}_s0`;
+with the higher rates, `$R/r175/$CELL/points/n${CAP}_s0 $R/r250/$CELL/points/n${CAP}_s0`; or launch them alone after
+the chain's `ALL DONE`.
 
 **Expected result:** fifteen `DONE` lines with `errors 0`, then `ALL DONE`.
-**If it differs:** another GPU id than stage 1's: comparisons within a rate hold; the curve across rates mixes
-units, so say so or rerun stage 1's two points (§4.15.3).
+**If it differs:** another GPU id than stage 1's (a preemption moved the box, as twice on 2026-12-08): comparisons
+within a rate hold; the curve across rates mixes units, so say so or rerun stage 1's two points (§4.15.3).
 **Expected lessons:** where each system's line bends on this column, and whether the order of the systems is
 SWE-bench's.
 
 #### 4.16.7 Summaries and figures of a cell
 
-**Status:** the tools exist (§4.15.4, `evaluations/rate/README.md`); none has run on these cells
+**Status:** the tools exist (§4.15.4, `evaluations/rate/README.md`); the four cells' interim figures drawn
+2026-12-09 15:19 UTC (`--partial`), no table yet
 **Goal:** per run what it served in the window; per rate the paired comparison; across rates the cell's figures.
 **Runs on:** host, CPU only (keep `nice` and `ionice` while a GPU run is going); figures in the container
 `sglang_hicache` as the host user
 **Touches:** each point's `cell_summary.csv` and `session_summary.csv`; each rate folder's
-`<cell>/trace_fidelity_s0.csv`; new `evaluations/rate/figures_<cell>/`
+`<cell>/trace_fidelity_s0.csv`; new `evaluations/rate/figures/<cell>/`
 **Takes:** about a minute a point; about a minute for the figures
 
 ```bash
@@ -2031,7 +2290,7 @@ its mean, `live` the sessions in service.
 
 ```bash
 # host: unified at 0.125, minutes 30 to 40 against 40 to 50, then its SSD read dispatches refused host room
-cd /home/wanhr/sglang/agent_cache && CELL=14B_GAIA; CAP=<CAP>; U=evaluations/rate/r125/$CELL/unified/n${CAP}_s0
+cd /home/wanhr/sglang/agent_cache && CELL=14B_GAIA; CAP=48; U=evaluations/rate/r125/$CELL/unified/n${CAP}_s0
 nice -n 19 ionice -c3 python3 -B evaluations/scripts/closed_loop.py --client "$(ls $U/programs_*/client.jsonl)" \
   --window 1800-2400 --window 2400-3000
 echo "read dispatches: $(grep -c 'srs_dispatch' $U/server.log); refused host room: $(grep 'srs_dispatch' $U/server.log | grep -c 'launched=0')"
@@ -2041,7 +2300,7 @@ echo "read dispatches: $(grep -c 'srs_dispatch' $U/server.log); refused host roo
 
 ```bash
 # host: one point's tables, then every run of the cell checked against its trace
-cd /home/wanhr/sglang/agent_cache && CELL=14B_GAIA; CAP=<CAP>
+cd /home/wanhr/sglang/agent_cache && CELL=14B_GAIA; CAP=48
 nice -n 19 ionice -c3 python3 -B evaluations/scripts/cell_summary.py evaluations/rate/r125/$CELL/points/n${CAP}_s0 --csv
 nice -n 19 ionice -c3 python3 -B evaluations/scripts/session_summary.py evaluations/rate/r125/$CELL/points/n${CAP}_s0 --csv
 for c in evaluations/rate/r*/$CELL; do
@@ -2053,20 +2312,21 @@ line. `trace_fidelity.py`: `PASS` on every row.
 
 ```bash
 # host: the cell's figures into its own folder, drawn in the container as the host user (about a minute)
-CELL=14B_GAIA; CAP=<CAP>
-docker exec -u "$(id -u):$(id -g)" -e MPLCONFIGDIR=/tmp/mpl -e CELL=$CELL -e CAP=$CAP -w /sgl-workspace/sglang/agent_cache sglang_hicache bash -c 'ulimit -v 4000000; X="--cell $CELL --cap $CAP --out evaluations/rate/figures_$CELL"; nice -n 19 ionice -c3 python3 -B evaluations/scripts/plot_rate_sweep.py $X; for a in "" "--stat p95" "--stat p99" "--x throughput" "--tail p95 --panels"; do nice -n 19 ionice -c3 python3 -B evaluations/scripts/plot_rate_ttft.py $a $X; done; nice -n 19 ionice -c3 python3 -B evaluations/scripts/plot_rate_session_time.py $X; nice -n 19 ionice -c3 python3 -B evaluations/scripts/plot_rate_prefill_decode.py $X'
+CELL=14B_GAIA; CAP=48
+docker exec -u "$(id -u):$(id -g)" -e MPLCONFIGDIR=/tmp/mpl -e CELL=$CELL -e CAP=$CAP -w /sgl-workspace/sglang/agent_cache sglang_hicache bash -c 'ulimit -v 4000000; X="--cell $CELL --cap $CAP"; nice -n 19 ionice -c3 python3 -B evaluations/scripts/plot_rate_sweep.py $X; for a in "" "--stat p95" "--stat p99" "--x throughput" "--tail p95" "--tail p95 --panels"; do nice -n 19 ionice -c3 python3 -B evaluations/scripts/plot_rate_ttft.py $a $X; done; nice -n 19 ionice -c3 python3 -B evaluations/scripts/plot_rate_session_time.py $X; nice -n 19 ionice -c3 python3 -B evaluations/scripts/plot_rate_prefill_decode.py $X'
 ```
--> eight `rates ...; wrote .../figures_<cell>/<name>...` lines, each after its table, and no `partial:` or
+-> nine `rates ...; wrote .../figures/<cell>/<cell>_<name>...` lines, each after its table, and no `partial:` or
 `CHECK:` line. Before a cell is complete, add `--partial` to `X`: it draws the runs finished so far and titles
 them "(interim)". The titles read "GAIA" or "Terminal-Bench 2.0" (§4.16.2).
 
-**Expected result:** per rate the tables; across rates the SWE-bench sweeps' eight figures plus the mean and p95
-pair, for this cell, in `evaluations/rate/figures_<cell>/`.
-**If it differs:** a figure lands in `figures_14B` or `figures_30B`: the command lacked `--out`; those folders hold
-the SWE-bench figures (compare them with git before anything else). A title shows a trace's path: §4.16.2's labels
-are missing in this checkout.
-**Expected lessons:** the scripts take a cell and a cap but default their folder to the model's: a second column
-on a model needs its own `--out`.
+**Expected result:** per rate the tables; across rates the SWE-bench sweeps' ten figures (§4.15.4's eight and the mean
+and p95 pair, in one panel and in two), for this cell, in `evaluations/rate/figures/<cell>/`, each name starting
+with the cell.
+**If it differs:** a figure lands in `figures_14B`, `figures_30B` or `figures_<cell>`, or its name lacks the cell:
+the scripts predate 2026-12-09's layout (`evaluations/rate/README.md`, "The figures, a folder a cell"). A title
+shows a trace's path: §4.16.2's labels are missing in this checkout.
+**Expected lessons:** the folder and the name carry the cell (since 2026-12-09), so a second column on a model
+needs no `--out` and a copied figure still names its sweep.
 
 ## 5. Infrastructure before the matrix
 
@@ -2322,14 +2582,37 @@ read : recompute ratio (§3.3); the pilot measures it. LMCache's layout mismatch
   the nominal rate (0.037 a second at a nominal 0.030 in seed 0); plot the arrivals counted (§4.15).
 - **One seed near saturation.** In §4.15's model the window's mean TTFT at 0.050 sessions a second spans 0.1 to
   2.7 s over eight seeds. Only rates well below or well above saturation are stable in a 1 h run.
-- **A cap belongs to its cell.** A GAIA session holds 1.5 times a SWE-bench session's context, so 48 sessions there
-  load memory as about 72 do on SWE-bench. Each cell of §4.16 gets its cap from its own knee pilot (§4.16.3).
-- **The figure scripts' default folder is the model's.** `evaluations/rate/figures_14B` and `figures_30B` hold the
-  SWE-bench sweeps' figures. A figure command for another cell must name `--out` (§4.16.7).
+- **A cap belongs to its cell.** On the whole-trace measure a GAIA session holds about 1.33 times a SWE-bench
+  session's tokens at the replay's pace (41.2K against 30.9K), so 48 sessions there load memory as about 64 do on
+  SWE-bench. Each cell of §4.16 has its own cap, from the calculation and test runs of §4.16.3; its knee pilot runs
+  only if the cell's stage 1 rejects the cap.
+- **The figures moved on 2026-12-09.** Each cell's are in `evaluations/rate/figures/<cell>/`, every name starting
+  with the cell. Records before that date name `figures_14B/` and `figures_30B/` and names without the cell: the
+  SWE-bench sweeps' figures, now in `figures/14B_FreeInference/` and `figures/30B_FreeInference/`.
 - **A rebuilt trace is compared by its tree lines.** The header holds the tokenizer's folder and the date, so the
   file's hash differs between machines; `trees_sha256` in the stats does not (§4.16.1).
 - **Terminal-Bench's two files a trial.** A download that fetched only `result.json` converts nothing, and three
   Kimi-K2.5 trials have no step log in the dataset: count both kinds of file before converting (§4.16.1).
+- **Hugging Face rate-limits anonymous listings.** `snapshot_download` lists the whole leaderboard dataset first,
+  and on the box Hugging Face answered HTTP 429 before the list was done; list the three run folders and fetch the
+  files with retries (§4.16.1).
+- **The GPU unit moves with a preemption.** After each of the box's two preemptions on 2026-12-08 it came back on
+  another H200 (`GPU-dfe98332`, then `GPU-558416b2`, then `GPU-2eb1bb10`). A cell's runs can span units: the chain
+  records the unit when it starts, but `run_baselines.sh` records none, so a relaunch by hand appends the unit to the
+  cell's runner log first; say so when a curve mixes units (§4.16, §4.16.5, §4.15.3).
+- **Compare memory like for like.** A column's tokens in service are what a session holds at the replay's pace (30.9K
+  on SWE-bench, 41.2K on GAIA, 26.2K on Terminal-Bench over the whole trace); one column's mean prompt against
+  another's held tokens understates SWE-bench by about 15% on this measure. In the sweeps' own windows (simulated) a
+  SWE-bench session held 26 to 27K tokens, about its mean prompt, while a Terminal-Bench session held its whole-trace
+  26K, so on that measure the Terminal-Bench caps load memory as the SWE-bench sweeps did (§4.16).
+- **A short run at 0.125 measures the ramp.** At the SWE-bench caps 48 and 64 the slots take 10 to 15 minutes to
+  fill at 0.125 (11 measured at cap 48 on `14B_GAIA`; 6 at its cap 32), so in a 30 min run `closed_loop.py`'s window
+  (from 4 minutes after the slots fill to 10 minutes before the wall cap) is 1 to 6 minutes long, and its sessions are
+  young: their throughput runs 14 to 24% above the hour's (simulated, 2026-12-09,
+  `/home/wanhr/agent_cache_dev/gaia_tb_knee/setup_check/`). A check at 0.125 needs the sweep's full hour, which then
+  also serves as the sweep's run (§4.16.5).
+- **A pilot's throughput creeps up with its cap.** In a 40 min closed-loop pilot the window at a higher cap holds
+  younger, shorter sessions, so X keeps rising past the knee and KNEE.md's rule depends on which caps ran (§4.16.3).
 
 ## 7. Layout
 
@@ -2351,5 +2634,15 @@ read : recompute ratio (§3.3); the pilot measures it. LMCache's layout mismatch
     each with its `.stats.json`, written by `scripts/convert_openhands_index.py` and
     `scripts/convert_terminal_bench.py` through `scripts/chat_calls.py`; their downloads are under
     `data/raw/openhands_index_gaia/` and `data/raw/terminal_bench_2/`;
-  - `results/eval_knee_<cell>/`: a cell's knee pilot; `evaluations/rate/r<rate>/<cell>/`: its sweep, in the rate
-    folders of §4.15; `evaluations/rate/runner_<cell>.log`; `evaluations/rate/figures_<cell>/`: its figures.
+  - `results/eval_knee_<cell>/`: a cell's test runs or knee pilot (`14B_GAIA`'s caps 16 and 32 ran; the other three
+    folders hold points that did not run); `results/eval_r125_check/14B_TerminalBench/` and `30B_TerminalBench/`: the
+    points of two such checks that never ran, moved there on 2026-12-09; `results/eval_r125_check/14B_GAIA/`: the
+    cap-48 check at 0.125 the author
+    stopped at minute 22 (§4.16.3);
+  - `evaluations/rate/r<rate>/<cell>/`: its sweep, in the rate folders of §4.15; `evaluations/rate/runner_<cell>.log`;
+    `evaluations/rate/figures/<cell>/`: its figures, every name starting with the cell;
+    `evaluations/scripts/append_methods.py` adds stage 1's other
+    three methods (§4.16.5);
+  - `results/eval_cap32_14B_GAIA/`: `14B_GAIA`'s 0.125 pair at cap 32, before the author chose cap 48 (§4.16);
+  - `/home/wanhr/agent_cache_dev/gaia_tb_knee/`, outside the repository: the knee calculation of §4.16.3 (cost-model
+    fits, closed form, simulator, trace checks) and the chains as run.

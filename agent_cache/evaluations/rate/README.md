@@ -291,8 +291,8 @@ no `NOT CLEAN` or `CHECK` line, and the expected `WALL CAP` line. All 25 runs of
 
 ## The sweep's result (25 runs, done 2026-12-05 22:33 UTC)
 
-Every run had 0 errors and passes `trace_fidelity.py`. Window 900-3000 s (`figures_14B/rate_sweep_s0.csv`), requests
-answered a second / mean TTFT in seconds:
+Every run had 0 errors and passes `trace_fidelity.py`. Window 900-3000 s
+(`figures/14B_FreeInference/14B_FreeInference_rate_sweep_s0.csv`), requests answered a second / mean TTFT in seconds:
 
 | Method | 0.025 | 0.050 | 0.075 | 0.100 | 0.125 |
 |---|---|---|---|---|---|
@@ -328,8 +328,9 @@ docker exec -u "$(id -u):$(id -g)" -e MPLCONFIGDIR=/tmp/mpl sglang_hicache bash 
 -> prints a row per rate (K, sessions arriving a second in the window 900-3000 s, offered requests a second), a row
 per run (requests answered and output tokens a second, TTFT mean and p50/p90/p95/p99, sessions in service, when all 48
 slots first filled, the median wait for a slot, sessions never started and waiting at 3,000 s), then the files written
-in `evaluations/rate/figures_14B/` (`figures/` until the author renamed it on 2026-12-06; every script's default
-`--out` now follows the cell, see the 30B section's step 5):
+in `evaluations/rate/figures/14B_FreeInference/`, each name starting with the cell, `14B_FreeInference_` (the folder
+was `figures/` until the author renamed it `figures_14B/` on 2026-12-06, and the names carried no cell until
+2026-12-09: "The figures, a folder a cell" at the end):
 - `rate_sweep_s0.png`, `.pdf`: two panels over the sessions arriving a second, requests answered a second and mean
   TTFT (log scale). Until 2026-12-07 it also drew the offered line, a third panel of the sessions waiting for a slot
   at 3,000 s, and the pilot's cap-48 windows as hollow markers right of a dotted line ("Two panels" below). The
@@ -369,12 +370,14 @@ methods, no 0.100) were redrawn with all 25 the same minute; their 25 rows equal
 # host: the author's TTFT-by-rate figures (mean, p95 and p99 over the rate; mean over output tokens a second)
 docker exec -u "$(id -u):$(id -g)" -e MPLCONFIGDIR=/tmp/mpl -w /sgl-workspace/sglang/agent_cache sglang_hicache bash -c 'for a in "" "--stat p95" "--stat p99" "--x throughput"; do python3 -B evaluations/scripts/plot_rate_ttft.py $a; done'
 ```
--> four lines `rates 0.025, 0.050, 0.075, 0.100 and 0.125, 25 runs; wrote .../figures_14B/ttft_vs_rate_s0.png, .pdf and
-.csv` (then `ttft_p95_vs_rate_s0`, `ttft_p99_vs_rate_s0`, `ttft_vs_throughput_s0`), each after its table.
+-> four lines `rates 0.025, 0.050, 0.075, 0.100 and 0.125, 25 runs; wrote
+.../figures/14B_FreeInference/14B_FreeInference_ttft_vs_rate_s0.png, .pdf and .csv` (then the cell's
+`ttft_p95_vs_rate_s0`, `ttft_p99_vs_rate_s0`, `ttft_vs_throughput_s0`), each after its table.
 
 **Time to finish a session** (the author asked on 2026-12-05 for the mean time to finish a session, like the TTFT
 figure): `evaluations/scripts/plot_rate_session_time.py`, written 23:00-23:35 UTC, draws
-`figures_14B/session_time_vs_rate_s0.png` (`.pdf`, `.csv`). Its docstring has the definitions. The runs stop at the 1 h wall
+`figures/14B_FreeInference/14B_FreeInference_session_time_vs_rate_s0.png` (`.pdf`, `.csv`). Its docstring has the
+definitions. The runs stop at the 1 h wall
 cap with sessions still arriving, so no method's true mean is measurable from 0.075 on: there every method finishes
 fewer sessions an hour than arrive, and the true mean grows with the run's length. The figure therefore has two panels:
 - left, the mean time from arrival (the wait for a slot included) to the last reply of the sessions arriving in
@@ -419,11 +422,12 @@ docker exec -u "$(id -u):$(id -g)" -e MPLCONFIGDIR=/tmp/mpl -w /sgl-workspace/sg
 ```
 -> a row per run (sessions arrived and finished, the mean and the dashed line's value, its two parts, the exact median
 or "-", the mean of the finished ones, sessions finished an hour), then `rates 0.025, 0.050, 0.075, 0.100 and 0.125, 25
-runs; wrote .../figures_14B/session_time_vs_rate_s0.png, .pdf and .csv`.
+runs; wrote .../figures/14B_FreeInference/14B_FreeInference_session_time_vs_rate_s0.png, .pdf and .csv`.
 
 **Prefill and decode** (the author asked on 2026-12-07 whether the logs give each system's prefill and decode
 throughput, then for this figure): `evaluations/scripts/plot_rate_prefill_decode.py` draws
-`figures_14B/prefill_decode_vs_rate_s0.png` (`.pdf`, `.csv`) from each run's server logs; its docstring has the sources
+`figures/14B_FreeInference/14B_FreeInference_prefill_decode_vs_rate_s0.png` (`.pdf`, `.csv`) from each run's server
+logs; its docstring has the sources
 and definitions. Left, the prompt tokens computed a second (log scale; a token found cached, on the GPU, in host memory,
 on SSD or in LMCache, is not counted); right, the output tokens generated a second; both over 900-3,000 s. They are rates
 achieved, not peak speeds: below saturation they follow the offered load, and none of the five logs a batch's compute
@@ -465,8 +469,8 @@ docker exec -u "$(id -u):$(id -g)" -e MPLCONFIGDIR=/tmp/mpl -w /sgl-workspace/sg
 ```
 -> a row per run (the two values drawn, prompt tokens a second with the cached ones, the cached share, the means of the
 requests running and waiting and of the KV cache in use, the two log-to-client ratios) and no `CHECK:` line, then
-`rates 0.025, 0.050, 0.075, 0.100 and 0.125, 25 runs; wrote .../figures_14B/prefill_decode_vs_rate_s0.png, .pdf and
-.csv`.
+`rates 0.025, 0.050, 0.075, 0.100 and 0.125, 25 runs; wrote
+.../figures/14B_FreeInference/14B_FreeInference_prefill_decode_vs_rate_s0.png, .pdf and .csv`.
 
 ## Qwen3-30B-A3B, requested 2026-12-05
 
@@ -736,8 +740,9 @@ The plan:
    TokenCake's returning turns and 3.2% of HiCache's found no cached prefix (3,265 and 1,165 uncached prompt tokens a
    returning turn), against 0.9 to 1.2% (585 to 663) for the other three. On the 14B at this rate `unified` served
    2.75 a second (7.77 s), 1.61 times the best baseline (Continuum, 1.71); on the 30B 1.09 times the best (HiCache).
-5. **Figures:** the 14B's eight figures, drawn for the 30B into `evaluations/rate/figures_30B/` (the file names carry
-   no cell, so each sweep has its own folder).
+5. **Figures:** the 14B's eight figures, drawn for the 30B into `evaluations/rate/figures_30B/` (the file names carried
+   no cell, so each sweep had its own folder; since 2026-12-09 `evaluations/rate/figures/30B_FreeInference/`, each
+   name starting with the cell: "The figures, a folder a cell" at the end).
 
    The TTFT and session-time figures (`plot_rate_ttft.py`, `plot_rate_session_time.py`) took `--cell` and `--cap`
    already. At the author's request (about 22:10 UTC 2026-12-06) they were drawn at 22:13 UTC from the 17 runs finished
@@ -751,8 +756,9 @@ The plan:
    default the 14B's sweep, `14B_FreeInference` at 48). Its pilot cell, drawn right of a dotted line until the author
    had it removed on 2026-12-07 (the 14B section's "Two panels"), was `evaluations/headline/<cell>` at the sweep's cap;
    the 30B has no headline cell, so its `rate_sweep_s0` never had those markers (the knee pilot's cap-64 run,
-   `results/eval_qwen3_30b_knee/`, is `unified` alone with a 40 min wall cap). All three scripts now default `--out` to
-   `evaluations/rate/figures_<model>` (`plot_rate_sweep.figures_dir`: the cell's part before its first `_`), following
+   `results/eval_qwen3_30b_knee/`, is `unified` alone with a 40 min wall cap). All three scripts then defaulted
+   `--out` to `evaluations/rate/figures_<model>` (`plot_rate_sweep.figures_dir`: the cell's part before its first
+   `_`), following
    the author's rename of `figures/` to `figures_14B/`. Checked: the 20 files of the 14B's seven figures, redrawn by the
    changed scripts, equal those the unchanged scripts drew and those in `figures_14B/`, byte for byte, the PDFs but for
    their creation date. `rate_sweep_s0` (`.png`, `.pdf`, `.csv`) and `rate_sweep_tokens_s0` (`.png`, `.pdf`) were drawn
@@ -771,11 +777,13 @@ The plan:
    the 14B's 0.075 decode (320 and 323); its line leads to them. Redraw all eight (about a minute):
 
    ```bash
-   # host: the 30B's eight rate-sweep figures, drawn in the container as the host user into evaluations/rate/figures_30B
+   # host: the 30B's eight rate-sweep figures, drawn in the container as the host user into
+   # evaluations/rate/figures/30B_FreeInference (figures_30B until 2026-12-09)
    docker exec -u "$(id -u):$(id -g)" -e MPLCONFIGDIR=/tmp/mpl -w /sgl-workspace/sglang/agent_cache sglang_hicache bash -c 'ulimit -v 4000000; X="--cell 30B_FreeInference --cap 64"; nice -n 19 ionice -c3 python3 -B evaluations/scripts/plot_rate_sweep.py $X; for a in "" "--stat p95" "--stat p99" "--x throughput"; do nice -n 19 ionice -c3 python3 -B evaluations/scripts/plot_rate_ttft.py $a $X; done; nice -n 19 ionice -c3 python3 -B evaluations/scripts/plot_rate_session_time.py $X; nice -n 19 ionice -c3 python3 -B evaluations/scripts/plot_rate_prefill_decode.py $X'
    ```
-   -> seven `rates ...; wrote .../figures_30B/<name>...` lines, each after its table (all but the first say "25
-   runs"), and no `partial:` or `CHECK:` line. While the sweep ran, `--partial` also drew the rates still missing a
+   -> seven `rates ...; wrote .../figures/30B_FreeInference/30B_FreeInference_<name>...` lines, each after its table
+   (all but the first say "25 runs"), and no `partial:` or `CHECK:` line. While the sweep ran, `--partial` also drew
+   the rates still missing a
    method and titled the figures "(interim)".
 
    **Prefill and decode on the 30B** (`prefill_decode_vs_rate_s0`, read as the 14B section's "Prefill and decode";
@@ -836,8 +844,9 @@ The plan:
 
 ### The 30B sweep's result (25 runs, done 2026-12-07 06:25 UTC)
 
-Every run had 0 errors and passes `trace_fidelity.py`. Window 900-3000 s (`figures_30B/rate_sweep_s0.csv`), requests
-answered a second / mean TTFT in seconds, the rows in the order of the 0.125 column as in the 14B's table:
+Every run had 0 errors and passes `trace_fidelity.py`. Window 900-3000 s
+(`figures/30B_FreeInference/30B_FreeInference_rate_sweep_s0.csv`), requests answered a second / mean TTFT in seconds,
+the rows in the order of the 0.125 column as in the 14B's table:
 
 | Method | 0.025 | 0.050 | 0.075 | 0.100 | 0.125 |
 |---|---|---|---|---|---|
@@ -864,3 +873,274 @@ answered a second / mean TTFT in seconds, the rows in the order of the 0.125 col
   HiCache, the weakest on the 14B from 0.075 on (0.78 to 1.15 requests a second), is the strongest on the 30B (3.47
   to 4.03), where it keeps 95 to 97% of its prompt tokens cached (14B: 48 to 66%; step 5's "Prefill and decode on
   the 30B").
+
+## GAIA and Terminal-Bench (EVAL_PLAN.md §4.16), caps decided 2026-12-09
+
+The author chose the two new columns on 2026-12-08 (D4), and on 2026-12-09 decided each cell's cap and the rates
+(`EVAL_PLAN.md` §4.16, §4.16.3): `14B_GAIA` 32, `14B_TerminalBench` 48, `30B_GAIA` 40, `30B_TerminalBench` 64; the
+five rates 0.025 to 0.125 in every cell, no 0.175 or 0.250; an optional 0.0375 for the two 14B cells, decided after
+their stage 1. Order (the author): `14B_GAIA` first, with `unified` and `continuum_lmcache` at 0.125 and 0.025 before
+the rest. The traces are `data/eval/openhands_gaia.programs.jsonl.gz` and `data/eval/terminal_bench.programs.jsonl.gz`
+(built on the box 2026-12-08, identical to the laptop's, §4.16.1).
+
+GPU unit: `GPU-2eb1bb10-d60c-8de3-8829-efc16d740cba` (2026-12-09 01:54 UTC, at `14B_GAIA`'s launch). The SWE-bench
+sweeps above ran on `GPU-dfe98332`; the box was preempted twice on 2026-12-08 and came back on another H200 each time.
+
+Before this cell: test runs of `14B_GAIA` at caps 16 and 32 (`results/eval_knee_14B_GAIA/README.md`), and a check of
+`unified` at 0.125 with cap 48 that the author stopped after 22 min when choosing cap 32 (moved to
+`results/eval_r125_check/14B_GAIA/`, with its runner log). The same request had written `unified`-only 0.125 points
+for the two Terminal-Bench cells at caps 48 and 64; they never ran and were moved to
+`results/eval_r125_check/14B_TerminalBench/` and `30B_TerminalBench/` (2026-12-09), so §4.16.4 can write those
+cells' points.
+
+### 14B_GAIA (cap 32), stopped
+
+Superseded at 04:06 UTC when the author tried cap 48, then chose it (about 06:20 UTC, below). The two runs at 0.125 below were moved to `results/eval_cap32_14B_GAIA/r125/14B_GAIA/` (manifest paths rewritten; `trace_fidelity.py` PASS there); the unrun cap-32 points at 0.025 to 0.100 were deleted.
+
+
+**Status:** launched 2026-12-09 01:54:48 UTC (8:54 PM ET) by `/home/wanhr/agent_cache_dev/gaia_tb_knee/chain_14b_gaia.sh`
+(output `runner_14B_GAIA.log`): the pair at 0.125 then 0.025; when r025's `launcher.log` ends with `ALL DONE` it runs
+`append_methods.py` (the copy in `/home/wanhr/agent_cache_dev/gaia_tb_knee/append_rest.py`, the same as
+`evaluations/scripts/append_methods.py`) and execs the runner on r125, r025, r050, r075 and r100.
+**Goal:** `EVAL_PLAN.md` §4.16.5 and §4.16.6 on `14B_GAIA`.
+**Runs on:** the H200, one run at a time; points by §4.16.4's blocks
+**Touches:** `r<rate>/14B_GAIA/` (five points), `runner_14B_GAIA.log`, `/mnt/ssd`
+**Takes:** 25 runs of about 65 min: the pair about 4.3 h (done about 06:15 UTC), then 21 runs, about 22.8 h
+**Expected result:** the pair meets §4.16.5's table: `unified` at 0.125 within 10% of 0.93 requests a second with all
+32 slots in use, and at 0.025 both keep up; then 21 more `DONE` lines with `errors 0`, and `ALL DONE` near 05:00 UTC
+2026-12-10 (estimate: 25 runs of 65 min from 01:55 UTC).
+**If it differs:** §4.16.5 and §4.16.6.
+**Expected lessons:** §4.16.5's.
+
+Points, written 01:54 UTC: r125 (K 461: `unified`, `continuum_lmcache`), r025 (K 99: `continuum_lmcache`, `unified`),
+r050 (K 186: `continuum_lmcache`, `tokencake`, `vllm_lmcache`, `sglang_hicache`, `unified`), r075 (K 276: `unified`,
+`sglang_hicache`, `vllm_lmcache`, `tokencake`, `continuum_lmcache`), r100 (K 372: `tokencake`, `vllm_lmcache`,
+`continuum_lmcache`, `sglang_hicache`, `unified`). Each `settings.env` equals the SWE-bench cell's point of the same
+rate but for `TRACE`, `CAP`, `RUNS` and `POINT`, and each method's line equals that point's (diff, 01:54 UTC). The
+append's dry run (01:54 UTC): r125 gets `sglang_hicache`, `tokencake`, `vllm_lmcache`; r025 `vllm_lmcache`,
+`sglang_hicache`, `tokencake`; the existing two lines of each equal `make_cell.method_lines`'.
+
+| Rate | Method | Status |
+|---|---|---|
+| 0.125 | `unified` | done 02:57 UTC, 3,564 requests, 0 errors, `trace_fidelity.py` PASS (194 of 461 started, 164 full, 30 cut, 267 never started); all 32 slots in use from 360 s; window 900-3000 s: 0.938 requests a second (expected 0.93, §4.16), mean TTFT 16.07 s (expected 16.0), decode 16.45 s, 40.7 ms an output token, prompt 36,603 tokens, 1,763 uncached; 1 of 866 SSD read dispatches refused host room (0.1%). Ten-minute bins 900-3300 s: 0.867, 1.060, 0.967, 0.778 requests a second at mean prompts of 37.4K, 34.8K, 35.9K and 40.2K tokens; minutes 40-50 (0.788) are 31% under minutes 30-40 (1.135), whose prompts were 26% shorter (32.6K against 41.1K): the mix, not refused reads |
+| 0.125 | `continuum_lmcache` | done 04:01 UTC, 2,936 requests, 0 errors, `trace_fidelity.py` PASS (166 of 461 started, 135 full, 31 cut, 295 never started); all 32 slots in use from 360 s; window 900-3000 s: 0.850 requests a second (`unified` 0.938), mean TTFT 11.89 s (`unified` 16.07), p50 0.44 s (13.69), p90 27.4 s (29.5), p99 255.7 s (45.7); decode 22.83 s, 51.5 ms an output token (`unified` 40.7); prompt 34,306 tokens, 1,701 uncached (`unified` 1,763). Ten-minute bins 900-3300 s: 1.018, 0.727, 0.967, 0.518 requests a second |
+| 0.025 | `continuum_lmcache` | not run: launched 04:01 UTC, stopped at 04:06 UTC (about minute 3 of its client) when the author asked to try cap 48 at 0.125; the attempt's run folder, driver log and `launcher.log` line were deleted |
+| 0.025 | `unified` | not run |
+
+Stop: `pkill -f '[c]hain_14b_gaia.sh'; pkill -f '[r]un_baselines.sh'; docker exec sglang_hicache pkill -f '[r]eplay_'`,
+then the server's stop script (§4.15.2). The brackets keep each pattern from matching the shell that runs the line.
+During the pair, the first `pkill` alone stops the chain and lets the running pair finish, so nothing is appended or
+launched after it; after the append the chain has become the runner, and only the second stops it. After a preemption: delete the interrupted method's run folder, driver log
+and `launcher.log` lines and note it here, then relaunch. Finished methods are skipped either way:
+- before the append (`runner_14B_GAIA.log` has no `appended` line): the chain again, which reruns the pair's runner,
+  then appends and goes on;
+- after it: the runner on the five points.
+
+```bash
+# host: relaunch the 14B_GAIA chain after a preemption during the pair (before the append)
+setsid nohup bash /home/wanhr/agent_cache_dev/gaia_tb_knee/chain_14b_gaia.sh \
+  >> /home/wanhr/sglang/agent_cache/evaluations/rate/runner_14B_GAIA.log 2>&1 < /dev/null &
+```
+-> prints nothing; `runner_14B_GAIA.log` gets a new `the 0.125/0.025 pair launched` line.
+
+```bash
+# host: relaunch the 14B_GAIA sweep after a preemption past the append (finished methods are skipped); logs the GPU first
+R=/home/wanhr/sglang/agent_cache/evaluations/rate; P=14B_GAIA/points/n32_s0
+echo "14B_GAIA relaunch $(date -u +%FT%TZ), GPU $(nvidia-smi --query-gpu=uuid --format=csv,noheader)" >> $R/runner_14B_GAIA.log
+setsid nohup bash /home/wanhr/sglang/agent_cache/baselines/common/run_baselines.sh \
+  $R/r125/$P $R/r025/$P $R/r050/$P $R/r075/$P $R/r100/$P >> $R/runner_14B_GAIA.log 2>&1 < /dev/null &
+```
+-> prints nothing. `runner_14B_GAIA.log` gets the `relaunch ... GPU GPU-...` line; if the id is not
+`GPU-2eb1bb10-...`, note it in the table (§4.15.3). Then the next unfinished method's `LAUNCH` line appears in its
+point's `launcher.log`.
+
+### 14B_GAIA at cap 48, rate 0.125 (the author, 2026-12-09 04:05 UTC)
+
+**Status:** launched 04:07:15 UTC (11:07 PM ET) by `/home/wanhr/agent_cache_dev/gaia_tb_knee/chain_14b_gaia_cap48.sh`
+(output `runner_14B_GAIA.log`), on `GPU-2eb1bb10-d60c-8de3-8829-efc16d740cba`; the cap-32 chain stopped first (above)
+**Goal:** the cap-32 pair's 0.125 half at cap 48 instead: does `unified`'s lead over `continuum_lmcache` grow when the
+cap sits about 3 times past the knee, as on SWE-bench (1.85 times), and does `unified` keep its throughput with 48
+GAIA sessions' contexts in GPU, host and SSD?
+**Runs on:** the H200, one run at a time
+**Touches:** `r125/14B_GAIA/points/n48_s0` and its two run folders, `runner_14B_GAIA.log`, `/mnt/ssd`
+**Takes:** 2 runs of about 65 min (done about 06:15 UTC, 1:15 AM ET)
+
+The point equals cap 32's 0.125 point but for `CAP` and `POINT` (settings.env and queue.txt checked by diff): K 461,
+`unified` first, then `continuum_lmcache`. The stopped check of 2026-12-09 01:31 UTC (`unified` alone at this cap,
+22 min) is in `results/eval_r125_check/14B_GAIA/`.
+
+| Rate | Method | Status |
+|---|---|---|
+| 0.125 | `unified` | done 05:10 UTC, 3,810 requests, 0 errors, `trace_fidelity.py` PASS (227 of 461 started, 179 full, 48 cut, 234 never started); all 48 slots in use from 660 s; window 900-3000 s: 0.932 requests a second (cap 32: 0.938; simulated 0.96), mean TTFT 32.82 s (cap 32: 16.07; simulated 31.7), p50 16.0, p90 75.2, p95 81.0, p99 90.7 s; decode 17.18 s, 41.1 ms an output token; prompt 35,992 tokens, 2,017 uncached (cap 32: 1,763). Ten-minute bins 900-3300 s: 0.958, 1.017, 0.873, 0.903 requests a second. 197 of 1,568 SSD read dispatches refused host room (12.6%; cap 32: 0.1%), by 10 minutes 23/81, 11/304, 4/238, 92/338, 51/297, 16/291, 0/19: past §4.16.5's 5%. TTFT is two-speed: 38.5% of the window's requests under 10 s, 29.7% at 60 s or more (their uncached tokens a request: mean 2,662 against 1,613) |
+| 0.125 | `continuum_lmcache` | done 06:12 UTC, 2,986 requests, 0 errors, `trace_fidelity.py` PASS (182 of 461 started, 135 full, 47 cut, 279 never started); window 900-3000 s: 0.840 requests a second (`unified` 0.932), mean TTFT 30.1 s (32.8), p50 0.45 (16.0), p90 62.1 (75.2), p95 202.4 (81.0), p99 558.7 s (90.7); a session's first request 257 s on average (`unified` 29.2), later requests 18.1 s (33.0); send to last token mean 55.7 s (50.0), p95 241 (111), p99 681 (165); 52.7 ms an output token (41.1). Against its cap-32 run: the same throughput (0.850), the mean TTFT 2.5 times (11.9 s) and the first requests' wait 3.8 times (67.9 s) |
+
+**Expected result:** both `DONE` with `errors 0`. Simulated for `unified` (no host-memory limit): 0.96 requests a
+second, mean TTFT 31.7 s (`/home/wanhr/agent_cache_dev/gaia_tb_knee/setup_check/sim_14B_gaia_c48_d3600.txt`).
+**If it differs:** SSD reads refused host room, or the throughput falling through the hour: cap 48 loads more than the
+14B holds on GAIA (§4.16.3's memory bullet).
+**Expected lessons:** which of caps 32 and 48 shows the methods apart on GAIA, for the author's choice.
+
+
+### 0.125 at the SWE-bench caps on the other three cells (the author, 2026-12-09 about 04:15 UTC)
+
+**Status:** queued by `/home/wanhr/agent_cache_dev/gaia_tb_knee/chain_r125_pairs.sh` (started 04:15 UTC): it waits for
+the 14B_GAIA cap-48 test's runner (pid 61749) and, if that ended with `ALL DONE`, runs each point in turn, the next
+only after `ALL DONE`; each cell's lines go to its `runner_<cell>.log` with the GPU unit at launch
+**Goal:** `unified` then `continuum_lmcache` at 0.125 with the SWE-bench sweeps' caps, 48 on the 14B and 64 on the
+30B: `14B_TerminalBench` (48), `30B_TerminalBench` (64), `30B_GAIA` (64). The author named "14b and 30b terminal
+bench, and 30b terminal bench"; the second Terminal-Bench was read as `30B_GAIA`, the one cell otherwise left out.
+**Runs on:** the H200, one run at a time
+**Touches:** `r125/<cell>/points/n<CAP>_s0` and their run folders, the three `runner_<cell>.log`, `/mnt/ssd`
+**Takes:** 6 runs of about 65 min, about 6.5 h after the cap-48 test (done about 12:45 UTC, 7:45 AM ET)
+
+Each point equals the SWE-bench cell's 0.125 point of the same model but for `TRACE`, `RUNS` and `POINT`, and both
+lines equal its (checked by diff). The Terminal-Bench caps are the decided ones (§4.16), so these are those cells'
+stage-1 runs at 0.125; `30B_GAIA` at 64 tests the SWE-bench cap against the decided 40.
+
+| Cell | Cap | Method | Status |
+|---|---|---|---|
+| `14B_TerminalBench` | 48 | `unified` | done 07:15 UTC, 3,927 requests, 0 errors, `trace_fidelity.py` PASS (172 of 461 started); all 48 slots in use from 660 s; window 900-3000 s: 1.012 requests a second (expected 0.99), mean TTFT 18.44 s (expected 18.9), p50 15.9, p95 39.8, p99 51.5 s; decode 20.49 s, 35.4 ms an output token, think 8.72 s; prompt 24,410 tokens, 1,120 uncached; 0 of 1,054 SSD read dispatches refused; minutes 40-50 3.2% under 30-40 (0.932 against 0.963): §4.16.5's checks pass |
+| `14B_TerminalBench` | 48 | `continuum_lmcache` | done 08:17 UTC, 2,819 requests, 0 errors, `trace_fidelity.py` PASS (138 of 461 started); window 900-3000 s: 0.615 requests a second (`unified` 1.012, 1.65 times), mean TTFT 39.8 s (18.4), p50 7.0 (15.9), p95 229.7 (39.8), p99 479.3 s (51.5); a session's first request 277 s on average (15.5); send to last token mean 69.8 s (38.9), p99 658 (154); 46.2 ms an output token (35.4) |
+| `30B_TerminalBench` | 64 | `unified` | done 09:22 UTC, 5,945 requests, 0 errors, `trace_fidelity.py` PASS (243 of 461 started); all 64 slots in use from 720 s; window 900-3000 s: 1.521 requests a second (expected 1.48), mean TTFT 18.02 s (expected 18.6), p50 16.5, p95 35.3, p99 43.7 s; decode 14.89 s, 25.6 ms an output token, think 9.22 s; prompt 24,932 tokens, 1,115 uncached; 0 of 352 SSD read dispatches refused. Minutes 40-50 19% under 30-40 (1.225 against 1.518) at 16% longer prompts (30.1K against 26.0K tokens) |
+| `30B_TerminalBench` | 64 | `continuum_lmcache` | done 10:29 UTC, 4,441 requests, 0 errors, `trace_fidelity.py` PASS (202 of 461 started); window 900-3000 s: 1.106 requests a second (`unified` 1.521, 1.38 times), mean TTFT 26.7 s (18.0), p50 4.9 (16.5), p95 116.7 (35.3), p99 384.5 s (43.7); a session's first request 153 s on average (17.3); send to last token mean 47.7 s (32.9), p99 414 (126); 36.4 ms an output token (25.6) |
+| `30B_GAIA` | 64 | `unified` | done 11:33 UTC, 6,009 requests, 0 errors, `trace_fidelity.py` PASS (349 of 461 started); all 64 slots in use from 1,320 s; window 900-3000 s: 1.670 requests a second (expected 1.63), mean TTFT 24.34 s (expected 25.3), p50 24.6, p95 35.9, p99 41.8 s; decode 11.51 s, 30.3 ms an output token; prompt 33,773 tokens, 1,799 uncached; 0 of 945 SSD read dispatches refused; minutes 40-50 0.8% under 30-40 (1.602 against 1.615): §4.16.5's checks pass |
+| `30B_GAIA` | 64 | `continuum_lmcache` | done 12:38 UTC, 4,187 requests, 0 errors, `trace_fidelity.py` PASS (259 of 461 started); all 64 slots in use from 720 s; window 900-3000 s: 1.048 requests a second (`unified` 1.670, 1.59 times), mean TTFT 35.8 s (24.3), p50 0.40 (24.6), p95 296.7 (35.9), p99 619.4 s (41.8); a session's first request 427 s on average (24.2), later requests 15.2 s (24.4); send to last token mean 60.0 s (35.9), p99 706 (114); 39.7 ms an output token (30.3) |
+
+**Expected result:** six `DONE` lines with `errors 0`. Simulated `unified` at these caps and 0.125 (no host-memory
+limit): `14B_TerminalBench` 0.99 requests a second, 18.9 s mean TTFT; `30B_TerminalBench` 1.48, 18.6 s;
+`30B_GAIA` 1.59, 26.6 s (`/home/wanhr/agent_cache_dev/gaia_tb_knee/simulation/`, `setup_check/`).
+**If it differs:** as §4.16.5.
+**Expected lessons:** with the GAIA cap-48 test, whether the SWE-bench caps serve all three columns.
+
+### The rest of the four cells at the SWE-bench caps (the author, 2026-12-09 about 06:20 UTC)
+
+The author: "use 48 as the cap for the consistency ... start the rest of the evaluations starting with 14B + GAIA,
+then 30B + GAIA, then all the rest for the terminal bench". So every cell runs at the SWE-bench sweeps' cap of its
+model, 48 on the 14B and 64 on the 30B (`EVAL_PLAN.md` §4.16), in the order `14B_GAIA`, `30B_GAIA`,
+`14B_TerminalBench`, `30B_TerminalBench`.
+
+**Status:** queued 06:22 UTC by `/home/wanhr/agent_cache_dev/gaia_tb_knee/chain_rest_all.sh`: it waits for the 0.125
+pairs' chain (pid 63723) to end, then per cell runs the 0.025 pair (`continuum_lmcache`, `unified`; the 0.125 pair
+has run), `evaluations/scripts/append_methods.py` (the other three methods at 0.125 and 0.025), and the runner on all
+five points; a cell starts only if the one before ended with `ALL DONE`. Lines in each cell's `runner_<cell>.log`,
+with the GPU unit at each launch.
+**Goal:** `EVAL_PLAN.md` §4.16.5 and §4.16.6 on the four cells.
+**Runs on:** the H200, one run at a time
+**Touches:** `r025` to `r100` of each cell (points written 06:20 UTC; each `settings.env` equals the SWE-bench cell's
+point of the same rate and model but for `TRACE`, `RUNS` and `POINT`, and each method's line equals that point's,
+checked by diff), the four `runner_<cell>.log`, `/mnt/ssd`
+**Takes:** 92 runs of about 65 min, about 100 h after the 0.125 pairs (estimate: from about 12:45 UTC 2026-12-09 to
+about 16:30 UTC 2026-12-13, 11:30 AM ET Sunday), 23 runs a cell. Refined at 20:30 UTC 2026-12-09 from the runs so
+far (62.7 min a 14B run, 65.3 a 30B run, on average): `14B_GAIA` done about 12:40 UTC 2026-12-10, `30B_GAIA` about
+13:40 UTC 12-11, `14B_TerminalBench` about 13:45 UTC 12-12, `30B_TerminalBench` about 14:45 UTC 12-13; after the
+preemption of 12-10 07:54 UTC each about 5 h 50 min later (below)
+
+| Cell (cap) | 0.125 | 0.025 | 0.050, 0.075, 0.100 |
+|---|---|---|---|
+| `14B_GAIA` (48) | all five done 17:53 UTC | all five done 21:00 UTC | 0.050 done 02:12 UTC 12-10, 0.075 07:26 UTC, 0.100 18:29 UTC (preempted 07:54 UTC, relaunched 13:15 UTC on `GPU-225725de-...`): cell complete, `ALL DONE` 18:29 UTC 12-10 |
+| `30B_GAIA` (64) | pair done 12:38 UTC | pair running from 18:29 UTC 12-10 | queued |
+| `14B_TerminalBench` (48) | pair done 08:17 UTC | queued | queued |
+| `30B_TerminalBench` (64) | pair done 10:29 UTC | queued | queued |
+
+`14B_GAIA` at 0.025, `continuum_lmcache`: done 13:42 UTC, 2,038 requests, 0 errors; at most 15 sessions in service (the slots never filled); window 900-3000 s: 0.538 requests a second (what arrives), mean TTFT 0.28 s, p50 0.16, p95 1.06, p99 2.25 s; 24.5 ms an output token.
+`14B_GAIA` at 0.025, `unified`: done 14:44 UTC, 2,058 requests, 0 errors; window 900-3000 s: 0.536 requests a second, mean TTFT 0.255 s, p50 0.135, p95 0.97, p99 2.11 s: the pair ties at the low end (Continuum 0.28 s). At 14:44:30 UTC the chain appended `vllm_lmcache`, `tokencake`, `sglang_hicache` at 0.125 and `sglang_hicache`, `vllm_lmcache`, `tokencake` at 0.025 (both `inputs.sha256` OK) and launched the cell's other 21 runs (done about 13:30 UTC 2026-12-10; at the 62.7 min a 14B run took on average, measured by 20:30 UTC, about 12:40 UTC).
+`14B_GAIA` at 0.125, `vllm_lmcache`: done 15:47 UTC, 2,994 requests, 0 errors, `trace_fidelity.py` PASS (185 of 461 started); all 48 slots in use from 660 s, as `unified`; window 900-3000 s: 0.690 requests a second (`unified` 0.932, 1.35 times), mean TTFT 55.95 s (32.82), p50 62.5 (16.0), p95 92.3 (81.0), p99 100.4 s (90.7); 274 output tokens a second (376), 31.8 ms an output token (41.1); median wait for a slot 1,400 s (1,198).
+`14B_GAIA` at 0.125, `tokencake`: done 16:50 UTC, 2,388 requests, 0 errors, `trace_fidelity.py` PASS (150 of 461 started); all 48 slots in use from 600 s; window 900-3000 s: 0.579 requests a second (`unified` 0.932, 1.61 times), mean TTFT 45.52 s (32.82), p50 11.9 (16.0), p95 222.7 (81.0), p99 389.3 s (90.7); 215 output tokens a second (376), 95.2 ms an output token (41.1); 11,568 of a request's 29,300 prompt tokens uncached on average (`unified` 2,017 of 35,992); median wait for a slot 1,590 s (1,198). One request sent in the window had no reply when the client stopped (a `CHECK:` line, as Continuum's).
+`14B_GAIA` at 0.125, `sglang_hicache`: done 17:53 UTC, 1,941 requests, 0 errors, `trace_fidelity.py` PASS (128 of 461 started); all 48 slots in use from 660 s; window 900-3000 s: 0.384 requests a second (`unified` 0.932, 2.43 times), mean TTFT 78.05 s (32.82), p50 77.3 (16.0), p95 115.6 (81.0), p99 131.5 s (90.7); 139 output tokens a second (376), 123.4 ms an output token (41.1); 21,771 of a request's 34,117 prompt tokens uncached on average (2,017 of 35,992); median wait for a slot 1,653 s (1,198); 0 retractions in its log. `plot_rate_prefill_decode.py` prints `CHECK: ... output tokens from the log is 1.049 times the client's`: three requests had their first token before 3,000 s and were still decoding when the client stopped at the wall cap, and the client counts only answered requests. At the run's 123 ms a token they decoded about 15,300 tokens in the window, 5.3% of the client's 286,068 (in `unified`, Continuum and vLLM + LMCache no such request began before 3,000 s; in TokenCake one, 0.4%). The log's count, which the figure draws, includes them.
+**0.125 complete (17:53 UTC).** Requests answered a second: `unified` 0.932, Continuum 0.840, vLLM + LMCache 0.690, TokenCake 0.579, HiCache 0.384, so `unified` serves 1.11 times the best baseline (on the 14B's SWE-bench sweep at 0.125, 1.59 times). Mean TTFT: Continuum 30.1 s, `unified` 32.8 s, TokenCake 45.5, vLLM + LMCache 56.0, HiCache 78.0; p99: `unified` 90.7 s, vLLM + LMCache 100.4, HiCache 131.5, TokenCake 389.3, Continuum 558.7. Every method had all 48 slots in use from 540-660 s on.
+`14B_GAIA` at 0.025, `sglang_hicache`: done 18:55 UTC, 2,059 requests, 0 errors, `trace_fidelity.py` PASS (all 99 started); window 900-3000 s: 0.536 requests a second (`unified` 0.536), mean TTFT 0.258 s (0.255), p50 0.152 (0.135), p95 0.95 (0.97), p99 1.65 s (2.11); 19.4 ms an output token: a tie at the low end, as Continuum's.
+`14B_GAIA` at 0.025, `vllm_lmcache`: done 19:57 UTC, 2,054 requests, 0 errors, `trace_fidelity.py` PASS (all 99 started); window 900-3000 s: 0.536 requests a second (`unified` 0.536), mean TTFT 0.323 s (0.255), p50 0.209 (0.135), p95 1.07 (0.97), p99 2.26 s (2.11); 20.0 ms an output token.
+`14B_GAIA` at 0.025, `tokencake`: done 21:00 UTC, 2,052 requests, 0 errors, `trace_fidelity.py` PASS (all 99 started); window 900-3000 s: 0.537 requests a second (`unified` 0.536), mean TTFT 0.282 s (0.255), p50 0.179 (0.135), p95 0.91 (0.97), p99 2.03 s (2.11); 20.6 ms an output token.
+**0.025 complete (21:00 UTC).** All five answer what arrives (0.536-0.538 requests a second, never all slots in use) and tie: mean TTFT 0.255 (`unified`) to 0.323 s (vLLM + LMCache), p95 0.91 to 1.07 s, p99 1.65 to 2.26 s. The chain went on to 0.050 (`unified` first) at 21:00 UTC.
+`14B_GAIA` at 0.050, `unified`: done 22:02 UTC, 3,361 requests, 0 errors, `trace_fidelity.py` PASS (all 186 started, 157 full, 29 cut by the wall cap); never all 48 slots in use (21.0 sessions in service on average in the window), no session waited for a slot; window 900-3000 s: 0.988 requests a second (1.04 offered), mean TTFT 4.39 s, p50 1.84, p95 15.67, p99 20.86 s; 39.6 ms an output token; 4 of 173 SSD read dispatches refused host room (2.3%).
+`14B_GAIA` at 0.050, `continuum_lmcache`: done 23:05 UTC, 2,926 requests, 0 errors, `trace_fidelity.py` PASS (181 of 186 started, 5 never); all 48 slots in use from 3,420 s (`unified` never); window 900-3000 s: 0.898 requests a second (`unified` 0.988, 1.10 times), mean TTFT 13.77 s (4.39), p50 0.38 (1.84), p95 68.8 (15.7), p99 256.9 s (20.9); 32.4 sessions in service on average (21.0); 50.6 ms an output token (39.6). A session's first request waited 101.9 s for its first token on average (`unified` 4.42), its later requests 8.47 s (4.39): Continuum's pattern at 0.125.
+`14B_GAIA` at 0.050, `vllm_lmcache`: done 00:07 UTC 2026-12-10, 3,288 requests, 0 errors, `trace_fidelity.py` PASS (all 186 started); never all 48 slots in use (23.4 sessions in service on average; `unified` 21.0); window 900-3000 s: 0.974 requests a second (`unified` 0.988), mean TTFT 6.01 s (4.39), p50 3.24 (1.84), p95 19.8 (15.7), p99 25.3 s (20.9); 43.2 ms an output token (39.6); a session's first request 5.12 s, later ones 6.05 s.
+`14B_GAIA` at 0.050, `sglang_hicache`: done 01:10 UTC, 3,077 requests (`unified` 3,361), 0 errors, `trace_fidelity.py` PASS (all 186 started, 139 full, 47 cut by the wall cap; `unified` 157 and 29); all 48 slots in use from 3,480 s, after the window (`unified` never); window 900-3000 s: 0.975 requests a second (`unified` 0.988), mean TTFT 4.33 s (4.39), p50 1.68 (1.84), p95 14.5 (15.7), p99 25.3 s (20.9); 20.9 sessions in service on average (21.0); 40.2 ms an output token (39.6). In the window it ties `unified`; past it its sessions pile up to the cap.
+`14B_GAIA` at 0.050, `tokencake`: done 02:12 UTC, 2,369 requests, 0 errors, `trace_fidelity.py` PASS (149 of 186 started, 37 never); all 48 slots in use from 1,680 s; window 900-3000 s: 0.716 requests a second (`unified` 0.988, 1.38 times), mean TTFT 24.45 s (4.39), p50 5.57 (1.84), p95 99.9 (15.7), p99 292.1 s (20.9); 42.9 sessions in service on average (21.0); 102.7 ms an output token (39.6); 9,909 of a request's 26,287 prompt tokens uncached on average (`unified` 1,730 of 34,982); of the 107 sessions arriving in the window, the median waited 203 s for a slot, 7 never started and 18 were still waiting at 3,000 s. Three requests sent in the window had no reply when the client stopped (a `CHECK:` line).
+**0.050 complete (02:12 UTC 2026-12-10).** Requests answered a second: `unified` 0.988, HiCache 0.975, vLLM + LMCache 0.974, Continuum 0.898, TokenCake 0.716. Mean TTFT: HiCache 4.33 s, `unified` 4.39, vLLM + LMCache 6.01, Continuum 13.77, TokenCake 24.45; p99: `unified` 20.9 s, vLLM + LMCache 25.3, HiCache 25.3, Continuum 256.9, TokenCake 292.1. All slots in use: `unified` and vLLM + LMCache never, HiCache from 3,480 s, Continuum from 3,420 s, TokenCake from 1,680 s. So at 0.050 three methods keep up through the window and `unified` leads only on the tail; on the 14B's SWE-bench sweep three baselines had saturated at this rate.
+`14B_GAIA` at 0.075, `vllm_lmcache` (the point's first method): done 03:15 UTC, 3,198 requests, 0 errors, `trace_fidelity.py` PASS (194 of 276 started, 82 never); all 48 slots in use from 1,140 s; window 900-3000 s: 0.889 requests a second (1.55 offered), mean TTFT 37.76 s, p50 37.1, p95 76.2, p99 85.0 s; 46.5 sessions in service on average; 36.6 ms an output token; of the 161 sessions arriving in the window the median waited 303 s for a slot, 35 never started and 55 were still waiting at 3,000 s. It kept up at 0.050 (0.974 requests a second, 6.0 s).
+`14B_GAIA` at 0.075, `sglang_hicache`: done 04:18 UTC, 2,314 requests, 0 errors, `trace_fidelity.py` PASS (152 of 276 started, 124 never); all 48 slots in use from 1,140 s; window 900-3000 s: 0.556 requests a second (vLLM + LMCache 0.889), mean TTFT 48.26 s (37.76), p50 50.4, p95 78.5, p99 88.5 s; 100.2 ms an output token (36.6); 14,470 of a request's 30,189 prompt tokens uncached on average (at 0.050, 1,945 of 35,007); of the 161 sessions arriving in the window the median waited 927 s for a slot, 77 never started and 86 were still waiting at 3,000 s. One request sent in the window had no reply when the client stopped (a `CHECK:` line). At 0.050 it had tied `unified` in the window (0.975 requests a second, 4.33 s): with every slot in use its prompts went from 6% to 48% uncached.
+`14B_GAIA` at 0.075, `continuum_lmcache`: done 05:20 UTC, 2,914 requests, 0 errors, `trace_fidelity.py` PASS (179 of 276 started, 97 never); all 48 slots in use from 1,080 s; window 900-3000 s: 0.870 requests a second (vLLM + LMCache 0.889), mean TTFT 30.58 s (37.76), p50 0.46 (37.1), p95 172.6 (76.2), p99 621.8 s (85.0); 54.0 ms an output token (36.6); a session's first request waited 286.7 s for its first token on average, its later requests 16.4 s (vLLM + LMCache 20.4 and 38.8, HiCache 44.7 and 48.5); of the 161 sessions arriving in the window the median waited 687 s for a slot, 50 never started and 63 were still waiting at 3,000 s. Two requests sent in the window had no reply when the client stopped (a `CHECK:` line).
+`14B_GAIA` at 0.075, `unified`: done 06:23 UTC, 3,884 requests, 0 errors, `trace_fidelity.py` PASS (228 of 276 started, 48 never); all 48 slots in use from 1,200 s; window 900-3000 s: 1.104 requests a second (vLLM + LMCache 0.889, 1.24 times; Continuum 0.870; HiCache 0.556), mean TTFT 24.57 s (Continuum 30.58, vLLM + LMCache 37.76, HiCache 48.26), p50 16.8, p95 67.7, p99 77.8 s (the lowest p95 and p99 of the four); 42.1 ms an output token; a session's first request 19.7 s, later ones 24.9 s; of the 161 sessions arriving in the window the median waited 82 s for a slot (303 to 927 s for the other three), 1 never started (35 to 77) and 33 were still waiting at 3,000 s (55 to 86); 27 of 1,230 SSD read dispatches refused host room (2.2%). Ten-minute windows: 1.068 requests a second in 1,800-2,400 s, 0.820 in 2,400-3,000 s (0.77 of the first), with the mean prompt growing from 34,954 to 36,947 tokens.
+`14B_GAIA` at 0.075, `tokencake`: done 07:26 UTC, 2,379 requests, 0 errors, `trace_fidelity.py` PASS (148 of 276 started, 128 never); all 48 slots in use from 1,080 s; window 900-3000 s: 0.666 requests a second (`unified` 1.104), mean TTFT 35.13 s (24.57), p50 9.65 (16.8), p95 163.3 (67.7), p99 361.2 s (77.8); 99.3 ms an output token (42.1); 10,562 of a request's 27,591 prompt tokens uncached on average; of the 161 sessions arriving in the window the median waited 934 s for a slot, 81 never started and 84 were still waiting at 3,000 s. Three requests sent in the window had no reply when the client stopped (a `CHECK:` line).
+**0.075 complete (07:26 UTC).** Requests answered a second: `unified` 1.104, vLLM + LMCache 0.889, Continuum 0.870, TokenCake 0.666, HiCache 0.556, so `unified` serves 1.24 times the best baseline (on the 14B's SWE-bench sweep at 0.075, 2.888 against 1.782, 1.62 times). Mean TTFT: `unified` 24.6 s, Continuum 30.6, TokenCake 35.1, vLLM + LMCache 37.8, HiCache 48.3; p99: `unified` 77.8 s, vLLM + LMCache 85.0, HiCache 88.5, TokenCake 361.2, Continuum 621.8. Every method had all 48 slots in use from 1,080-1,200 s. The chain went on to 0.100 (`vllm_lmcache` first) at 07:26 UTC.
+**Preempted 2026-12-10 07:54 UTC.** The host shut down 28 min into `vllm_lmcache` at 0.100 (launched 07:26:23 UTC, the point's first method) and came back at 13:08 UTC with another GPU unit, `GPU-225725de-67d9-d544-6ef0-d12a9b998289` (before: `GPU-2eb1bb10-d60c-8de3-8829-efc16d740cba`). The interrupted attempt was removed: its run folder `r100/14B_GAIA/vllm_lmcache/n48_s0`, its driver log, its `launcher.log` line and its line in `runner_14B_GAIA.log`; `results/.current_run` was emptied. `chain_rest_all_resume.sh` relaunched the rest at 13:15:03 UTC (its `rest chain (resume)` line in `runner_14B_GAIA.log` names the GPU unit) and skipped the cell's 20 finished runs. The schedule moved about 5 h 50 min later: `14B_GAIA` done about 18:30 UTC 12-10, `30B_GAIA` about 19:30 UTC 12-11, `14B_TerminalBench` about 19:30 UTC 12-12, `30B_TerminalBench` about 20:40 UTC 12-13.
+`14B_GAIA` at 0.100, `vllm_lmcache` (relaunched): done 14:18 UTC, 3,068 requests, 0 errors, `trace_fidelity.py` PASS (189 of 372 started, 183 never); all 48 slots in use from 840 s; window 900-3000 s: 0.730 requests a second (1.93 offered), mean TTFT 52.58 s, p50 62.0, p95 89.4, p99 100.0 s; 30.4 ms an output token; of the 208 sessions arriving in the window the median waited 1,110 s for a slot, 118 never started and 140 were still waiting at 3,000 s. Its requests a second by rate: 0.974, 0.889, 0.730, 0.690 at 0.050 to 0.125.
+`14B_GAIA` at 0.100, `unified`: done 15:21 UTC, 3,972 requests, 0 errors, `trace_fidelity.py` PASS (235 of 372 started, 137 never); all 48 slots in use from 840 s; window 900-3000 s: 1.004 requests a second (vLLM + LMCache 0.730, 1.38 times), mean TTFT 29.91 s (52.58), p50 15.1 (62.0), p95 74.8 (89.4), p99 82.2 s (100.0); 39.8 ms an output token (30.4); of the 208 sessions arriving in the window the median waited 847 s for a slot (1,110), 72 never started (118) and 107 were still waiting at 3,000 s (140); 220 of 1,499 SSD read dispatches refused host room (14.7%, over §4.16.5's 5%: the GAIA cells' known limit; 12.6% at 0.125, 2.2% at 0.075). Ten-minute windows: 0.935 requests a second in 1,800-2,400 s, 0.882 in 2,400-3,000 s (0.94 of the first). Its requests a second by rate: 0.988, 1.104, 1.004, 0.932 at 0.050 to 0.125.
+`14B_GAIA` at 0.100, `tokencake`: done 16:23 UTC, 2,380 requests, 0 errors, `trace_fidelity.py` PASS (149 of 372 started, 223 never); all 48 slots in use from 720 s; window 900-3000 s: 0.612 requests a second (`unified` 1.004), mean TTFT 39.91 s (29.91), p50 10.8 (15.1), p95 175.7 (74.8), p99 358.8 s (82.2); 100.0 ms an output token (39.8); 11,623 of a request's 28,536 prompt tokens uncached on average; of the 208 sessions arriving in the window the median waited 1,319 s for a slot, 158 never started and 162 were still waiting at 3,000 s. Three requests sent in the window had no reply when the client stopped (a `CHECK:` line).
+`14B_GAIA` at 0.100, `sglang_hicache`: done 17:26 UTC, 2,077 requests, 0 errors, `trace_fidelity.py` PASS (136 of 372 started, 236 never); all 48 slots in use from 840 s; window 900-3000 s: 0.417 requests a second (`unified` 1.004), mean TTFT 71.99 s (29.91), p50 77.2 (15.1), p95 103.6 (74.8), p99 111.0 s (82.2); 112.6 ms an output token (39.8); 20,019 of a request's 33,367 prompt tokens uncached on average (`unified` 2,039 of 34,587); of the 208 sessions arriving in the window the median waited 1,483 s for a slot, 171 never started and 180 were still waiting at 3,000 s. One request sent in the window had no reply when the client stopped, and `plot_rate_prefill_decode.py` prints `CHECK: ... output tokens from the log is 1.022 times the client's`: as at 0.125, a request with its first token before 3,000 s was still decoding at the wall cap; at the run's 113 ms a token it decoded about 7,200 tokens in the window, 2.3% of the client's 318,339.
+`14B_GAIA` at 0.100, `continuum_lmcache`: done 18:29 UTC, 2,974 requests, 0 errors, `trace_fidelity.py` PASS (182 of 372 started, 190 never); all 48 slots in use from 720 s; window 900-3000 s: 0.856 requests a second (`unified` 1.004), mean TTFT 31.27 s (29.91), p50 0.57 (15.1), p95 185.3 (74.8), p99 792.1 s (82.2); 50.6 ms an output token (39.8); a session's first request 303.3 s, later ones 17.3 s; of the 208 sessions arriving in the window the median waited 1,095 s for a slot, 125 never started and 137 were still waiting at 3,000 s. Three requests sent in the window had no reply when the client stopped (a `CHECK:` line).
+**`14B_GAIA` complete (`ALL DONE` 18:29 UTC 2026-12-10).** All 25 runs 0 errors and `trace_fidelity.py` PASS; `cell_summary.py` prints no `NOT CLEAN` or `CHECK` line on any point. Window 900-3000 s, requests answered a second / mean TTFT s / p99 TTFT s (`14B_GAIA_rate_sweep_s0.csv`):
+
+| Method | 0.025 | 0.050 | 0.075 | 0.100 | 0.125 |
+|---|---|---|---|---|---|
+| `unified` | 0.536 / 0.26 / 2.1 | 0.988 / 4.39 / 20.9 | 1.104 / 24.57 / 77.8 | 1.004 / 29.91 / 82.2 | 0.932 / 32.82 / 90.7 |
+| Continuum | 0.538 / 0.28 / 2.2 | 0.898 / 13.77 / 256.9 | 0.870 / 30.57 / 621.8 | 0.856 / 31.27 / 792.1 | 0.840 / 30.07 / 558.7 |
+| vLLM + LMCache | 0.536 / 0.32 / 2.3 | 0.974 / 6.00 / 25.3 | 0.889 / 37.76 / 85.0 | 0.730 / 52.58 / 100.0 | 0.690 / 55.95 / 100.4 |
+| HiCache | 0.536 / 0.26 / 1.6 | 0.975 / 4.33 / 25.3 | 0.556 / 48.26 / 88.5 | 0.417 / 71.99 / 111.0 | 0.384 / 78.05 / 131.5 |
+| TokenCake | 0.537 / 0.28 / 2.0 | 0.716 / 24.45 / 292.1 | 0.666 / 35.13 / 361.2 | 0.612 / 39.91 / 358.8 | 0.579 / 45.52 / 389.3 |
+
+`unified` over the best baseline in requests a second: 1.00 at 0.025 (Continuum), 1.01 at 0.050 (HiCache), 1.24 at 0.075 (vLLM + LMCache), 1.17 at 0.100 and 1.11 at 0.125 (Continuum); on the 14B's SWE-bench sweep 1.62 at 0.075 and 1.59 at 0.125. Lowest mean TTFT: `unified` at 0.025, 0.075 and 0.100, HiCache at 0.050 (4.33 against 4.39 s), Continuum at 0.125 (30.07 against 32.82 s); lowest p99: `unified` at every rate but 0.025 (HiCache 1.6 against 2.1 s). Continuum's means hide its new sessions' waits: a session's first request waited 102, 287, 303 s at 0.050 to 0.100 against 8.5 to 17.3 s for its later ones.
+
+**Expected result:** per cell 23 `DONE` lines with `errors 0` and `ALL DONE`; `unified` at 0.125 near §4.16's
+expected values (0.96, 1.63, 0.99 and 1.48 requests a second).
+**If it differs:** as `EVAL_PLAN.md` §4.16.5; the GAIA cells' refused reads above 5% are known (§4.16's limits).
+**Expected lessons:** §4.16's.
+
+Stop: `pkill -f '[c]hain_rest_all.sh'` first (stops the queue; the running runner finishes its points), then, to stop
+the run too, `pkill -f '[r]un_baselines.sh'; docker exec sglang_hicache pkill -f '[r]eplay_'` and the servers' stop
+scripts (§4.15.2). After a preemption: delete the interrupted method's run folder, driver log and `launcher.log`
+lines and note it here; if the 0.125 pairs were not all done, relaunch `chain_r125_pairs.sh`'s remaining points
+first; then relaunch the rest with the resumable copy, which skips finished cells, runs a cell's pair and append only
+if its 0.125 queue still holds two methods, and logs the GPU unit:
+
+```bash
+# host: relaunch the rest of the four cells after a preemption (finished cells and methods are skipped)
+setsid nohup bash /home/wanhr/agent_cache_dev/gaia_tb_knee/chain_rest_all_resume.sh > /dev/null 2>&1 < /dev/null &
+```
+-> prints nothing; the cell it resumes gets a `rest chain (resume): <cell> launched ..., GPU GPU-...` line in its runner
+log. If the id is not `GPU-2eb1bb10-...`, note it in the table (§4.15.3).
+
+## The figures, a folder a cell (2026-12-09, the author's request)
+
+At the author's request (about 15:00 UTC, while the GAIA and Terminal-Bench runs went on) the figures carry their sweep
+in their names. Each cell has a folder `evaluations/rate/figures/<cell>/`, `<cell>` the rate folders'
+`<model>_<benchmark>`, and every file in it starts with the cell: `figures/14B_GAIA/14B_GAIA_ttft_vs_rate_s0.png`. The
+four scripts (`plot_rate_sweep.py`, `plot_rate_ttft.py`, `plot_rate_session_time.py`, `plot_rate_prefill_decode.py`)
+write there by default (`plot_rate_sweep.figures_dir` and `figure_name`); `--out` still names another folder, and the
+names keep the cell. Before, the default was `figures_<model>/` and the names carried no cell.
+
+A cell's ten figures, each as `.png` and `.pdf`, nine with a `.csv` (29 files):
+
+| Figure | Script and arguments |
+|---|---|
+| `<cell>_rate_sweep_s0`, `<cell>_rate_sweep_tokens_s0` (no CSV) | `plot_rate_sweep.py` |
+| `<cell>_ttft_vs_rate_s0`, `<cell>_ttft_p95_vs_rate_s0`, `<cell>_ttft_p99_vs_rate_s0` | `plot_rate_ttft.py`, with `--stat p95`, `--stat p99` |
+| `<cell>_ttft_vs_throughput_s0` | `plot_rate_ttft.py --x throughput` |
+| `<cell>_ttft_mean_p95_vs_rate_s0`, `<cell>_ttft_mean_p95_panels_vs_rate_s0` | `plot_rate_ttft.py --tail p95`, with `--panels` |
+| `<cell>_session_time_vs_rate_s0` | `plot_rate_session_time.py` |
+| `<cell>_prefill_decode_vs_rate_s0` | `plot_rate_prefill_decode.py` |
+
+**SWE-bench, moved.** `figures_14B/` became `figures/14B_FreeInference/` and `figures_30B/` became
+`figures/30B_FreeInference/`: redrawn by the changed scripts from the same 25 runs each (15:15-15:17 UTC), then the
+old folders deleted (git shows their CSVs and PNGs deleted and the new folders untracked; the author commits).
+Checked against the committed files, for both models: all nine CSVs and seven of the ten PNGs equal byte for byte.
+The other three PNGs (`ttft_mean_p95_vs_rate_s0`, `ttft_mean_p95_panels_vs_rate_s0`, `prefill_decode_vs_rate_s0`)
+differ only in how their text is rendered (same size, same data): the committed scripts, run in the same container,
+draw them byte-identical to the new ones, so the committed copies came from another environment. The old folders had
+eight PDFs each (git ignores PDFs); the new ones have all ten.
+
+**GAIA and Terminal-Bench, interim.** The four cells' figures were drawn at 15:17-15:19 UTC with `--partial`, titled
+"(interim)": `14B_GAIA` from four runs (`unified` and Continuum at 0.025 and 0.125), the other three from two (the
+pair at 0.125). `14B_GAIA`'s were redrawn at 17:54 UTC from seven runs (0.125 complete) and at 21:00 UTC from ten (0.025 complete too), at 02:14 UTC 12-10 from fifteen (0.050 complete), at 07:26 UTC from twenty (0.075 complete), and for the last time at 18:30 UTC from all 25, without `--partial`: nine `wrote` lines, no title says "(interim)", no `partial:` line. Its `CHECK:` lines: ten baseline runs (none of `unified`'s) had 1 to 3 requests sent in the window without a reply when the client stopped, so their X and TTFT leave them out and their percentiles are lower bounds (each such run prints the line once per figure); and HiCache's log counts 1.049 and 1.022 times the client's output tokens at 0.125 and 0.100, explained in its rows above. The TTFT and sweep figures keep all five rates on their axis and leave gaps; the session-time and
+prefill-and-decode figures have only the rates with runs. Redraw a cell as its runs finish, and without `--partial`
+once it is complete (caps 48 for the 14B cells, 64 for the 30B's):
+
+```bash
+# host: one cell's ten figures into evaluations/rate/figures/<cell>/, drawn in the container as the host user (about a
+# minute); add --partial to X while the cell runs
+CELL=14B_GAIA; CAP=48
+docker exec -u "$(id -u):$(id -g)" -e MPLCONFIGDIR=/tmp/mpl -e CELL=$CELL -e CAP=$CAP -w /sgl-workspace/sglang/agent_cache sglang_hicache bash -c 'ulimit -v 4000000; X="--cell $CELL --cap $CAP"; nice -n 19 ionice -c3 python3 -B evaluations/scripts/plot_rate_sweep.py $X; for a in "" "--stat p95" "--stat p99" "--x throughput" "--tail p95" "--tail p95 --panels"; do nice -n 19 ionice -c3 python3 -B evaluations/scripts/plot_rate_ttft.py $a $X; done; nice -n 19 ionice -c3 python3 -B evaluations/scripts/plot_rate_session_time.py $X; nice -n 19 ionice -c3 python3 -B evaluations/scripts/plot_rate_prefill_decode.py $X'
+```
+-> nine `rates ...; wrote .../figures/<cell>/<cell>_<name>...` lines, each after its table; without `--partial`, no
+`partial:` or `CHECK:` line.

@@ -4,21 +4,22 @@ line per method, and a table that adds the wait for a slot. Needs matplotlib, wh
 
     docker exec -u "$(id -u):$(id -g)" -e MPLCONFIGDIR=/tmp/mpl sglang_hicache python3 -B \
         /sgl-workspace/sglang/agent_cache/evaluations/scripts/plot_rate_sweep.py [--seed 0] [--partial] \
-        [--window-lo 900] [--window-hi 3000] [--cell 14B_FreeInference] [--cap 48] [--out evaluations/rate/figures_14B]
+        [--window-lo 900] [--window-hi 3000] [--cell 14B_FreeInference] [--cap 48] [--out <folder>]
 
 Input: every point evaluations/rate/r*/<cell>/points/n<cap>_s<seed> (--cell and --cap; by default the 14B's sweep,
 14B_FreeInference at cap 48) whose queue's methods are all in its manifest, and only the runs its manifest lists; the
 points left out are printed with the methods they wait for.
 --partial takes every point, for interim views: a method with no finished run at a rate leaves a gap in its line.
-Writes in --out, by default evaluations/rate/figures_<model> (the cell's part before its first "_": figures_14B,
-figures_30B; the file names carry no cell), relative to agent_cache/ or absolute (in the container an absolute path is
-the container's own: /tmp/x stays inside it, for docker cp), and prints the CSV's rows as tables:
-  rate_sweep_s<seed>.png, .pdf          two panels over the sessions arriving a second in the window: requests
-                                        answered a second and mean TTFT (log scale)
-  rate_sweep_tokens_s<seed>.png, .pdf   Strata's form: mean TTFT (log scale) against output tokens a second, one
-                                        marker per rate, joined in rate order
-  rate_sweep_s<seed>.csv                every value drawn and the tables' others: a row a rate (kind "rate", with the
-                                        offered requests a second), a row a run ("run", with the wait for a slot)
+Writes in --out, by default evaluations/rate/figures/<cell> (figures_dir), relative to agent_cache/ or absolute (in the
+container an absolute path is the container's own: /tmp/x stays inside it, for docker cp), files whose names start
+with the cell (figure_name), and prints the CSV's rows as tables:
+  <cell>_rate_sweep_s<seed>.png, .pdf          two panels over the sessions arriving a second in the window: requests
+                                               answered a second and mean TTFT (log scale)
+  <cell>_rate_sweep_tokens_s<seed>.png, .pdf   Strata's form: mean TTFT (log scale) against output tokens a second, one
+                                               marker per rate, joined in rate order
+  <cell>_rate_sweep_s<seed>.csv                every value drawn and the tables' others: a row a rate (kind "rate", with
+                                               the offered requests a second), a row a run ("run", with the wait for a
+                                               slot)
 The figures have no footnote, as the cross-cap ones (plot_ttft_vs_cap.py, plot_queue_vs_cap.py): the CSV has every
 value. --footnote adds one carrying the numbers and, under --partial, the runs still to come.
 Per rate, over the window [lo, hi): the sessions arriving a second, from the client's seeded arrival times
@@ -75,9 +76,14 @@ COLUMNS = ("kind", "seed", "rate", "K", "arrivals_per_s", "offered_req_per_s", "
 
 
 def figures_dir(cell: str) -> str:
-    """The default --out of a sweep's figures here and in plot_rate_ttft.py and plot_rate_session_time.py:
-    evaluations/rate/figures_<model>, <model> the cell's part before its first "_"."""
-    return os.path.join("evaluations", "rate", f"figures_{cell.split('_')[0]}")
+    """The default --out of a sweep's figures here and in plot_rate_ttft.py, plot_rate_session_time.py and
+    plot_rate_prefill_decode.py: evaluations/rate/figures/<cell>, one folder a cell (<model>_<benchmark>)."""
+    return os.path.join("evaluations", "rate", "figures", cell)
+
+
+def figure_name(cell: str, name: str) -> str:
+    """A sweep figure's file stem in these four scripts: the cell first, so a copy elsewhere still names its sweep."""
+    return f"{cell}_{name}"
 
 
 def finished_runs(pd: str) -> dict:
@@ -429,7 +435,8 @@ def tokens_paragraphs(rates: list, rows: list, lo: float, hi: float, seed: int, 
              f"One marker per rate, joined in rate order{breaks}; the numbers by our markers are the sessions arriving "
              f"in the window a second. Output tokens a second over the requests sent from {lo:,.0f} to "
              f"{hi:,.0f}{pto.NB}s, at the rates in order{GAP_NOTE if gaps else ''}: "
-             f"{at('out_tok_per_s', lambda v: f'{v:,.0f}')}. The mean TTFT is rate_sweep_s{seed}'s right panel.")
+             f"{at('out_tok_per_s', lambda v: f'{v:,.0f}')}. The mean TTFT is "
+             f"{figure_name(CELL, f'rate_sweep_s{seed}')}'s right panel.")
     second = (f"TTFT leaves out the wait for a slot. Median wait of the sessions arriving in the window, in seconds: "
               f"{at('slot_wait_p50_s', secs)}; of them never started: {at('never_started', str)} (each counted as "
               f"waiting until the wall cap, so a median with any is a lower bound). Sessions waiting for a slot at "
@@ -448,7 +455,7 @@ def main() -> int:
     ap.add_argument("--cell", default=CELL, help="the sweep's cell folder, <model>_<benchmark>")
     ap.add_argument("--cap", type=int, default=CAP, help="the sweep's cap, the N of its points n<N>_s<seed>")
     ap.add_argument("--out", default=None, help="the output folder, absolute or relative to agent_cache/; by default "
-                    "evaluations/rate/figures_<model>, <model> the cell's part before its first _")
+                    "evaluations/rate/figures/<cell>")
     ap.add_argument("--footnote", action="store_true", help="add a footnote carrying the numbers to each figure")
     a = ap.parse_args()
     lo, hi = a.window_lo, a.window_hi
@@ -489,12 +496,13 @@ def main() -> int:
     model = pto.env(os.path.join(cs.AC, s["MODEL_PROFILE"]))["MODEL"].split("/")[-1]
     bench = pto.BENCHMARKS.get(os.path.basename(s["TRACE"]).split(".")[0], s["TRACE"])
     note = " (interim)" if any(r["missing"] for r in rates) else ""
-    base = os.path.join(out, f"rate_sweep_s{a.seed}")
+    base = os.path.join(out, figure_name(CELL, f"rate_sweep_s{a.seed}"))
+    tokens_base = os.path.join(out, figure_name(CELL, f"rate_sweep_tokens_s{a.seed}"))
     draw_sweep(rates=rates, rows=rows, base=base,
                foot=sweep_paragraphs(rates=rates, rows=rows, lo=lo, hi=hi, seed=a.seed) if a.footnote else [],
                titles=[f"{model}, {bench}, {CAP} slots: throughput and TTFT by arrival rate{note}",
                        f"{model}, {bench}, {CAP} slots: by arrival rate{note}"])
-    draw_tokens(rates=rates, rows=rows, base=os.path.join(out, f"rate_sweep_tokens_s{a.seed}"),
+    draw_tokens(rates=rates, rows=rows, base=tokens_base,
                 foot=tokens_paragraphs(rates=rates, rows=rows, lo=lo, hi=hi, seed=a.seed, model=model, bench=bench)
                 if a.footnote else [],
                 titles=[f"{model}, {bench}, {CAP} slots: TTFT by output tokens/s{note}",
@@ -505,7 +513,7 @@ def main() -> int:
         w.writeheader()
         w.writerows(rates + rows)
     print(f"\nrates {pto.listing([r['s']['RATE'] for r in rates])}; wrote {base}.png, .pdf and .csv and "
-          f"{os.path.join(out, f'rate_sweep_tokens_s{a.seed}')}.png and .pdf")
+          f"{tokens_base}.png and .pdf")
     return 0
 
 
