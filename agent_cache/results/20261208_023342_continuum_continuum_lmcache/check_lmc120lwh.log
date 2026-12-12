@@ -1,0 +1,33 @@
+server http://127.0.0.1:30000, model meta-llama/Llama-3.3-70B-Instruct, backend continuum, prompt 20000 tokens, salt 18ef26ada207d42d
+ok    cold       prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 4.894 s
+ok    warm       cached 19999 of 20000 (want all but one block of 256), TTFT 0.144 s against 4.894 s cold, first-token logprobs equal (largest difference 0.0258)
+ok    extend     prompt 22064, cached 20000 (want at least 19744), TTFT 2.682 s
+ok    l1_cpu     after 150,000 filler tokens (161 s): cached 19999 of 20000 (want all but one block), TTFT 0.342 s against 0.144 s warm and 4.894 s cold, first-token logprobs against warm (19999 cached) equal (largest difference 0.0, tolerance 0.02)
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/agent_cache/baselines/common/check_server.py", line 271, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/sgl-workspace/sglang/agent_cache/baselines/common/check_server.py", line 267, in main
+    return asyncio.run(main_async(ap.parse_args(argv)))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/asyncio/runners.py", line 194, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/asyncio/base_events.py", line 687, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/agent_cache/baselines/common/check_server.py", line 236, in main_async
+    failed = await chk.run()
+             ^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/agent_cache/baselines/common/check_server.py", line 179, in run
+    back = await self.send("A", prompt)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/agent_cache/baselines/common/check_server.py", line 127, in send
+    r = await ask(self.http, url=self.args.url, backend=self.backend, model=self.model, ids=ids,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/agent_cache/baselines/common/check_server.py", line 72, in ask
+    raise RuntimeError(f"stream error: {json.dumps(d['error'])[:300]}")
+RuntimeError: stream error: {"message": "EngineCore encountered an issue. See stack trace (above) for the root cause.", "type": "BadRequestError", "param": null, "code": 400}

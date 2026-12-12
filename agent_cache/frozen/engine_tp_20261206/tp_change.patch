@@ -1,0 +1,692 @@
+diff --git a/python/sglang/srt/arg_groups/fields/memory.py b/python/sglang/srt/arg_groups/fields/memory.py
+index 3096e20204..4ebc73de0e 100644
+--- a/python/sglang/srt/arg_groups/fields/memory.py
++++ b/python/sglang/srt/arg_groups/fields/memory.py
+@@ -369,7 +369,7 @@ class Memory(msgspec.Struct):
+                 "--hicache-storage-read-window-pages are in flight. With "
+                 "--hicache-storage-next-turn-prefetch on the paced storage miss "
+                 "retries are disabled. Experimental; needs --hicache-host-memory-mode "
+-                "cache, a storage backend and TP = PP = 1."
++                "cache, a storage backend, PP = 1 and no DP attention."
+             ),
+             choices=["fifo", "deadline"],
+         ),
+diff --git a/python/sglang/srt/arg_groups/hicache_hook.py b/python/sglang/srt/arg_groups/hicache_hook.py
+index 3542ad0db5..8b2ac25ba4 100644
+--- a/python/sglang/srt/arg_groups/hicache_hook.py
++++ b/python/sglang/srt/arg_groups/hicache_hook.py
+@@ -263,9 +263,12 @@ def resolve_storage_read_order(server_args: Any):
+             "--hicache-storage-read-order deadline needs --hicache-host-memory-mode "
+             "cache: the parked reads are inserted into the resident host tier."
+         )
+-    if cfg.tp_size != 1 or cfg.pp_size != 1:
++    # The TP ranks dispatch on the clock they agree each pass (decision_clock.py);
++    # PP stages and DP attention groups agree none.
++    if cfg.pp_size != 1 or cfg.enable_dp_attention:
+         raise ValueError(
+-            "--hicache-storage-read-order deadline is validated for TP = PP = 1 only."
++            "--hicache-storage-read-order deadline is validated for PP = 1 without "
++            "DP attention only."
+         )
+     if cfg.hicache_storage_next_turn_prefetch == "on":
+         # Paced miss retries are off: the prefetcher's refetch re-issues lookups
+diff --git a/python/sglang/srt/managers/scheduler.py b/python/sglang/srt/managers/scheduler.py
+index 29dfb3da57..3e10f2c99c 100644
+--- a/python/sglang/srt/managers/scheduler.py
++++ b/python/sglang/srt/managers/scheduler.py
+@@ -298,7 +298,9 @@ from sglang.srt.mem_cache.common import (
+     maybe_cache_unfinished_req,
+     release_kv_cache,
+ )
++from sglang.srt.mem_cache.decision_clock import DecisionClock
+ from sglang.srt.mem_cache.next_turn_prefetch import NextTurnPrefetcher
++from sglang.srt.mem_cache.unified_radix_cache import UnifiedRadixCache
+ from sglang.srt.model_executor.forward_batch_info import PPProxyTensors
+ from sglang.srt.model_executor.runner_utils.pool import prewarm_graph_pool_borrow
+ from sglang.srt.model_loader.utils import get_resolved_model_impl
+@@ -659,6 +661,7 @@ class Scheduler(
+         self.maybe_init_next_turn_prefetch()
+         self.init_prefill_load_hold()
+         self.init_admission_pass_over()
++        self.init_decision_clock()
+ 
+         # Init watchdog, memory saver, input blocker and recv skipper
+         self.init_watch_dog_memory_saver_input_blocker()
+@@ -1392,7 +1395,7 @@ class Scheduler(
+     ) -> Optional[ScheduleBatch]:
+         hold = self.prefill_load_hold
+         return hold.take(
+-            load_done=self.tree_cache.is_load_back_event_done(
++            load_done=self.tree_cache.is_load_back_landed(
+                 hold.held.hicache_consumer_index
+             ),
+             decoding=not (running_batch.is_empty() or running_batch.is_prefill_only),
+@@ -1475,7 +1478,6 @@ class Scheduler(
+             tree_cache=self.tree_cache,
+             page_size=self.page_size,
+             enable_hicache_storage=self.enable_hicache_storage,
+-            tp_size=get_parallel().tp_size,
+             pp_size=get_parallel().pp_size,
+             enable_dp_attention=self.enable_dp_attention,
+             disaggregation_mode=DisaggregationMode(get_disagg().disaggregation_mode),
+@@ -1495,7 +1497,6 @@ class Scheduler(
+         self.prefill_load_hold = PrefillLoadHold.create(
+             requested_steps=envs.SGLANG_HICACHE_PREFILL_LOAD_HOLD_STEPS.get(),
+             hierarchical_cache=self.enable_hierarchical_cache,
+-            tp_size=get_parallel().tp_size,
+             pp_size=get_parallel().pp_size,
+             dp_attention=self.enable_dp_attention,
+             disaggregation_mode=DisaggregationMode(get_disagg().disaggregation_mode),
+@@ -1519,6 +1520,14 @@ class Scheduler(
+             radix_cache=not self.disable_radix_cache,
+         )
+ 
++    def init_decision_clock(self) -> None:
++        """The clock the cache design decides on, which the TP ranks agree on each pass."""
++        self.decision_clock = (
++            self.tree_cache.make_decision_clock()
++            if isinstance(self.tree_cache, UnifiedRadixCache)
++            else DecisionClock()
++        )
++
+     def init_soft_watchdog(self):
+         if (x := get_device().soft_watchdog_timeout) is not None:
+             self.soft_watchdog = create_scheduler_watchdog(
+@@ -2164,6 +2173,8 @@ class Scheduler(
+         The one place a new per-iteration input source belongs; the return
+         value exists for the pipeline stages that relay requests onward.
+         """
++        # The pass's time is input too: its requests are stamped with it.
++        self.decision_clock.tick()
+         local_reqs = []
+         if (
+             get_parallel().pp_rank == 0
+@@ -2607,6 +2618,7 @@ class Scheduler(
+             output_streamer=self.output_streamer,
+             beam_coordinator=self.beam_coordinator,
+             abort_request=self.abort_request,
++            decision_clock=self.decision_clock,
+         )
+ 
+     def init_req_max_new_tokens(self, req):
+@@ -3285,7 +3297,7 @@ class Scheduler(
+         if self.next_turn_prefetch is None:
+             return
+         for req in self.next_turn_prefetch.tick(
+-            waiting_queue=self.waiting_queue, now=time.perf_counter()
++            waiting_queue=self.waiting_queue, now=self.decision_clock.perf()
+         ):
+             self._on_next_turn_refetch(req)
+ 
+@@ -3385,7 +3397,7 @@ class Scheduler(
+                 return
+             self._prefetch_kvcache(req)
+             self.waiting_queue.append(req)
+-            req.time_stats.set_wait_queue_entry_time()
++            req.time_stats.set_wait_queue_entry_time(self.decision_clock.perf())
+             req.arrival_processed_tokens = self.processed_tokens_counter
+         elif self.disaggregation_mode == DisaggregationMode.PREFILL:
+             self._prefetch_kvcache(req)
+@@ -4200,7 +4212,9 @@ class Scheduler(
+         if self.chunked_req is not None:
+             self.chunked_req.inflight_middle_chunks += 1
+ 
+-        set_time_batch(can_run_list, "set_forward_entry_time")
++        set_time_batch(
++            can_run_list, "set_forward_entry_time", ts=self.decision_clock.perf()
++        )
+ 
+         # Create a new batch
+         new_batch = ScheduleBatch.init_new(
+diff --git a/python/sglang/srt/managers/scheduler_components/batch_result_processor.py b/python/sglang/srt/managers/scheduler_components/batch_result_processor.py
+index efaf0e45b1..0f8c27d970 100644
+--- a/python/sglang/srt/managers/scheduler_components/batch_result_processor.py
++++ b/python/sglang/srt/managers/scheduler_components/batch_result_processor.py
+@@ -1,7 +1,7 @@
+ from __future__ import annotations
+ 
+ import logging
+-from dataclasses import dataclass
++from dataclasses import dataclass, field
+ from http import HTTPStatus
+ from typing import (
+     TYPE_CHECKING,
+@@ -32,6 +32,7 @@ from sglang.srt.mem_cache.common import (
+     maybe_cache_unfinished_req,
+     release_kv_cache,
+ )
++from sglang.srt.mem_cache.decision_clock import DecisionClock
+ from sglang.srt.model_executor.forward_batch_info import (
+     CaptureHiddenMode,
+     get_required_capture_hidden_mode,
+@@ -112,6 +113,9 @@ class SchedulerBatchResultProcessor:
+     output_streamer: SchedulerOutputStreamer
+     beam_coordinator: BeamCoordinator
+     abort_request: Callable
++    # Ticked once a result is in, so that its requests are stamped with the time the
++    # TP ranks agree on.
++    decision_clock: DecisionClock = field(default_factory=DecisionClock)
+ 
+     def process_batch_result_prebuilt(self, batch: ScheduleBatch):
+         assert self.disaggregation_mode == DisaggregationMode.DECODE
+@@ -265,6 +269,7 @@ class SchedulerBatchResultProcessor:
+         if self.is_generation:
+             if result.copy_done is not None:
+                 result.copy_done.synchronize()
++            self.decision_clock.tick()
+             auxiliary_output_starts = self.snapshot_auxiliary_output_starts(
+                 batch, result
+             )
+@@ -342,7 +347,7 @@ class SchedulerBatchResultProcessor:
+                     continue
+ 
+                 if req.inflight_middle_chunks <= 0:
+-                    req.time_stats.set_prefill_finished_time()
++                    req.time_stats.set_prefill_finished_time(self.decision_clock.perf())
+ 
+                     if sampling_mask_finish_reason is not None:
+                         req.to_finish = sampling_mask_finish_reason
+@@ -443,6 +448,7 @@ class SchedulerBatchResultProcessor:
+         else:  # embedding or reward model
+             if result.copy_done is not None:
+                 result.copy_done.synchronize()
++            self.decision_clock.tick()
+ 
+             embeddings = self._convert_embeddings(result=result)
+             phs = result.pooled_hidden_states
+@@ -462,7 +468,7 @@ class SchedulerBatchResultProcessor:
+                 if req.return_pooled_hidden_states and phs is not None:
+                     req.pooled_hidden_state = phs[i]
+                 if req.inflight_middle_chunks <= 0:
+-                    req.time_stats.set_prefill_finished_time()
++                    req.time_stats.set_prefill_finished_time(self.decision_clock.perf())
+                     # Dummy output token for embedding models
+                     req.output_ids.append(0)
+                     req.update_finish_state()
+@@ -925,6 +931,7 @@ class SchedulerBatchResultProcessor:
+     ):
+         if result.copy_done is not None:
+             result.copy_done.synchronize()
++        self.decision_clock.tick()
+         auxiliary_output_starts = self.snapshot_auxiliary_output_starts(batch, result)
+         auxiliary_output = result.auxiliary_host_output
+         if result.routed_experts_output is not None:
+diff --git a/python/sglang/srt/managers/scheduler_components/prefill_load_hold.py b/python/sglang/srt/managers/scheduler_components/prefill_load_hold.py
+index 259b804d23..c8a03c382e 100644
+--- a/python/sglang/srt/managers/scheduler_components/prefill_load_hold.py
++++ b/python/sglang/srt/managers/scheduler_components/prefill_load_hold.py
+@@ -39,7 +39,6 @@ class PrefillLoadHold(msgspec.Struct):
+         *,
+         requested_steps: int,
+         hierarchical_cache: bool,
+-        tp_size: int,
+         pp_size: int,
+         dp_attention: bool,
+         disaggregation_mode: DisaggregationMode,
+@@ -52,10 +51,9 @@ class PrefillLoadHold(msgspec.Struct):
+             for name, unmet in (
+                 ("the hierarchical cache", not hierarchical_cache),
+                 # Whether a copy has landed is local to a rank; ranks must run one batch.
+-                (
+-                    "one rank (TP = PP = 1, no DP attention)",
+-                    tp_size != 1 or pp_size != 1 or dp_attention,
+-                ),
++                # The TP ranks agree on it (is_load_back_landed); PP stages and DP groups
++                # do not.
++                ("one stage (PP = 1, no DP attention)", pp_size != 1 or dp_attention),
+                 # Their batch hand-over between passes is not modelled by the hold.
+                 (
+                     "no disaggregation",
+diff --git a/python/sglang/srt/mem_cache/next_turn_prefetch.py b/python/sglang/srt/mem_cache/next_turn_prefetch.py
+index 4664243a06..d1a11a0783 100644
+--- a/python/sglang/srt/mem_cache/next_turn_prefetch.py
++++ b/python/sglang/srt/mem_cache/next_turn_prefetch.py
+@@ -41,7 +41,10 @@ lam off the queue and host eviction; they weigh a staged read's start, the hold'
+ read-or-recompute at the gate. Read-time estimates then count the line of parked reads, and
+ a lookup that finds nothing in storage is not one of a turn's reads.
+ 
+-The decisions use this rank's wall clock, so create() refuses multi-rank setups.
++The decisions read time from the cache's decision clock (decision_clock.py): under tensor
++parallelism every rank holds a prefetcher and decides on the time and read rate the ranks
++agreed for the pass, and on time stats stamped with them. create() refuses PP > 1 and DP
++attention, where no such agreement is made.
+ """
+ 
+ from __future__ import annotations
+@@ -99,6 +102,7 @@ from sglang.srt.mem_cache.next_use_eviction import (
+ )
+ from sglang.srt.mem_cache.radix_cache import RadixKey
+ from sglang.srt.mem_cache.reply_key import KEY_SEP, reply_key
++from sglang.srt.utils import rank_consensus_checker
+ 
+ if TYPE_CHECKING:
+     from sglang.srt.disaggregation.utils import DisaggregationMode
+@@ -562,7 +566,6 @@ class NextTurnPrefetcher:
+         tree_cache,
+         page_size: int,
+         enable_hicache_storage: bool,
+-        tp_size: int,
+         pp_size: int,
+         enable_dp_attention: bool,
+         disaggregation_mode: DisaggregationMode,
+@@ -594,8 +597,9 @@ class NextTurnPrefetcher:
+                 unmet.append("the python tree core")
+             elif tree_cache.tree_core.is_eagle:
+                 unmet.append("no EAGLE (bigram keys)")
+-        if tp_size != 1 or pp_size != 1 or enable_dp_attention:
+-            unmet.append("TP = PP = 1 without DP attention")
++        # The TP ranks agree on the decision clock; PP stages and DP groups do not.
++        if pp_size != 1 or enable_dp_attention:
++            unmet.append("PP = 1 without DP attention")
+         if disaggregation_mode != DisaggregationMode.NULL:
+             unmet.append("no PD disaggregation")
+         if unmet:
+@@ -971,8 +975,34 @@ class NextTurnPrefetcher:
+             # After the queue loop: a turn that arrived this pass is registered by now, so
+             # every parked read's deadline is the one dispatch will order it by.
+             self._relieve_starved_gpu(waiting_queue, now=now)
++        self._check_rank_consensus(refetch, now=now)
+         return refetch
+ 
++    def _check_rank_consensus(self, refetch: list[Req], *, now: float) -> None:
++        # Under SGLANG_ENABLE_RANK_CONSENSUS_CHECKER every TP rank must reach this pass's
++        # decisions on the same inputs: the clock, the estimators and the prices.
++        if not rank_consensus_checker.enabled():
++            return
++        board = self._prices
++        rank_consensus_checker.assert_same(
++            "ntp_tick now=%r plans=%d staged=%d refetch=%s offset=%r wait=%r rate=%r "
++            "load=%r line=%r price=%r prefill=%r board=%r",
++            now,
++            len(self._plans),
++            sum(plan.staged for plan in self._plans.values()),
++            [req.rid for req in refetch],
++            self._offset.seconds,
++            self._admissions.wait_ewma,
++            None if self._last_rate is None else self._last_rate.per_s,
++            self._load.read_s_per_page,
++            (self._line_load.alloc_lag_s, self._line_load.drain_lag_s),
++            self._price.price,
++            None if self._meter is None else self._meter.prefill_cost.coefficients(),
++            None
++            if board is None
++            else (board.c(now), board.mu(now), board.kappa(now), board.lam(now)),
++        )
++
+     def _queue_ahead(self, waiting_queue: list[Req], *, now: float) -> int:
+         """Queued turns that a turn arriving now would wait behind. Under expected-cost
+         timing the queue counts only while the GPU is what it waits for: turns waiting
+@@ -2153,7 +2183,7 @@ class NextTurnPrefetcher:
+     def _refresh_load_model(self) -> None:
+         """Replace the load model's per-page seeds with the read thread's EWMA; with the
+         read line counted, also keep a model on the read path's measured lags."""
+-        ms_per_page = self._tree_cache.cache_controller.storage_read_ms_per_page
++        ms_per_page = self._tree_cache.storage_read_ms_per_page()
+         s_per_page = None if ms_per_page is None else ms_per_page / 1000.0
+         if s_per_page is not None and self._load.read_s_per_page != s_per_page:
+             self._load = msgspec.structs.replace(
+diff --git a/python/sglang/srt/mem_cache/next_use_eviction.py b/python/sglang/srt/mem_cache/next_use_eviction.py
+index 2dd6b2c7ae..89a85640b6 100644
+--- a/python/sglang/srt/mem_cache/next_use_eviction.py
++++ b/python/sglang/srt/mem_cache/next_use_eviction.py
+@@ -189,6 +189,10 @@ class NextUseStrategy(EvictionStrategy):
+         self._clock = clock
+         self.registry = NextUseRegistry()
+ 
++    def use_clock(self, clock: Callable[[], float]) -> None:
++        """Rank by this clock (perf_counter seconds), as the cache's other decisions do."""
++        self._clock = clock
++
+     def get_priority(self, node: TreeNode) -> tuple[int, float]:
+         known, next_use = self.registry.lookup(node.id)
+         if not known:
+@@ -264,6 +268,10 @@ class ReturnChanceStrategy(EvictionStrategy):
+         # like the registry, oldest first.
+         self._tail_of: OrderedDict[int, int] = OrderedDict()
+ 
++    def use_clock(self, clock: Callable[[], float]) -> None:
++        """Rank by this clock (perf_counter seconds), as the cache's other decisions do."""
++        self._clock = clock
++
+     def _session_registration(
+         self, node: TreeNode, *, adopt: bool = True
+     ) -> tuple[bool, Registration]:
+diff --git a/python/sglang/srt/mem_cache/storage_retention.py b/python/sglang/srt/mem_cache/storage_retention.py
+index 1223f27b29..9f9c47dc3d 100644
+--- a/python/sglang/srt/mem_cache/storage_retention.py
++++ b/python/sglang/srt/mem_cache/storage_retention.py
+@@ -60,7 +60,8 @@ def resolve_retention_switches(
+         (single_pp_rank, "PP = 1"),
+     )
+     marks = (track_stored, "SGLANG_HICACHE_STORAGE_TRACK_STORED")
+-    # Its create() admits TP = PP = 1 only, which the two switches below rely on.
++    # Session ends come from the prefetcher, whose create() admits PP = 1 without DP
++    # attention only, its TP ranks deciding on one clock; the two switches below rely on it.
+     prefetcher = (next_turn_prefetch, "--hicache-storage-next-turn-prefetch")
+     skip_ended_writes = granted(
+         "SGLANG_HICACHE_STORAGE_SKIP_ENDED_WRITES",
+diff --git a/python/sglang/srt/mem_cache/unified_radix_cache.py b/python/sglang/srt/mem_cache/unified_radix_cache.py
+index a5476f3dfe..9950dd8276 100644
+--- a/python/sglang/srt/mem_cache/unified_radix_cache.py
++++ b/python/sglang/srt/mem_cache/unified_radix_cache.py
+@@ -60,7 +60,12 @@ from sglang.srt.mem_cache.hybrid_cache.hybrid_cache_controller import (
+     PPPrefetchDecision,
+     PrefetchOperation,
+ )
++from sglang.srt.mem_cache.decision_clock import DecisionClock
+ from sglang.srt.mem_cache.memory_pool import MHATokenToKVPool
++from sglang.srt.mem_cache.next_use_eviction import (
++    NextUseStrategy,
++    ReturnChanceStrategy,
++)
+ from sglang.srt.mem_cache.host_census import (
+     HoldReason,
+     HostCensusLog,
+@@ -135,6 +140,7 @@ if TYPE_CHECKING:
+     from sglang.srt.mem_cache.pool_host import PoolEntry
+     from sglang.srt.server_args import ServerArgs
+ 
++from sglang.srt.utils import rank_consensus_checker
+ from sglang.srt.utils.rank_consensus_checker import rank_consensus
+ 
+ T = TypeVar("T")
+@@ -228,6 +234,9 @@ class UnifiedRadixCache(BasePrefixCache):
+     read_lags: Optional[ReadPathLags] = None
+     # The Retain switches; all off on a cache that never ran _init_storage_retention.
+     retention = RetentionSwitches()
++    # The clock the design parts decide on: time itself, until make_decision_clock()
++    # agrees it across the TP ranks.
++    decision_clock = DecisionClock()
+ 
+     def __init__(
+         self,
+@@ -728,6 +737,47 @@ class UnifiedRadixCache(BasePrefixCache):
+                 self.retention.retire_ended_pages,
+             )
+ 
++    def make_decision_clock(self) -> DecisionClock:
++        """The clock the design parts decide on, which the Scheduler stamps and ticks with
++        too: agreed by the TP ranks once any part reads it, time itself otherwise. Call it
++        once the next-turn prefetcher is bound."""
++        strategy = (
++            self.tree_core.eviction_strategy
++            if isinstance(self.tree_core, UnifiedTreeCore)
++            else None
++        )
++        clocked_eviction = isinstance(strategy, (NextUseStrategy, ReturnChanceStrategy))
++        reads_clock = (
++            self.next_turn_prefetch is not None
++            or self.read_scheduler is not None
++            or self.retention.touch_interval_s > 0.0
++            or clocked_eviction
++        )
++        if self.tp_world_size > 1 and reads_clock:
++            cc = self.cache_controller
++            self.decision_clock = DecisionClock(
++                group=self.tp_group,
++                read_rate_fn=(
++                    None if cc is None else (lambda: cc.storage_read_ms_per_page)
++                ),
++            )
++            if clocked_eviction:
++                strategy.use_clock(self.decision_clock.perf)
++            self.decision_clock.tick()
++        logger.info(
++            "HiCache decision clock: agreed=%d tp=%d",
++            int(self.decision_clock.agreed),
++            self.tp_world_size,
++        )
++        return self.decision_clock
++
++    def storage_read_ms_per_page(self) -> Optional[float]:
++        """The storage read thread's measured ms per page, as every TP rank decides on it;
++        None until it has enough samples."""
++        return self.decision_clock.read_ms_per_page(
++            local=self.cache_controller.storage_read_ms_per_page
++        )
++
+     def register_sidecar_pool(
+         self, spec: SidecarPoolSpec, entry: Optional[PoolEntry] = None
+     ) -> None:
+@@ -781,7 +831,7 @@ class UnifiedRadixCache(BasePrefixCache):
+         a chain that memory serves a recent one once any of them is an interval old."""
+         page_keys = self.tree_core.take_stale_storage_keys(
+             node_id,
+-            now=time.monotonic(),
++            now=self.decision_clock.mono(),
+             min_interval_s=self.retention.touch_interval_s,
+         )
+         if page_keys:
+@@ -1341,7 +1391,7 @@ class UnifiedRadixCache(BasePrefixCache):
+                 req=req,
+                 key=radix_key,
+                 rotation_tail_declined=result.rotation_tail_declined,
+-                now=time.perf_counter(),
++                now=self.decision_clock.perf(),
+                 tail_node_id=result.last_device_node,
+             )
+ 
+@@ -2454,6 +2504,9 @@ class UnifiedRadixCache(BasePrefixCache):
+         stats["issued"] += 1
+         if operation.assume_stored:
+             stats["issued_assumed_stored"] += 1
++        if self.decision_clock.agreed:
++            # The lookup's lag is measured from here, on the time every rank agrees on.
++            operation.start_time = self.decision_clock.mono()
+         # Snapshot the requested span for L3 miss-token accounting at the
+         # rank-synchronized query outcome.
+         operation.stats_requested_tokens = prefetch_length
+@@ -2793,12 +2846,14 @@ class UnifiedRadixCache(BasePrefixCache):
+         pages ahead at dispatch and its own at the read thread's rate."""
+         if self.read_lags is None or operation.dispatched_at is None:
+             return
+-        ms_per_page = self.cache_controller.storage_read_ms_per_page
++        ms_per_page = self.storage_read_ms_per_page()
+         if ms_per_page is None:
+             return
+         pages = operation.ahead_pages + completed_tokens // self.page_size
+         self.read_lags.fixed.observe(
+-            time.perf_counter() - operation.dispatched_at - pages * ms_per_page / 1000.0
++            self.decision_clock.perf()
++            - operation.dispatched_at
++            - pages * ms_per_page / 1000.0
+         )
+ 
+     def _check_hybrid_prefetch_result(
+@@ -3508,7 +3563,7 @@ class UnifiedRadixCache(BasePrefixCache):
+         if self.prefetch_refused_fn is not None:
+             # perf_counter: the clock the Scheduler passes to the prefetcher's tick.
+             self.prefetch_refused_fn(
+-                request, tokens=tokens, cut=cut, now=time.perf_counter()
++                request, tokens=tokens, cut=cut, now=self.decision_clock.perf()
+             )
+         if self.host_census is not None:
+             # A revoke reports before revoking, so the refused read's own anchor counts.
+@@ -3524,10 +3579,12 @@ class UnifiedRadixCache(BasePrefixCache):
+         """Deadline order: hold the hit without host memory until dispatch."""
+         request = operation.handle
+         pages = operation.storage_hit_count // self.page_size
+-        now = time.perf_counter()
++        now = self.decision_clock.perf()
+         if self.read_lags is not None:
+             # start_time is the lookup's submit time until dispatch resets it.
+-            self.read_lags.lookup.observe(time.monotonic() - operation.start_time)
++            self.read_lags.lookup.observe(
++                self.decision_clock.mono() - operation.start_time
++            )
+         self.read_scheduler.park(
+             handle=request, operation=operation, pages=pages, now=now
+         )
+@@ -3548,7 +3605,7 @@ class UnifiedRadixCache(BasePrefixCache):
+         srs = self.read_scheduler
+         if srs is None:
+             return
+-        now = time.perf_counter()
++        now = self.decision_clock.perf()
+         self._release_stale_pins(now)
+         if srs.update_write_hold(self.pending_backup_tokens):
+             if self.read_lags is not None:
+@@ -3574,6 +3631,14 @@ class UnifiedRadixCache(BasePrefixCache):
+             held_tokens=cc.prefetch_tokens_occupied + self.pinned_prefetch_tokens,
+             not_before_of=self.read_not_before_fn,
+         )
++        if rank_consensus_checker.enabled():
++            rank_consensus_checker.assert_same(
++                "srs_dispatch now=%r write_held=%d pinned=%d rids=%s",
++                now,
++                int(srs.write_held),
++                self.pinned_prefetch_tokens,
++                [decision.read.handle.rid for decision in decisions],
++            )
+         # Dispatched but not launched yet: the census counts them as parked.
+         self._census_dispatching = {decision.read.handle for decision in decisions}
+         for decision in decisions:
+@@ -3583,7 +3648,7 @@ class UnifiedRadixCache(BasePrefixCache):
+                 # What the read thread still holds, before this read joins it.
+                 operation.ahead_pages = self.storage_read_backlog_pages()
+             # The timeout policy's clock runs from dispatch, not from the lookup.
+-            operation.start_time = time.monotonic()
++            operation.start_time = self.decision_clock.mono()
+             self._launch_storage_hit(operation)
+             self._census_dispatching.discard(decision.read.handle)
+             # Revoked at launch (terminated, no host pages) leaves no entry.
+@@ -3623,7 +3688,7 @@ class UnifiedRadixCache(BasePrefixCache):
+             node_id=node_id,
+             lock_params=lock_params,
+             tokens=tokens,
+-            pinned_at=time.perf_counter(),
++            pinned_at=self.decision_clock.perf(),
+         )
+         self.pinned_prefetch_tokens += tokens
+         logger.info(
+@@ -3690,7 +3755,7 @@ class UnifiedRadixCache(BasePrefixCache):
+         retired = self.tree_core.finish_storage_write(
+             entry.node_id,
+             op_id=operation.id,
+-            stored_at=time.monotonic() if stored else None,
++            stored_at=self.decision_clock.mono() if stored else None,
+             retire=self._retire_at_ack,
+         )
+         if not retired:
+@@ -4357,6 +4422,23 @@ class UnifiedRadixCache(BasePrefixCache):
+         self.loading_check()
+         return True
+ 
++    def is_load_back_landed(self, consumer_index: int) -> bool:
++        """is_load_back_event_done on every TP rank: each rank copies its own share of the
++        heads, and a batch held for the copy must run on every rank in the same pass."""
++        if self.tp_world_size == 1:
++            return self.is_load_back_event_done(consumer_index)
++        if consumer_index < 0 or self.cache_controller is None:
++            return True
++        finish_event = self.cache_controller.layer_done_counter.events[
++            consumer_index
++        ].finish_event
++        landed = torch.tensor(int(finish_event.query()), dtype=torch.int, device="cpu")
++        self._all_reduce(landed, torch.distributed.ReduceOp.MIN)
++        if landed.item() == 0:
++            return False
++        self.loading_check()
++        return True
++
+     # ---- Query / Inspection APIs ----
+     # These APIs exist for compatibility with other RadixTree implementations.
+     # TODO: simplify and consolidate in a future refactor.
+diff --git a/python/sglang/srt/observability/req_time_stats.py b/python/sglang/srt/observability/req_time_stats.py
+index 5af9cbc404..1baffbd47f 100644
+--- a/python/sglang/srt/observability/req_time_stats.py
++++ b/python/sglang/srt/observability/req_time_stats.py
+@@ -1245,13 +1245,15 @@ def set_time_batch(
+     set_func: str,
+     trace_only: bool = False,
+     attrs: Optional[Dict[str, Any]] = None,
++    ts: Optional[float] = None,
+ ):
+     if reqs is None or len(reqs) == 0:
+         return
+     if trace_only and not get_global_tracing_enabled():
+         return
+ 
+-    ts = time.perf_counter()
++    if ts is None:
++        ts = time.perf_counter()
+     for req in reqs:
+         method = getattr(req.time_stats, set_func)
+         if attrs is None:
+diff --git a/python/sglang/srt/mem_cache/decision_clock.py b/python/sglang/srt/mem_cache/decision_clock.py
+new file mode 100644
+index 0000000000..1554a96f9a
+--- /dev/null
++++ b/python/sglang/srt/mem_cache/decision_clock.py
+@@ -0,0 +1,71 @@
++"""The clock the three-tier cache design decides on (agent_cache/UNIFIED_DESIGN_HANDOFF.md).
++
++On one rank it reads the wall clock where it is asked, as before. Under tensor
++parallelism every rank runs its own copy of the scheduler and the tree, and must take
++the same decisions, but each rank reads its clocks at its own moment and its read
++thread measures its own rate. So with more than one rank the clock moves only at
++ticks: every rank reads its clocks and its read thread's rate, and one all-reduce over
++the TP group gives every rank the latest reading of any rank and the slowest rate.
++The Scheduler ticks when a pass starts, before its input is stamped, and when a
++batch's result is in, before its requests are stamped; between ticks every read
++returns the tick's value.
++"""
++
++from __future__ import annotations
++
++import time
++from typing import Callable, Optional
++
++import torch
++
++
++class DecisionClock:
++    """Wall-clock reads (perf_counter and monotonic seconds) and the storage read
++    rate, as every rank of the TP group sees them."""
++
++    def __init__(
++        self,
++        *,
++        group: Optional[torch.distributed.ProcessGroup] = None,
++        read_rate_fn: Optional[Callable[[], Optional[float]]] = None,
++    ):
++        # None reads the local clocks live: one rank, or nothing decides on them.
++        self._group = group
++        # This rank's measured storage read rate (ms per page), sampled at each tick.
++        self._read_rate_fn = read_rate_fn
++        self._perf = 0.0
++        self._mono = 0.0
++        self._read_ms_per_page: Optional[float] = None
++
++    @property
++    def agreed(self) -> bool:
++        return self._group is not None
++
++    def perf(self) -> float:
++        return time.perf_counter() if self._group is None else self._perf
++
++    def mono(self) -> float:
++        return time.monotonic() if self._group is None else self._mono
++
++    def read_ms_per_page(self, local: Optional[float]) -> Optional[float]:
++        """The storage read rate to decide on; `local` is this rank's own."""
++        return local if self._group is None else self._read_ms_per_page
++
++    def tick(self) -> None:
++        """Agree on the time and the read rate; every rank of the group must call it
++        at the same point of the same pass."""
++        if self._group is None:
++            return
++        rate = None if self._read_rate_fn is None else self._read_rate_fn()
++        reading = torch.tensor(
++            [time.perf_counter(), time.monotonic(), -1.0 if rate is None else rate],
++            dtype=torch.float64,
++        )
++        # The latest reading keeps the clock monotonic; the slowest rank's rate is
++        # the one a read waits for, as a read lands once every rank has read it.
++        torch.distributed.all_reduce(
++            reading, op=torch.distributed.ReduceOp.MAX, group=self._group
++        )
++        perf, mono, rate = reading.tolist()
++        self._perf, self._mono = perf, mono
++        self._read_ms_per_page = None if rate < 0.0 else rate

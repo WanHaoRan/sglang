@@ -64,7 +64,9 @@ ARM_COLOR = {"hbm_lru": GRAY, "hbm_host": ORANGE, "three_tier": AQUA,
              "c19_three_tier_wc": GREEN, "c19_three_tier_wc_oracle_v2_nu": "#4a3aa7", "c20_three_tier_wc_oracle_v2_nu_p50": "#e87ba4"}
 # Nearly coincides with the arm drawn before it, which shows through the gaps.
 ARM_DASH = {"c20_three_tier_wc_oracle_v2_nu_p50": (0, (4, 3))}
-TS_RE = re.compile(r"^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d{3})?)\]\s*(.*)$")
+# At TP > 1 each rank tags its lines " TP<n>"; rank 0's are read: the batch lines and ReqTimeStats come from it
+# alone, and every rank logs its own HICACHE_EVT copies, which the FIFO pairing below must not mix.
+TS_RE = re.compile(r"^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d{3})?)(?: TP0)?\]\s*(.*)$")
 KV_RE = re.compile(r"(\w+)=(-?[\w./-]+)")
 HOST_POOL_RE = re.compile(r"Allocating kv hierarchical KV host pool: (\d+) tokens, ([\d.]+) GB")
 

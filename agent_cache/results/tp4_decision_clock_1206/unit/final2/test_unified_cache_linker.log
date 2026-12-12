@@ -1,0 +1,1335 @@
+..........FFFFFFF.............................                           [100%]
+=================================== FAILURES ===================================
+_ TestUnifiedCacheLinkerRustBackend.test_eagle_lookup_uses_bigram_tail_hashes __
+
+self = <test_unified_cache_linker.TestUnifiedCacheLinkerRustBackend testMethod=test_eagle_lookup_uses_bigram_tail_hashes>
+
+    def test_eagle_lookup_uses_bigram_tail_hashes(self):
+        cfg = CacheConfig(
+            page_size=2,
+            is_eagle=True,
+            kv_size=64,
+            max_context_len=64,
+        )
+        self.cfg = cfg
+        stored_keys = defaultdict(set)
+        tokens = list(range(1, 10))
+    
+>       producer, producer_allocator, producer_req_pool = build_fixture(cfg)
+                                                          ^^^^^^^^^^^^^^^^^^
+
+test/registered/unit/mem_cache/test_unified_cache_linker.py:432: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/registered/unit/mem_cache/test_unified_radix_cache_unittest.py:602: in build_fixture
+    from rust_unified_tree_core_inspector import RustUnifiedTreeCoreInspector
+test/registered/unit/mem_cache/rust_unified_tree_core_inspector.py:13: in <module>
+    from sglang.srt.mem_cache.rust_tree_core.adapter import (
+python/sglang/srt/mem_cache/rust_tree_core/adapter.py:28: in <module>
+    from sglang.srt.mem_cache.rust_tree_core.extension import bindings
+python/sglang/srt/mem_cache/rust_tree_core/extension.py:33: in <module>
+    bindings = load_tree_core_extension()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+python/sglang/srt/mem_cache/rust_tree_core/extension.py:24: in load_tree_core_extension
+    return load_rust_extension(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+python_module = 'sglang.srt.mem_cache.rust_tree_core.mem_cache', mode = 'never'
+cache_dir = None, workspace = PosixPath('/sgl-workspace/sglang/rust')
+additional_features = (), extension_module = None
+build_environment = {'PYTHONPATH': '/sgl-workspace/sglang/python', 'NV_LIBCUBLAS_VERSION': '13.1.1.3-1', 'NVIDIA_VISIBLE_DEVICES': 'all', 'NV_NVML_DEV_VERSION': '13.0.87-1', ...}
+build_fingerprint = {'torch_version': '2.13.0+cu130', 'torch_root': '/opt/sglang/lib/python3.12/site-packages/torch', 'torch_cxx11_abi': True, 'torch_cuda': '13.0', ...}
+
+    def load_rust_extension(
+        python_module: str,
+        *,
+        mode: RustBuildMode | None = None,
+        cache_dir: Path | None = None,
+        workspace: Path | None = None,
+        additional_features: tuple[str, ...] = (),
+        extension_module: str | None = None,
+        build_environment: Mapping[str, str] | None = None,
+        build_fingerprint: Mapping[str, object] | None = None,
+    ) -> ModuleType:
+        """Import a PyO3 extension, compiling it locally when permitted and needed.
+    
+        The crate is discovered from the workspace under ``rust/``: the one whose
+        Cargo manifest declares ``[package.metadata.sglang] python-module`` equal
+        to ``python_module`` (the same metadata setup.py uses for wheel builds), so
+        new crates need no registration here. Crates may declare ``source-inputs``
+        relative to their manifest for build inputs outside the Rust workspace.
+    
+        ``auto`` prefers a module bundled in an installed wheel. In a source tree,
+        it ignores unverified in-package artifacts and uses the fingerprinted cache
+        before invoking Cargo. ``never`` explicitly trusts a bundled module, then
+        permits the cache but never invokes Cargo. ``force`` rebuilds from source.
+        A same-name feature variant is always sourced from the fingerprinted cache.
+        A distinctly named variant may be supplied by test infrastructure and is
+        otherwise built into that cache after its bundled import misses.
+        ``mode`` defaults to ``SGLANG_RUST_BUILD_MODE``.
+        """
+        if mode is None:
+            mode = envs.SGLANG_RUST_BUILD_MODE.get()
+        if mode not in ("auto", "never", "force"):
+            raise ValueError(
+                f"invalid Rust extension build mode {mode!r}; expected auto, never, or force"
+            )
+    
+        load_module = extension_module or python_module
+        same_name_feature_variant = (
+            bool(additional_features) and load_module == python_module
+        )
+        if loaded := sys.modules.get(load_module):
+            if mode != "force":
+                return loaded
+            raise RuntimeError(
+                f"cannot force-build {load_module} after it has been imported; "
+                "start a new Python process"
+            )
+        if workspace is None:
+            workspace = _RUST_WORKSPACE
+        source_checkout = (Path(workspace) / "Cargo.toml").is_file()
+        trust_bundled = mode == "never" or not source_checkout
+        if mode != "force" and trust_bundled and not same_name_feature_variant:
+            module = _import_bundled_extension(load_module)
+            if module is not None:
+                return module
+    
+        crate = _discover_crate(workspace, python_module)
+        features = tuple(dict.fromkeys((*crate.features, *additional_features)))
+        context = _build_context(
+            crate,
+            features=features,
+            build_fingerprint=build_fingerprint,
+            extension_module=load_module,
+        )
+        cache_root = _cache_root(cache_dir)
+        extension_path = _cached_extension_path(
+            cache_root, crate, context.fingerprint, load_module
+        )
+        lock_path = (
+            cache_root / "locks" / f"{crate.package}-{context.target_fingerprint}.lock"
+        )
+    
+        with _filesystem_lock(lock_path):
+            if mode != "force" and extension_path.is_file():
+                return _load_extension_from_path(load_module, extension_path)
+    
+            if mode == "never":
+>               raise ModuleNotFoundError(
+                    f"{crate.python_module} is not bundled or cached, and Rust extension "
+                    "build mode is 'never'",
+                    name=crate.python_module,
+                )
+E               ModuleNotFoundError: sglang.srt.mem_cache.rust_tree_core.mem_cache is not bundled or cached, and Rust extension build mode is 'never'
+
+python/sglang/srt/rust_extensions/loader.py:144: ModuleNotFoundError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x7deb7049cb80>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x7dec60cb85e0>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestUnifiedCacheLinkerRustBackend.test_eagle_lookup_uses_bigram_tail_hashes
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_unified_cache_linker.py", line 432, in test_eagle_lookup_uses_bigram_tail_hashes
+    producer, producer_allocator, producer_req_pool = build_fixture(cfg)
+                                                      ^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_unified_radix_cache_unittest.py", line 602, in build_fixture
+    from rust_unified_tree_core_inspector import RustUnifiedTreeCoreInspector
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/rust_unified_tree_core_inspector.py", line 13, in <module>
+    from sglang.srt.mem_cache.rust_tree_core.adapter import (
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/rust_tree_core/adapter.py", line 28, in <module>
+    from sglang.srt.mem_cache.rust_tree_core.extension import bindings
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/rust_tree_core/extension.py", line 33, in <module>
+    bindings = load_tree_core_extension()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/rust_tree_core/extension.py", line 24, in load_tree_core_extension
+    return load_rust_extension(
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/python/sglang/srt/rust_extensions/loader.py", line 144, in load_rust_extension
+    raise ModuleNotFoundError(
+ModuleNotFoundError: sglang.srt.mem_cache.rust_tree_core.mem_cache is not bundled or cached, and Rust extension build mode is 'never'
+_ TestUnifiedCacheLinkerRustBackend.test_failed_split_offload_retries_and_reset_releases_locks _
+
+self = <test_unified_cache_linker.TestUnifiedCacheLinkerRustBackend testMethod=test_failed_split_offload_retries_and_reset_releases_locks>
+
+    def test_failed_split_offload_retries_and_reset_releases_locks(self):
+        cfg = CacheConfig(page_size=1, kv_size=64, max_context_len=64)
+        self.cfg = cfg
+>       cache, allocator, req_to_token_pool = build_fixture(cfg)
+                                              ^^^^^^^^^^^^^^^^^^
+
+test/registered/unit/mem_cache/test_unified_cache_linker.py:468: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/registered/unit/mem_cache/test_unified_radix_cache_unittest.py:602: in build_fixture
+    from rust_unified_tree_core_inspector import RustUnifiedTreeCoreInspector
+test/registered/unit/mem_cache/rust_unified_tree_core_inspector.py:13: in <module>
+    from sglang.srt.mem_cache.rust_tree_core.adapter import (
+python/sglang/srt/mem_cache/rust_tree_core/adapter.py:28: in <module>
+    from sglang.srt.mem_cache.rust_tree_core.extension import bindings
+python/sglang/srt/mem_cache/rust_tree_core/extension.py:33: in <module>
+    bindings = load_tree_core_extension()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+python/sglang/srt/mem_cache/rust_tree_core/extension.py:24: in load_tree_core_extension
+    return load_rust_extension(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+python_module = 'sglang.srt.mem_cache.rust_tree_core.mem_cache', mode = 'never'
+cache_dir = None, workspace = PosixPath('/sgl-workspace/sglang/rust')
+additional_features = (), extension_module = None
+build_environment = {'PYTHONPATH': '/sgl-workspace/sglang/python', 'NV_LIBCUBLAS_VERSION': '13.1.1.3-1', 'NVIDIA_VISIBLE_DEVICES': 'all', 'NV_NVML_DEV_VERSION': '13.0.87-1', ...}
+build_fingerprint = {'torch_version': '2.13.0+cu130', 'torch_root': '/opt/sglang/lib/python3.12/site-packages/torch', 'torch_cxx11_abi': True, 'torch_cuda': '13.0', ...}
+
+    def load_rust_extension(
+        python_module: str,
+        *,
+        mode: RustBuildMode | None = None,
+        cache_dir: Path | None = None,
+        workspace: Path | None = None,
+        additional_features: tuple[str, ...] = (),
+        extension_module: str | None = None,
+        build_environment: Mapping[str, str] | None = None,
+        build_fingerprint: Mapping[str, object] | None = None,
+    ) -> ModuleType:
+        """Import a PyO3 extension, compiling it locally when permitted and needed.
+    
+        The crate is discovered from the workspace under ``rust/``: the one whose
+        Cargo manifest declares ``[package.metadata.sglang] python-module`` equal
+        to ``python_module`` (the same metadata setup.py uses for wheel builds), so
+        new crates need no registration here. Crates may declare ``source-inputs``
+        relative to their manifest for build inputs outside the Rust workspace.
+    
+        ``auto`` prefers a module bundled in an installed wheel. In a source tree,
+        it ignores unverified in-package artifacts and uses the fingerprinted cache
+        before invoking Cargo. ``never`` explicitly trusts a bundled module, then
+        permits the cache but never invokes Cargo. ``force`` rebuilds from source.
+        A same-name feature variant is always sourced from the fingerprinted cache.
+        A distinctly named variant may be supplied by test infrastructure and is
+        otherwise built into that cache after its bundled import misses.
+        ``mode`` defaults to ``SGLANG_RUST_BUILD_MODE``.
+        """
+        if mode is None:
+            mode = envs.SGLANG_RUST_BUILD_MODE.get()
+        if mode not in ("auto", "never", "force"):
+            raise ValueError(
+                f"invalid Rust extension build mode {mode!r}; expected auto, never, or force"
+            )
+    
+        load_module = extension_module or python_module
+        same_name_feature_variant = (
+            bool(additional_features) and load_module == python_module
+        )
+        if loaded := sys.modules.get(load_module):
+            if mode != "force":
+                return loaded
+            raise RuntimeError(
+                f"cannot force-build {load_module} after it has been imported; "
+                "start a new Python process"
+            )
+        if workspace is None:
+            workspace = _RUST_WORKSPACE
+        source_checkout = (Path(workspace) / "Cargo.toml").is_file()
+        trust_bundled = mode == "never" or not source_checkout
+        if mode != "force" and trust_bundled and not same_name_feature_variant:
+            module = _import_bundled_extension(load_module)
+            if module is not None:
+                return module
+    
+        crate = _discover_crate(workspace, python_module)
+        features = tuple(dict.fromkeys((*crate.features, *additional_features)))
+        context = _build_context(
+            crate,
+            features=features,
+            build_fingerprint=build_fingerprint,
+            extension_module=load_module,
+        )
+        cache_root = _cache_root(cache_dir)
+        extension_path = _cached_extension_path(
+            cache_root, crate, context.fingerprint, load_module
+        )
+        lock_path = (
+            cache_root / "locks" / f"{crate.package}-{context.target_fingerprint}.lock"
+        )
+    
+        with _filesystem_lock(lock_path):
+            if mode != "force" and extension_path.is_file():
+                return _load_extension_from_path(load_module, extension_path)
+    
+            if mode == "never":
+>               raise ModuleNotFoundError(
+                    f"{crate.python_module} is not bundled or cached, and Rust extension "
+                    "build mode is 'never'",
+                    name=crate.python_module,
+                )
+E               ModuleNotFoundError: sglang.srt.mem_cache.rust_tree_core.mem_cache is not bundled or cached, and Rust extension build mode is 'never'
+
+python/sglang/srt/rust_extensions/loader.py:144: ModuleNotFoundError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x7deb70455c60>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x7dec60cb85e0>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestUnifiedCacheLinkerRustBackend.test_failed_split_offload_retries_and_reset_releases_locks
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_unified_cache_linker.py", line 468, in test_failed_split_offload_retries_and_reset_releases_locks
+    cache, allocator, req_to_token_pool = build_fixture(cfg)
+                                          ^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_unified_radix_cache_unittest.py", line 602, in build_fixture
+    from rust_unified_tree_core_inspector import RustUnifiedTreeCoreInspector
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/rust_unified_tree_core_inspector.py", line 13, in <module>
+    from sglang.srt.mem_cache.rust_tree_core.adapter import (
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/rust_tree_core/adapter.py", line 28, in <module>
+    from sglang.srt.mem_cache.rust_tree_core.extension import bindings
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/rust_tree_core/extension.py", line 33, in <module>
+    bindings = load_tree_core_extension()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/rust_tree_core/extension.py", line 24, in load_tree_core_extension
+    return load_rust_extension(
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/python/sglang/srt/rust_extensions/loader.py", line 144, in load_rust_extension
+    raise ModuleNotFoundError(
+ModuleNotFoundError: sglang.srt.mem_cache.rust_tree_core.mem_cache is not bundled or cached, and Rust extension build mode is 'never'
+_ TestUnifiedCacheLinkerRustBackend.test_full_offload_load_round_trip_and_dedup _
+
+self = <test_unified_cache_linker.TestUnifiedCacheLinkerRustBackend testMethod=test_full_offload_load_round_trip_and_dedup>
+
+    def test_full_offload_load_round_trip_and_dedup(self):
+        cfg = CacheConfig(page_size=2, kv_size=64, max_context_len=64)
+        self.cfg = cfg
+        stored_keys = defaultdict(set)
+    
+>       producer, producer_allocator, producer_req_pool = build_fixture(cfg)
+                                                          ^^^^^^^^^^^^^^^^^^
+
+test/registered/unit/mem_cache/test_unified_cache_linker.py:339: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/registered/unit/mem_cache/test_unified_radix_cache_unittest.py:602: in build_fixture
+    from rust_unified_tree_core_inspector import RustUnifiedTreeCoreInspector
+test/registered/unit/mem_cache/rust_unified_tree_core_inspector.py:13: in <module>
+    from sglang.srt.mem_cache.rust_tree_core.adapter import (
+python/sglang/srt/mem_cache/rust_tree_core/adapter.py:28: in <module>
+    from sglang.srt.mem_cache.rust_tree_core.extension import bindings
+python/sglang/srt/mem_cache/rust_tree_core/extension.py:33: in <module>
+    bindings = load_tree_core_extension()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+python/sglang/srt/mem_cache/rust_tree_core/extension.py:24: in load_tree_core_extension
+    return load_rust_extension(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+python_module = 'sglang.srt.mem_cache.rust_tree_core.mem_cache', mode = 'never'
+cache_dir = None, workspace = PosixPath('/sgl-workspace/sglang/rust')
+additional_features = (), extension_module = None
+build_environment = {'PYTHONPATH': '/sgl-workspace/sglang/python', 'NV_LIBCUBLAS_VERSION': '13.1.1.3-1', 'NVIDIA_VISIBLE_DEVICES': 'all', 'NV_NVML_DEV_VERSION': '13.0.87-1', ...}
+build_fingerprint = {'torch_version': '2.13.0+cu130', 'torch_root': '/opt/sglang/lib/python3.12/site-packages/torch', 'torch_cxx11_abi': True, 'torch_cuda': '13.0', ...}
+
+    def load_rust_extension(
+        python_module: str,
+        *,
+        mode: RustBuildMode | None = None,
+        cache_dir: Path | None = None,
+        workspace: Path | None = None,
+        additional_features: tuple[str, ...] = (),
+        extension_module: str | None = None,
+        build_environment: Mapping[str, str] | None = None,
+        build_fingerprint: Mapping[str, object] | None = None,
+    ) -> ModuleType:
+        """Import a PyO3 extension, compiling it locally when permitted and needed.
+    
+        The crate is discovered from the workspace under ``rust/``: the one whose
+        Cargo manifest declares ``[package.metadata.sglang] python-module`` equal
+        to ``python_module`` (the same metadata setup.py uses for wheel builds), so
+        new crates need no registration here. Crates may declare ``source-inputs``
+        relative to their manifest for build inputs outside the Rust workspace.
+    
+        ``auto`` prefers a module bundled in an installed wheel. In a source tree,
+        it ignores unverified in-package artifacts and uses the fingerprinted cache
+        before invoking Cargo. ``never`` explicitly trusts a bundled module, then
+        permits the cache but never invokes Cargo. ``force`` rebuilds from source.
+        A same-name feature variant is always sourced from the fingerprinted cache.
+        A distinctly named variant may be supplied by test infrastructure and is
+        otherwise built into that cache after its bundled import misses.
+        ``mode`` defaults to ``SGLANG_RUST_BUILD_MODE``.
+        """
+        if mode is None:
+            mode = envs.SGLANG_RUST_BUILD_MODE.get()
+        if mode not in ("auto", "never", "force"):
+            raise ValueError(
+                f"invalid Rust extension build mode {mode!r}; expected auto, never, or force"
+            )
+    
+        load_module = extension_module or python_module
+        same_name_feature_variant = (
+            bool(additional_features) and load_module == python_module
+        )
+        if loaded := sys.modules.get(load_module):
+            if mode != "force":
+                return loaded
+            raise RuntimeError(
+                f"cannot force-build {load_module} after it has been imported; "
+                "start a new Python process"
+            )
+        if workspace is None:
+            workspace = _RUST_WORKSPACE
+        source_checkout = (Path(workspace) / "Cargo.toml").is_file()
+        trust_bundled = mode == "never" or not source_checkout
+        if mode != "force" and trust_bundled and not same_name_feature_variant:
+            module = _import_bundled_extension(load_module)
+            if module is not None:
+                return module
+    
+        crate = _discover_crate(workspace, python_module)
+        features = tuple(dict.fromkeys((*crate.features, *additional_features)))
+        context = _build_context(
+            crate,
+            features=features,
+            build_fingerprint=build_fingerprint,
+            extension_module=load_module,
+        )
+        cache_root = _cache_root(cache_dir)
+        extension_path = _cached_extension_path(
+            cache_root, crate, context.fingerprint, load_module
+        )
+        lock_path = (
+            cache_root / "locks" / f"{crate.package}-{context.target_fingerprint}.lock"
+        )
+    
+        with _filesystem_lock(lock_path):
+            if mode != "force" and extension_path.is_file():
+                return _load_extension_from_path(load_module, extension_path)
+    
+            if mode == "never":
+>               raise ModuleNotFoundError(
+                    f"{crate.python_module} is not bundled or cached, and Rust extension "
+                    "build mode is 'never'",
+                    name=crate.python_module,
+                )
+E               ModuleNotFoundError: sglang.srt.mem_cache.rust_tree_core.mem_cache is not bundled or cached, and Rust extension build mode is 'never'
+
+python/sglang/srt/rust_extensions/loader.py:144: ModuleNotFoundError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x7deb70456160>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x7dec60cb85e0>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestUnifiedCacheLinkerRustBackend.test_full_offload_load_round_trip_and_dedup
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_unified_cache_linker.py", line 339, in test_full_offload_load_round_trip_and_dedup
+    producer, producer_allocator, producer_req_pool = build_fixture(cfg)
+                                                      ^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_unified_radix_cache_unittest.py", line 602, in build_fixture
+    from rust_unified_tree_core_inspector import RustUnifiedTreeCoreInspector
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/rust_unified_tree_core_inspector.py", line 13, in <module>
+    from sglang.srt.mem_cache.rust_tree_core.adapter import (
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/rust_tree_core/adapter.py", line 28, in <module>
+    from sglang.srt.mem_cache.rust_tree_core.extension import bindings
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/rust_tree_core/extension.py", line 33, in <module>
+    bindings = load_tree_core_extension()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/rust_tree_core/extension.py", line 24, in load_tree_core_extension
+    return load_rust_extension(
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/python/sglang/srt/rust_extensions/loader.py", line 144, in load_rust_extension
+    raise ModuleNotFoundError(
+ModuleNotFoundError: sglang.srt.mem_cache.rust_tree_core.mem_cache is not bundled or cached, and Rust extension build mode is 'never'
+_ TestUnifiedCacheLinkerRustBackend.test_swa_partial_hit_loads_only_pages_not_adopted_locally _
+
+self = <test_unified_cache_linker.TestUnifiedCacheLinkerRustBackend testMethod=test_swa_partial_hit_loads_only_pages_not_adopted_locally>
+
+    def test_swa_partial_hit_loads_only_pages_not_adopted_locally(self):
+        cfg = CacheConfig(
+            page_size=1,
+            components=(ComponentType.FULL, ComponentType.SWA),
+            sliding_window_size=2,
+            kv_size=64,
+            max_context_len=64,
+        )
+        self.cfg = cfg
+        stored_keys = defaultdict(set)
+        tokens = list(range(1, 7))
+    
+>       producer, producer_allocator, producer_req_pool = build_fixture(cfg)
+                                                          ^^^^^^^^^^^^^^^^^^
+
+test/registered/unit/mem_cache/test_unified_cache_linker.py:543: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/registered/unit/mem_cache/test_unified_radix_cache_unittest.py:602: in build_fixture
+    from rust_unified_tree_core_inspector import RustUnifiedTreeCoreInspector
+test/registered/unit/mem_cache/rust_unified_tree_core_inspector.py:13: in <module>
+    from sglang.srt.mem_cache.rust_tree_core.adapter import (
+python/sglang/srt/mem_cache/rust_tree_core/adapter.py:28: in <module>
+    from sglang.srt.mem_cache.rust_tree_core.extension import bindings
+python/sglang/srt/mem_cache/rust_tree_core/extension.py:33: in <module>
+    bindings = load_tree_core_extension()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+python/sglang/srt/mem_cache/rust_tree_core/extension.py:24: in load_tree_core_extension
+    return load_rust_extension(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+python_module = 'sglang.srt.mem_cache.rust_tree_core.mem_cache', mode = 'never'
+cache_dir = None, workspace = PosixPath('/sgl-workspace/sglang/rust')
+additional_features = (), extension_module = None
+build_environment = {'PYTHONPATH': '/sgl-workspace/sglang/python', 'NV_LIBCUBLAS_VERSION': '13.1.1.3-1', 'NVIDIA_VISIBLE_DEVICES': 'all', 'NV_NVML_DEV_VERSION': '13.0.87-1', ...}
+build_fingerprint = {'torch_version': '2.13.0+cu130', 'torch_root': '/opt/sglang/lib/python3.12/site-packages/torch', 'torch_cxx11_abi': True, 'torch_cuda': '13.0', ...}
+
+    def load_rust_extension(
+        python_module: str,
+        *,
+        mode: RustBuildMode | None = None,
+        cache_dir: Path | None = None,
+        workspace: Path | None = None,
+        additional_features: tuple[str, ...] = (),
+        extension_module: str | None = None,
+        build_environment: Mapping[str, str] | None = None,
+        build_fingerprint: Mapping[str, object] | None = None,
+    ) -> ModuleType:
+        """Import a PyO3 extension, compiling it locally when permitted and needed.
+    
+        The crate is discovered from the workspace under ``rust/``: the one whose
+        Cargo manifest declares ``[package.metadata.sglang] python-module`` equal
+        to ``python_module`` (the same metadata setup.py uses for wheel builds), so
+        new crates need no registration here. Crates may declare ``source-inputs``
+        relative to their manifest for build inputs outside the Rust workspace.
+    
+        ``auto`` prefers a module bundled in an installed wheel. In a source tree,
+        it ignores unverified in-package artifacts and uses the fingerprinted cache
+        before invoking Cargo. ``never`` explicitly trusts a bundled module, then
+        permits the cache but never invokes Cargo. ``force`` rebuilds from source.
+        A same-name feature variant is always sourced from the fingerprinted cache.
+        A distinctly named variant may be supplied by test infrastructure and is
+        otherwise built into that cache after its bundled import misses.
+        ``mode`` defaults to ``SGLANG_RUST_BUILD_MODE``.
+        """
+        if mode is None:
+            mode = envs.SGLANG_RUST_BUILD_MODE.get()
+        if mode not in ("auto", "never", "force"):
+            raise ValueError(
+                f"invalid Rust extension build mode {mode!r}; expected auto, never, or force"
+            )
+    
+        load_module = extension_module or python_module
+        same_name_feature_variant = (
+            bool(additional_features) and load_module == python_module
+        )
+        if loaded := sys.modules.get(load_module):
+            if mode != "force":
+                return loaded
+            raise RuntimeError(
+                f"cannot force-build {load_module} after it has been imported; "
+                "start a new Python process"
+            )
+        if workspace is None:
+            workspace = _RUST_WORKSPACE
+        source_checkout = (Path(workspace) / "Cargo.toml").is_file()
+        trust_bundled = mode == "never" or not source_checkout
+        if mode != "force" and trust_bundled and not same_name_feature_variant:
+            module = _import_bundled_extension(load_module)
+            if module is not None:
+                return module
+    
+        crate = _discover_crate(workspace, python_module)
+        features = tuple(dict.fromkeys((*crate.features, *additional_features)))
+        context = _build_context(
+            crate,
+            features=features,
+            build_fingerprint=build_fingerprint,
+            extension_module=load_module,
+        )
+        cache_root = _cache_root(cache_dir)
+        extension_path = _cached_extension_path(
+            cache_root, crate, context.fingerprint, load_module
+        )
+        lock_path = (
+            cache_root / "locks" / f"{crate.package}-{context.target_fingerprint}.lock"
+        )
+    
+        with _filesystem_lock(lock_path):
+            if mode != "force" and extension_path.is_file():
+                return _load_extension_from_path(load_module, extension_path)
+    
+            if mode == "never":
+>               raise ModuleNotFoundError(
+                    f"{crate.python_module} is not bundled or cached, and Rust extension "
+                    "build mode is 'never'",
+                    name=crate.python_module,
+                )
+E               ModuleNotFoundError: sglang.srt.mem_cache.rust_tree_core.mem_cache is not bundled or cached, and Rust extension build mode is 'never'
+
+python/sglang/srt/rust_extensions/loader.py:144: ModuleNotFoundError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x7deb80b7c040>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x7dec60cb85e0>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestUnifiedCacheLinkerRustBackend.test_swa_partial_hit_loads_only_pages_not_adopted_locally
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_unified_cache_linker.py", line 543, in test_swa_partial_hit_loads_only_pages_not_adopted_locally
+    producer, producer_allocator, producer_req_pool = build_fixture(cfg)
+                                                      ^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_unified_radix_cache_unittest.py", line 602, in build_fixture
+    from rust_unified_tree_core_inspector import RustUnifiedTreeCoreInspector
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/rust_unified_tree_core_inspector.py", line 13, in <module>
+    from sglang.srt.mem_cache.rust_tree_core.adapter import (
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/rust_tree_core/adapter.py", line 28, in <module>
+    from sglang.srt.mem_cache.rust_tree_core.extension import bindings
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/rust_tree_core/extension.py", line 33, in <module>
+    bindings = load_tree_core_extension()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/rust_tree_core/extension.py", line 24, in load_tree_core_extension
+    return load_rust_extension(
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/python/sglang/srt/rust_extensions/loader.py", line 144, in load_rust_extension
+    raise ModuleNotFoundError(
+ModuleNotFoundError: sglang.srt.mem_cache.rust_tree_core.mem_cache is not bundled or cached, and Rust extension build mode is 'never'
+_ TestUnifiedCacheLinkerTreeCoreRustBackend.test_builds_opaque_external_offload_transfers _
+
+self = <test_unified_cache_linker.TestUnifiedCacheLinkerTreeCoreRustBackend testMethod=test_builds_opaque_external_offload_transfers>
+
+    def test_builds_opaque_external_offload_transfers(self):
+        cfg = shared_cache_suite.CacheConfig(
+            page_size=2, kv_size=64, max_context_len=64
+        )
+        self.cfg = cfg
+>       cache, allocator, req_to_token_pool = shared_cache_suite.build_fixture(cfg)
+                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+test/registered/unit/mem_cache/test_unified_cache_linker.py:628: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/registered/unit/mem_cache/test_unified_radix_cache_unittest.py:602: in build_fixture
+    from rust_unified_tree_core_inspector import RustUnifiedTreeCoreInspector
+test/registered/unit/mem_cache/rust_unified_tree_core_inspector.py:13: in <module>
+    from sglang.srt.mem_cache.rust_tree_core.adapter import (
+python/sglang/srt/mem_cache/rust_tree_core/adapter.py:28: in <module>
+    from sglang.srt.mem_cache.rust_tree_core.extension import bindings
+python/sglang/srt/mem_cache/rust_tree_core/extension.py:33: in <module>
+    bindings = load_tree_core_extension()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+python/sglang/srt/mem_cache/rust_tree_core/extension.py:24: in load_tree_core_extension
+    return load_rust_extension(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+python_module = 'sglang.srt.mem_cache.rust_tree_core.mem_cache', mode = 'never'
+cache_dir = None, workspace = PosixPath('/sgl-workspace/sglang/rust')
+additional_features = (), extension_module = None
+build_environment = {'PYTHONPATH': '/sgl-workspace/sglang/python', 'NV_LIBCUBLAS_VERSION': '13.1.1.3-1', 'NVIDIA_VISIBLE_DEVICES': 'all', 'NV_NVML_DEV_VERSION': '13.0.87-1', ...}
+build_fingerprint = {'torch_version': '2.13.0+cu130', 'torch_root': '/opt/sglang/lib/python3.12/site-packages/torch', 'torch_cxx11_abi': True, 'torch_cuda': '13.0', ...}
+
+    def load_rust_extension(
+        python_module: str,
+        *,
+        mode: RustBuildMode | None = None,
+        cache_dir: Path | None = None,
+        workspace: Path | None = None,
+        additional_features: tuple[str, ...] = (),
+        extension_module: str | None = None,
+        build_environment: Mapping[str, str] | None = None,
+        build_fingerprint: Mapping[str, object] | None = None,
+    ) -> ModuleType:
+        """Import a PyO3 extension, compiling it locally when permitted and needed.
+    
+        The crate is discovered from the workspace under ``rust/``: the one whose
+        Cargo manifest declares ``[package.metadata.sglang] python-module`` equal
+        to ``python_module`` (the same metadata setup.py uses for wheel builds), so
+        new crates need no registration here. Crates may declare ``source-inputs``
+        relative to their manifest for build inputs outside the Rust workspace.
+    
+        ``auto`` prefers a module bundled in an installed wheel. In a source tree,
+        it ignores unverified in-package artifacts and uses the fingerprinted cache
+        before invoking Cargo. ``never`` explicitly trusts a bundled module, then
+        permits the cache but never invokes Cargo. ``force`` rebuilds from source.
+        A same-name feature variant is always sourced from the fingerprinted cache.
+        A distinctly named variant may be supplied by test infrastructure and is
+        otherwise built into that cache after its bundled import misses.
+        ``mode`` defaults to ``SGLANG_RUST_BUILD_MODE``.
+        """
+        if mode is None:
+            mode = envs.SGLANG_RUST_BUILD_MODE.get()
+        if mode not in ("auto", "never", "force"):
+            raise ValueError(
+                f"invalid Rust extension build mode {mode!r}; expected auto, never, or force"
+            )
+    
+        load_module = extension_module or python_module
+        same_name_feature_variant = (
+            bool(additional_features) and load_module == python_module
+        )
+        if loaded := sys.modules.get(load_module):
+            if mode != "force":
+                return loaded
+            raise RuntimeError(
+                f"cannot force-build {load_module} after it has been imported; "
+                "start a new Python process"
+            )
+        if workspace is None:
+            workspace = _RUST_WORKSPACE
+        source_checkout = (Path(workspace) / "Cargo.toml").is_file()
+        trust_bundled = mode == "never" or not source_checkout
+        if mode != "force" and trust_bundled and not same_name_feature_variant:
+            module = _import_bundled_extension(load_module)
+            if module is not None:
+                return module
+    
+        crate = _discover_crate(workspace, python_module)
+        features = tuple(dict.fromkeys((*crate.features, *additional_features)))
+        context = _build_context(
+            crate,
+            features=features,
+            build_fingerprint=build_fingerprint,
+            extension_module=load_module,
+        )
+        cache_root = _cache_root(cache_dir)
+        extension_path = _cached_extension_path(
+            cache_root, crate, context.fingerprint, load_module
+        )
+        lock_path = (
+            cache_root / "locks" / f"{crate.package}-{context.target_fingerprint}.lock"
+        )
+    
+        with _filesystem_lock(lock_path):
+            if mode != "force" and extension_path.is_file():
+                return _load_extension_from_path(load_module, extension_path)
+    
+            if mode == "never":
+>               raise ModuleNotFoundError(
+                    f"{crate.python_module} is not bundled or cached, and Rust extension "
+                    "build mode is 'never'",
+                    name=crate.python_module,
+                )
+E               ModuleNotFoundError: sglang.srt.mem_cache.rust_tree_core.mem_cache is not bundled or cached, and Rust extension build mode is 'never'
+
+python/sglang/srt/rust_extensions/loader.py:144: ModuleNotFoundError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x7deb7049cb80>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x7dec60cb85e0>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestUnifiedCacheLinkerTreeCoreRustBackend.test_builds_opaque_external_offload_transfers
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_unified_cache_linker.py", line 628, in test_builds_opaque_external_offload_transfers
+    cache, allocator, req_to_token_pool = shared_cache_suite.build_fixture(cfg)
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_unified_radix_cache_unittest.py", line 602, in build_fixture
+    from rust_unified_tree_core_inspector import RustUnifiedTreeCoreInspector
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/rust_unified_tree_core_inspector.py", line 13, in <module>
+    from sglang.srt.mem_cache.rust_tree_core.adapter import (
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/rust_tree_core/adapter.py", line 28, in <module>
+    from sglang.srt.mem_cache.rust_tree_core.extension import bindings
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/rust_tree_core/extension.py", line 33, in <module>
+    bindings = load_tree_core_extension()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/rust_tree_core/extension.py", line 24, in load_tree_core_extension
+    return load_rust_extension(
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/python/sglang/srt/rust_extensions/loader.py", line 144, in load_rust_extension
+    raise ModuleNotFoundError(
+ModuleNotFoundError: sglang.srt.mem_cache.rust_tree_core.mem_cache is not bundled or cached, and Rust extension build mode is 'never'
+_ TestUnifiedCacheLinkerTreeCoreRustBackend.test_external_state_updates_are_atomic_and_path_scoped _
+
+self = <test_unified_cache_linker.TestUnifiedCacheLinkerTreeCoreRustBackend testMethod=test_external_state_updates_are_atomic_and_path_scoped>
+
+    def test_external_state_updates_are_atomic_and_path_scoped(self):
+        cfg = shared_cache_suite.CacheConfig(
+            page_size=1, kv_size=64, max_context_len=64
+        )
+        self.cfg = cfg
+>       cache, allocator, req_to_token_pool = shared_cache_suite.build_fixture(cfg)
+                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+test/registered/unit/mem_cache/test_unified_cache_linker.py:666: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/registered/unit/mem_cache/test_unified_radix_cache_unittest.py:602: in build_fixture
+    from rust_unified_tree_core_inspector import RustUnifiedTreeCoreInspector
+test/registered/unit/mem_cache/rust_unified_tree_core_inspector.py:13: in <module>
+    from sglang.srt.mem_cache.rust_tree_core.adapter import (
+python/sglang/srt/mem_cache/rust_tree_core/adapter.py:28: in <module>
+    from sglang.srt.mem_cache.rust_tree_core.extension import bindings
+python/sglang/srt/mem_cache/rust_tree_core/extension.py:33: in <module>
+    bindings = load_tree_core_extension()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+python/sglang/srt/mem_cache/rust_tree_core/extension.py:24: in load_tree_core_extension
+    return load_rust_extension(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+python_module = 'sglang.srt.mem_cache.rust_tree_core.mem_cache', mode = 'never'
+cache_dir = None, workspace = PosixPath('/sgl-workspace/sglang/rust')
+additional_features = (), extension_module = None
+build_environment = {'PYTHONPATH': '/sgl-workspace/sglang/python', 'NV_LIBCUBLAS_VERSION': '13.1.1.3-1', 'NVIDIA_VISIBLE_DEVICES': 'all', 'NV_NVML_DEV_VERSION': '13.0.87-1', ...}
+build_fingerprint = {'torch_version': '2.13.0+cu130', 'torch_root': '/opt/sglang/lib/python3.12/site-packages/torch', 'torch_cxx11_abi': True, 'torch_cuda': '13.0', ...}
+
+    def load_rust_extension(
+        python_module: str,
+        *,
+        mode: RustBuildMode | None = None,
+        cache_dir: Path | None = None,
+        workspace: Path | None = None,
+        additional_features: tuple[str, ...] = (),
+        extension_module: str | None = None,
+        build_environment: Mapping[str, str] | None = None,
+        build_fingerprint: Mapping[str, object] | None = None,
+    ) -> ModuleType:
+        """Import a PyO3 extension, compiling it locally when permitted and needed.
+    
+        The crate is discovered from the workspace under ``rust/``: the one whose
+        Cargo manifest declares ``[package.metadata.sglang] python-module`` equal
+        to ``python_module`` (the same metadata setup.py uses for wheel builds), so
+        new crates need no registration here. Crates may declare ``source-inputs``
+        relative to their manifest for build inputs outside the Rust workspace.
+    
+        ``auto`` prefers a module bundled in an installed wheel. In a source tree,
+        it ignores unverified in-package artifacts and uses the fingerprinted cache
+        before invoking Cargo. ``never`` explicitly trusts a bundled module, then
+        permits the cache but never invokes Cargo. ``force`` rebuilds from source.
+        A same-name feature variant is always sourced from the fingerprinted cache.
+        A distinctly named variant may be supplied by test infrastructure and is
+        otherwise built into that cache after its bundled import misses.
+        ``mode`` defaults to ``SGLANG_RUST_BUILD_MODE``.
+        """
+        if mode is None:
+            mode = envs.SGLANG_RUST_BUILD_MODE.get()
+        if mode not in ("auto", "never", "force"):
+            raise ValueError(
+                f"invalid Rust extension build mode {mode!r}; expected auto, never, or force"
+            )
+    
+        load_module = extension_module or python_module
+        same_name_feature_variant = (
+            bool(additional_features) and load_module == python_module
+        )
+        if loaded := sys.modules.get(load_module):
+            if mode != "force":
+                return loaded
+            raise RuntimeError(
+                f"cannot force-build {load_module} after it has been imported; "
+                "start a new Python process"
+            )
+        if workspace is None:
+            workspace = _RUST_WORKSPACE
+        source_checkout = (Path(workspace) / "Cargo.toml").is_file()
+        trust_bundled = mode == "never" or not source_checkout
+        if mode != "force" and trust_bundled and not same_name_feature_variant:
+            module = _import_bundled_extension(load_module)
+            if module is not None:
+                return module
+    
+        crate = _discover_crate(workspace, python_module)
+        features = tuple(dict.fromkeys((*crate.features, *additional_features)))
+        context = _build_context(
+            crate,
+            features=features,
+            build_fingerprint=build_fingerprint,
+            extension_module=load_module,
+        )
+        cache_root = _cache_root(cache_dir)
+        extension_path = _cached_extension_path(
+            cache_root, crate, context.fingerprint, load_module
+        )
+        lock_path = (
+            cache_root / "locks" / f"{crate.package}-{context.target_fingerprint}.lock"
+        )
+    
+        with _filesystem_lock(lock_path):
+            if mode != "force" and extension_path.is_file():
+                return _load_extension_from_path(load_module, extension_path)
+    
+            if mode == "never":
+>               raise ModuleNotFoundError(
+                    f"{crate.python_module} is not bundled or cached, and Rust extension "
+                    "build mode is 'never'",
+                    name=crate.python_module,
+                )
+E               ModuleNotFoundError: sglang.srt.mem_cache.rust_tree_core.mem_cache is not bundled or cached, and Rust extension build mode is 'never'
+
+python/sglang/srt/rust_extensions/loader.py:144: ModuleNotFoundError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x7deb70455ee0>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x7dec60cb85e0>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestUnifiedCacheLinkerTreeCoreRustBackend.test_external_state_updates_are_atomic_and_path_scoped
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_unified_cache_linker.py", line 666, in test_external_state_updates_are_atomic_and_path_scoped
+    cache, allocator, req_to_token_pool = shared_cache_suite.build_fixture(cfg)
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_unified_radix_cache_unittest.py", line 602, in build_fixture
+    from rust_unified_tree_core_inspector import RustUnifiedTreeCoreInspector
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/rust_unified_tree_core_inspector.py", line 13, in <module>
+    from sglang.srt.mem_cache.rust_tree_core.adapter import (
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/rust_tree_core/adapter.py", line 28, in <module>
+    from sglang.srt.mem_cache.rust_tree_core.extension import bindings
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/rust_tree_core/extension.py", line 33, in <module>
+    bindings = load_tree_core_extension()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/rust_tree_core/extension.py", line 24, in load_tree_core_extension
+    return load_rust_extension(
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/python/sglang/srt/rust_extensions/loader.py", line 144, in load_rust_extension
+    raise ModuleNotFoundError(
+ModuleNotFoundError: sglang.srt.mem_cache.rust_tree_core.mem_cache is not bundled or cached, and Rust extension build mode is 'never'
+_ TestUnifiedCacheLinkerTreeCoreRustBackend.test_failed_offload_preserves_independently_confirmed_state _
+
+self = <test_unified_cache_linker.TestUnifiedCacheLinkerTreeCoreRustBackend testMethod=test_failed_offload_preserves_independently_confirmed_state>
+
+    def test_failed_offload_preserves_independently_confirmed_state(self):
+        cfg = shared_cache_suite.CacheConfig(
+            page_size=1, kv_size=64, max_context_len=64
+        )
+        self.cfg = cfg
+>       cache, allocator, req_to_token_pool = shared_cache_suite.build_fixture(cfg)
+                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+test/registered/unit/mem_cache/test_unified_cache_linker.py:738: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/registered/unit/mem_cache/test_unified_radix_cache_unittest.py:602: in build_fixture
+    from rust_unified_tree_core_inspector import RustUnifiedTreeCoreInspector
+test/registered/unit/mem_cache/rust_unified_tree_core_inspector.py:13: in <module>
+    from sglang.srt.mem_cache.rust_tree_core.adapter import (
+python/sglang/srt/mem_cache/rust_tree_core/adapter.py:28: in <module>
+    from sglang.srt.mem_cache.rust_tree_core.extension import bindings
+python/sglang/srt/mem_cache/rust_tree_core/extension.py:33: in <module>
+    bindings = load_tree_core_extension()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+python/sglang/srt/mem_cache/rust_tree_core/extension.py:24: in load_tree_core_extension
+    return load_rust_extension(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+python_module = 'sglang.srt.mem_cache.rust_tree_core.mem_cache', mode = 'never'
+cache_dir = None, workspace = PosixPath('/sgl-workspace/sglang/rust')
+additional_features = (), extension_module = None
+build_environment = {'PYTHONPATH': '/sgl-workspace/sglang/python', 'NV_LIBCUBLAS_VERSION': '13.1.1.3-1', 'NVIDIA_VISIBLE_DEVICES': 'all', 'NV_NVML_DEV_VERSION': '13.0.87-1', ...}
+build_fingerprint = {'torch_version': '2.13.0+cu130', 'torch_root': '/opt/sglang/lib/python3.12/site-packages/torch', 'torch_cxx11_abi': True, 'torch_cuda': '13.0', ...}
+
+    def load_rust_extension(
+        python_module: str,
+        *,
+        mode: RustBuildMode | None = None,
+        cache_dir: Path | None = None,
+        workspace: Path | None = None,
+        additional_features: tuple[str, ...] = (),
+        extension_module: str | None = None,
+        build_environment: Mapping[str, str] | None = None,
+        build_fingerprint: Mapping[str, object] | None = None,
+    ) -> ModuleType:
+        """Import a PyO3 extension, compiling it locally when permitted and needed.
+    
+        The crate is discovered from the workspace under ``rust/``: the one whose
+        Cargo manifest declares ``[package.metadata.sglang] python-module`` equal
+        to ``python_module`` (the same metadata setup.py uses for wheel builds), so
+        new crates need no registration here. Crates may declare ``source-inputs``
+        relative to their manifest for build inputs outside the Rust workspace.
+    
+        ``auto`` prefers a module bundled in an installed wheel. In a source tree,
+        it ignores unverified in-package artifacts and uses the fingerprinted cache
+        before invoking Cargo. ``never`` explicitly trusts a bundled module, then
+        permits the cache but never invokes Cargo. ``force`` rebuilds from source.
+        A same-name feature variant is always sourced from the fingerprinted cache.
+        A distinctly named variant may be supplied by test infrastructure and is
+        otherwise built into that cache after its bundled import misses.
+        ``mode`` defaults to ``SGLANG_RUST_BUILD_MODE``.
+        """
+        if mode is None:
+            mode = envs.SGLANG_RUST_BUILD_MODE.get()
+        if mode not in ("auto", "never", "force"):
+            raise ValueError(
+                f"invalid Rust extension build mode {mode!r}; expected auto, never, or force"
+            )
+    
+        load_module = extension_module or python_module
+        same_name_feature_variant = (
+            bool(additional_features) and load_module == python_module
+        )
+        if loaded := sys.modules.get(load_module):
+            if mode != "force":
+                return loaded
+            raise RuntimeError(
+                f"cannot force-build {load_module} after it has been imported; "
+                "start a new Python process"
+            )
+        if workspace is None:
+            workspace = _RUST_WORKSPACE
+        source_checkout = (Path(workspace) / "Cargo.toml").is_file()
+        trust_bundled = mode == "never" or not source_checkout
+        if mode != "force" and trust_bundled and not same_name_feature_variant:
+            module = _import_bundled_extension(load_module)
+            if module is not None:
+                return module
+    
+        crate = _discover_crate(workspace, python_module)
+        features = tuple(dict.fromkeys((*crate.features, *additional_features)))
+        context = _build_context(
+            crate,
+            features=features,
+            build_fingerprint=build_fingerprint,
+            extension_module=load_module,
+        )
+        cache_root = _cache_root(cache_dir)
+        extension_path = _cached_extension_path(
+            cache_root, crate, context.fingerprint, load_module
+        )
+        lock_path = (
+            cache_root / "locks" / f"{crate.package}-{context.target_fingerprint}.lock"
+        )
+    
+        with _filesystem_lock(lock_path):
+            if mode != "force" and extension_path.is_file():
+                return _load_extension_from_path(load_module, extension_path)
+    
+            if mode == "never":
+>               raise ModuleNotFoundError(
+                    f"{crate.python_module} is not bundled or cached, and Rust extension "
+                    "build mode is 'never'",
+                    name=crate.python_module,
+                )
+E               ModuleNotFoundError: sglang.srt.mem_cache.rust_tree_core.mem_cache is not bundled or cached, and Rust extension build mode is 'never'
+
+python/sglang/srt/rust_extensions/loader.py:144: ModuleNotFoundError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x7deb70367380>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x7dec60cb85e0>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestUnifiedCacheLinkerTreeCoreRustBackend.test_failed_offload_preserves_independently_confirmed_state
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_unified_cache_linker.py", line 738, in test_failed_offload_preserves_independently_confirmed_state
+    cache, allocator, req_to_token_pool = shared_cache_suite.build_fixture(cfg)
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_unified_radix_cache_unittest.py", line 602, in build_fixture
+    from rust_unified_tree_core_inspector import RustUnifiedTreeCoreInspector
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/rust_unified_tree_core_inspector.py", line 13, in <module>
+    from sglang.srt.mem_cache.rust_tree_core.adapter import (
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/rust_tree_core/adapter.py", line 28, in <module>
+    from sglang.srt.mem_cache.rust_tree_core.extension import bindings
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/rust_tree_core/extension.py", line 33, in <module>
+    bindings = load_tree_core_extension()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/rust_tree_core/extension.py", line 24, in load_tree_core_extension
+    return load_rust_extension(
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/python/sglang/srt/rust_extensions/loader.py", line 144, in load_rust_extension
+    raise ModuleNotFoundError(
+ModuleNotFoundError: sglang.srt.mem_cache.rust_tree_core.mem_cache is not bundled or cached, and Rust extension build mode is 'never'
+=============================== warnings summary ===============================
+../../opt/sglang/lib/python3.12/site-packages/_pytest/config/__init__.py:1464
+  /opt/sglang/lib/python3.12/site-packages/_pytest/config/__init__.py:1464: PytestConfigWarning: Unknown config option: asyncio_mode
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+../../opt/sglang/lib/python3.12/site-packages/torch/jit/_script.py:365: 14 warnings
+  /opt/sglang/lib/python3.12/site-packages/torch/jit/_script.py:365: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED test/registered/unit/mem_cache/test_unified_cache_linker.py::TestUnifiedCacheLinkerRustBackend::test_eagle_lookup_uses_bigram_tail_hashes
+FAILED test/registered/unit/mem_cache/test_unified_cache_linker.py::TestUnifiedCacheLinkerRustBackend::test_failed_split_offload_retries_and_reset_releases_locks
+FAILED test/registered/unit/mem_cache/test_unified_cache_linker.py::TestUnifiedCacheLinkerRustBackend::test_full_offload_load_round_trip_and_dedup
+FAILED test/registered/unit/mem_cache/test_unified_cache_linker.py::TestUnifiedCacheLinkerRustBackend::test_swa_partial_hit_loads_only_pages_not_adopted_locally
+FAILED test/registered/unit/mem_cache/test_unified_cache_linker.py::TestUnifiedCacheLinkerTreeCoreRustBackend::test_builds_opaque_external_offload_transfers
+FAILED test/registered/unit/mem_cache/test_unified_cache_linker.py::TestUnifiedCacheLinkerTreeCoreRustBackend::test_external_state_updates_are_atomic_and_path_scoped
+FAILED test/registered/unit/mem_cache/test_unified_cache_linker.py::TestUnifiedCacheLinkerTreeCoreRustBackend::test_failed_offload_preserves_independently_confirmed_state
+7 failed, 39 passed, 15 warnings in 13.15s

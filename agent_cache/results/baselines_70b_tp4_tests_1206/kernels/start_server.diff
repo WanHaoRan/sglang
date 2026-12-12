@@ -1,0 +1,33 @@
+--- baselines/continuum/start_server.sh	2026-12-06 00:37:36.552940517 +0000
++++ results/baselines_70b_tp4_tests_1206/kernels/start_server.sh	2026-12-08 04:26:09.913856611 +0000
+@@ -16,8 +16,18 @@
+ # The disk tier /mnt/ssd/baselines/lmcache_inproc is not wiped here; run_baselines.sh wipes it before each arm.
+ # Stop with: bash agent_cache/baselines/common/stop_server.sh
+ set -uo pipefail
+-HERE=$(cd "$(dirname "$0")" && pwd)
++HERE=/home/wanhr/sglang/agent_cache/baselines/continuum  # test copy: the baseline's own folder
+ . "$HERE/../common/lib.sh"
++# test copy: TEST_ATTN picks Continuum's attention kernel: FLASH_ATTN2 (FlashAttention 2, vLLM 0.10.2's own
++# default on sm_120: the fork's vllm/platforms/cuda.py:334-364 picks FlashAttention, its
++# vllm/attention/utils/fa_utils.py:36-60 version 2 off Hopper) or TRITON (its Triton backend); both keep
++# FlashAttention's KV layout. lib.sh's own check passes first, on the profile's ATTN_BACKEND=FLASHINFER.
++case "${TEST_ATTN:-}" in
++  FLASH_ATTN2) BL_ATTN=FLASH_ATTN2 BL_ATTN_LABEL="FLASH_ATTN fa2" ;;
++  TRITON)      BL_ATTN=TRITON BL_ATTN_LABEL="TRITON_ATTN_VLLM_V1" ;;
++  "") ;;
++  *) echo "STOP: TEST_ATTN is FLASH_ATTN2 or TRITON (got $TEST_ATTN)"; exit 1 ;;
++esac
+ VENV=${VENV:-$HERE/.venv}
+ [ -x "$VENV/bin/vllm" ] || { echo "STOP: no Continuum build in $VENV (bash $HERE/setup.sh)"; exit 1; }
+ POLICY=${POLICY:-continuum}; LMCACHE=${LMCACHE:-on}
+@@ -44,6 +54,10 @@
+               ATTN_WANT="Flash Attention; version 3 by VLLM_FLASH_ATTN_VERSION, not logged" ;;
+   FLASHINFER) ENVV+=(VLLM_ATTENTION_BACKEND=FLASHINFER VLLM_USE_FLASHINFER_SAMPLER=0)
+               ATTN_WANT="FlashInfer" ;;
++  FLASH_ATTN2) ENVV+=(VLLM_ATTENTION_BACKEND=FLASH_ATTN VLLM_FLASH_ATTN_VERSION=2 VLLM_USE_FLASHINFER_SAMPLER=0)
++              ATTN_WANT="Flash Attention, version 2" ;;
++  TRITON)     ENVV+=(VLLM_ATTENTION_BACKEND=TRITON_ATTN_VLLM_V1 VLLM_USE_FLASHINFER_SAMPLER=0)
++              ATTN_WANT="Triton" ;;
+ esac
+ if [ "$LMCACHE" = on ]; then
+   ARGS+=(--kv-transfer-config '{"kv_connector":"LMCacheConnectorV1","kv_role":"kv_both"}')

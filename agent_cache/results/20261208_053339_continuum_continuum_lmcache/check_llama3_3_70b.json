@@ -1,0 +1,57 @@
+{
+ "url": "http://127.0.0.1:30000",
+ "backend": "continuum",
+ "model": "meta-llama/Llama-3.3-70B-Instruct",
+ "prompt_tokens": 20000,
+ "stages": [
+  "l1_cpu:150000:cached",
+  "l2_ssd:400000:cached"
+ ],
+ "failed": 0,
+ "checks": [
+  {
+   "check": "cold",
+   "ok": true,
+   "text": "prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 4.906 s",
+   "ttft": 4.9061869619999925,
+   "cached": 0
+  },
+  {
+   "check": "warm",
+   "ok": true,
+   "text": "cached 19999 of 20000 (want all but one block of 256), TTFT 0.056 s against 4.906 s cold, first-token logprobs equal (largest difference 0.045)",
+   "ttft": 0.05614948800030106,
+   "cached": 19999,
+   "logprob_diff": 0.045
+  },
+  {
+   "check": "extend",
+   "ok": true,
+   "text": "prompt 22064, cached 20000 (want at least 19744), TTFT 0.599 s",
+   "ttft": 0.5986195699988457,
+   "cached": 20000
+  },
+  {
+   "check": "l1_cpu",
+   "ok": true,
+   "text": "after 150,000 filler tokens (35 s): cached 19999 of 20000 (want all but one block), TTFT 0.092 s against 0.056 s warm and 4.906 s cold, first-token logprobs against warm (19999 cached) equal (largest difference 0.0, tolerance 0.02)",
+   "ttft": 0.0921213869987696,
+   "cached": 19999,
+   "logprob_diff": 0.0,
+   "fill_s": 34.57666298199911,
+   "metrics_moved": {},
+   "tiers": null
+  },
+  {
+   "check": "l2_ssd",
+   "ok": true,
+   "text": "after 400,000 filler tokens (92 s): cached 19999 of 20000 (want all but one block), TTFT 10.119 s against 0.056 s warm and 4.906 s cold, first-token logprobs against warm (19999 cached) equal (largest difference 0.0, tolerance 0.02)",
+   "ttft": 10.118898294000246,
+   "cached": 19999,
+   "logprob_diff": 0.0,
+   "fill_s": 92.43842026099992,
+   "metrics_moved": {},
+   "tiers": null
+  }
+ ]
+}

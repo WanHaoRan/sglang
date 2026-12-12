@@ -41,7 +41,10 @@ lam off the queue and host eviction; they weigh a staged read's start, the hold'
 read-or-recompute at the gate. Read-time estimates then count the line of parked reads, and
 a lookup that finds nothing in storage is not one of a turn's reads.
 
-The decisions use this rank's wall clock, so create() refuses multi-rank setups.
+The decisions read time from the cache's decision clock (decision_clock.py): under tensor
+parallelism every rank holds a prefetcher and decides on the time and read rate the ranks
+agreed for the pass, and on time stats stamped with them. create() refuses PP > 1 and DP
+attention, where no such agreement is made.
 """
 
 from __future__ import annotations
@@ -99,6 +102,7 @@ from sglang.srt.mem_cache.next_use_eviction import (
 )
 from sglang.srt.mem_cache.radix_cache import RadixKey
 from sglang.srt.mem_cache.reply_key import KEY_SEP, reply_key
+from sglang.srt.utils import rank_consensus_checker
 
 if TYPE_CHECKING:
     from sglang.srt.disaggregation.utils import DisaggregationMode
@@ -562,7 +566,6 @@ class NextTurnPrefetcher:
         tree_cache,
         page_size: int,
         enable_hicache_storage: bool,
-        tp_size: int,
         pp_size: int,
         enable_dp_attention: bool,
         disaggregation_mode: DisaggregationMode,
@@ -594,8 +597,9 @@ class NextTurnPrefetcher:
                 unmet.append("the python tree core")
             elif tree_cache.tree_core.is_eagle:
                 unmet.append("no EAGLE (bigram keys)")
-        if tp_size != 1 or pp_size != 1 or enable_dp_attention:
-            unmet.append("TP = PP = 1 without DP attention")
+        # The TP ranks agree on the decision clock; PP stages and DP groups do not.
+        if pp_size != 1 or enable_dp_attention:
+            unmet.append("PP = 1 without DP attention")
         if disaggregation_mode != DisaggregationMode.NULL:
             unmet.append("no PD disaggregation")
         if unmet:
@@ -971,7 +975,33 @@ class NextTurnPrefetcher:
             # After the queue loop: a turn that arrived this pass is registered by now, so
             # every parked read's deadline is the one dispatch will order it by.
             self._relieve_starved_gpu(waiting_queue, now=now)
+        self._check_rank_consensus(refetch, now=now)
         return refetch
+
+    def _check_rank_consensus(self, refetch: list[Req], *, now: float) -> None:
+        # Under SGLANG_ENABLE_RANK_CONSENSUS_CHECKER every TP rank must reach this pass's
+        # decisions on the same inputs: the clock, the estimators and the prices.
+        if not rank_consensus_checker.enabled():
+            return
+        board = self._prices
+        rank_consensus_checker.assert_same(
+            "ntp_tick now=%r plans=%d staged=%d refetch=%s offset=%r wait=%r rate=%r "
+            "load=%r line=%r price=%r prefill=%r board=%r",
+            now,
+            len(self._plans),
+            sum(plan.staged for plan in self._plans.values()),
+            [req.rid for req in refetch],
+            self._offset.seconds,
+            self._admissions.wait_ewma,
+            None if self._last_rate is None else self._last_rate.per_s,
+            self._load.read_s_per_page,
+            (self._line_load.alloc_lag_s, self._line_load.drain_lag_s),
+            self._price.price,
+            None if self._meter is None else self._meter.prefill_cost.coefficients(),
+            None
+            if board is None
+            else (board.c(now), board.mu(now), board.kappa(now), board.lam(now)),
+        )
 
     def _queue_ahead(self, waiting_queue: list[Req], *, now: float) -> int:
         """Queued turns that a turn arriving now would wait behind. Under expected-cost
@@ -2153,7 +2183,7 @@ class NextTurnPrefetcher:
     def _refresh_load_model(self) -> None:
         """Replace the load model's per-page seeds with the read thread's EWMA; with the
         read line counted, also keep a model on the read path's measured lags."""
-        ms_per_page = self._tree_cache.cache_controller.storage_read_ms_per_page
+        ms_per_page = self._tree_cache.storage_read_ms_per_page()
         s_per_page = None if ms_per_page is None else ms_per_page / 1000.0
         if s_per_page is not None and self._load.read_s_per_page != s_per_page:
             self._load = msgspec.structs.replace(

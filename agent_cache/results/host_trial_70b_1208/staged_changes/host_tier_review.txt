@@ -1,0 +1,249 @@
+Corrections, 2026-12-11 (a review of the staged changes, workflow wf_735e3d94-b0d; the records below are unchanged):
+- Line 70 ("[refuted] Default placement ..."): the 4.93 GB moved to node 1 during registration has a mechanism, and the
+  later "no CMA" reading (trial README) was wrong. Node 0 has 29.9 GB of pageblocks typed CMA though CmaTotal is 0;
+  SGLang's prefaulted movable pages can fill them, and cudaHostRegister's long-term pin migrates them out, here to node
+  1. Node 0 can pin about 891.6 GB. Detail: ../README.md, the paragraph "Corrected 2026-12-11".
+- Line 127: "SGLang's own preferred binding (numa_utils.py:183,186)" is the inactive V1 path. The active bind is V2,
+  strict: each scheduler runs under `numactl --cpunodebind=<node> --membind=<node>` (frozen/engine_tp_20261206
+  numa_utils.py:216-228, entrypoints/engine.py:927; V2 and AUTO default to True, environ.py:1542-1543). "MemFree
+  stayed >= 23.7 GB" is no sign of a preferred policy: 23.7 GB was a 60-s sample taken during the population (the
+  5-s samples reached 2.87 GB at 06:06:52), and the free memory after the registration (31.7 GB, then about 21 GB)
+  was mostly the vacated CMA region.
+- The "checked ok" reading that no library resets the baselines' bind rests on imported symbols, which prove nothing:
+  libcuda makes raw mbind (modes 0, 1 and 5) and set_mempolicy calls through syscall(), callers unknown. So the bind's
+  reach is established by measurement, not by code reading: check_gate.sh fails a method whose tier did not all land
+  on node 0 (node 0's growth under 0.95 H for the tiers allocated at boot, node 0's numa_foreign up by over 1 GiB, or
+  node 1's held memory up by 10 GB or more).
+
+
+################ tokencake: TokenCake fork 1901ebf of vLLM 0.22.0+precompiled (editable install; VS/__editable___vllm_0_22_0_precompiled_finder.py:9 maps 'vllm' to AC/baselines/tokencake/src/TokenCake/vllm, no separat
+checks: 21, not confirmed 4
+  [unclear] Default placement: each rank's block comes from the node its unpinned thread runs on; roughly half the ranks on node 1 is the typical case
+      evidence: The per-page local-node mechanism is upstream behaviour; where the four main threads run is not fixed by any code here. vLLM creates NCCL communicators in each worker's main thread (TC/distributed/device_communicators/pynccl.py:137); NCCL 2.28.9 is binary but carries ncclTopoGetCpuAffinity, 'Affinity for GPU %d is' and imports sched_setaffinity, so it may leave the thread on GPU-local node-0 CPUs; numa_balancing=1 also moves tasks. 'Half on node 1' is a guess.
+  [unclear] Under --preferred=0: H=600 used heads very likely all on node 0; H=800 about 0-20% of some ranks' heads on node 1
+      evidence: Ascending fill is confirmed (nv-vm.c:506-547, nv-mmap.c:429-468), but the conclusion assumes the four cudaHostAlloc calls run concurrently at equal rates. The logs show only simultaneous starts (12-08 server.log:117-120 at 02:27:05); the ranks resynchronize before the next line (autotuner at 02:27:24.369-.370 on all four), so concurrency is not observed, and RM locking is in nv-kernel.o_binary (not found). If serialized, two ranks plus most of a third fill node 0 and the last rank's whole 256 GiB, head included, lands on node 1 at BOTH H. The weights' cat (run_baselines.sh:169) under the same policy can take up to 141 GB of node 0 first.
+  [unclear] A per-allocation cap between 128 and 256 GiB in closed code is not ruled out (medium risk)
+      evidence: The H200 failure is fully explained by 256 GiB > 196 GB RAM (RUNBOOK.md:117). Because it failed in the same second, the check is up front, not a page-by-page exhaustion; libcuda reads node meminfo. 256 GiB is below one node here. No 4x256 GiB allocation has run on this box (largest so far is 4x32 GiB).
+  [refuted] The DEBUG per-rank size/time line cannot be turned on without editing the script
+      evidence: VLLM_LOGGING_CONFIG_PATH (TC/envs.py:45, 792; TC/logger.py:179-193) is read from the inherited environment, which start_server.sh:57-58 does not override. lib.sh:61's env adds variables and replaces nothing, and a queue-line KEY=VALUE reaches it (run_baselines.sh:195). A JSON config that sets logger vllm.v1.kv_offload.cpu.gpu_worker to DEBUG prints gpu_worker.py:426-432 for each rank. Caveat: the custom config replaces the default (logger.py:193), so it must keep the format the start script greps.
+--- missed:
+  * The host trial's settings.env carries HOST_GB PER RANK (results/host_trial_70b_1208/h800/70B_FreeInference/points/n48_s0/settings.env: HOST_GB=200; chain_host_trial.sh rewrites it to H/4). run_baselines.sh hands that one value to every arm (docker exec -e HOST_GB at :183, env HOST_GB at :195), and TokenCake reads it as a decimal-GB TOTAL (start_server.sh:27-28). If the sweep follows that convention, TokenCake gets 120 GiB (capped). With the cap lifted it gets only 150/200 GB (28,610/38,146 blocks, 34.9/46.6 GiB a rank, each still rounded to 64 GiB pinned). Fix without touching pinned files: put HOST_GB=600|800 next to CPU_GIB_MAX on the tokencake queue line. Queue-line KEY=VALUE come after HOST_GB in the same env command (run_baselines.sh:195), and the later assignment wins (checked: env HOST_GB=200 RUN_PATH=x HOST_GB=800 gives 800).
+  * Where CPU_GIB_MAX can go: the tokencake queue line, or settings.env (exported by set -a at run_baselines.sh:159; only tokencake reads it). It must NOT go in the model profile or the start script. Both are pinned in the running trial's inputs.sha256 (h800/.../n48_s0/inputs.sha256 lists evaluations/models/llama3_3_70b.env and baselines/tokencake/start_server.sh), and run_arm re-hashes them before every arm (run_baselines.sh:147-148), so an edit would stop the trial.
+  * Concurrency of the four 256 GiB cudaHostAlloc calls is unobserved. The logs prove only simultaneous starts, and the ranks resynchronize before their next line. If the closed RM serializes them, under --preferred=0 node 0 is filled rank by rank, and the last rank's entire block (its used 150/200 GB head included) is remote at BOTH H=600 and H=800. That overturns 'H=600 heads very likely on node 0'. Only per-rank timing (DEBUG line) or per-node MemFree sampled during the allocation can tell.
+  * Boot risk the report left out of its list: if closed code passes an explicit NUMA node to nv_alloc_pages (nv.c:3859-3863), the driver adds __GFP_THISNODE (nv-vm.c:267-269) and cannot fall back. 1099.5 GB cannot come from one node (899,922,820 kB), and three ranks on one node (824.6 GB) exceed its free memory. Equal-H TokenCake would then fail to boot whatever numactl says, and run_baselines.sh would exit (:195, :248). Nothing above 4x32 GiB has gone through this path on this box, so a check boot at HOST_GB=600 CPU_GIB_MAX=558.79 in results/ is the test.
+  * Default (no wrapper) placement may be biased toward node 0, not random. vLLM initializes NCCL in each worker's main thread (TC/distributed/device_communicators/pynccl.py:137). NCCL 2.28.9 (binary: ncclTopoGetCpuAffinity, 'Affinity for GPU %d is', sched_setaffinity import) may leave that thread on GPU-local node-0 CPUs, and numa_balancing=1 moves tasks. 'Roughly half on node 1' therefore has no support; measure per-node MemFree around the boot (the trial's numa_memory.tsv sampler in chain_host_trial.sh already does this once a minute).
+  * Per-rank allocation timing can be logged without editing pinned files: VLLM_LOGGING_CONFIG_PATH as a queue-line knob (TC/envs.py:792; TC/logger.py:179-193) enables gpu_worker.py:426-432 per rank, which would also reveal whether the four allocations are serialized. The config replaces vLLM's default logging config, so it must keep the default format for the start script's greps.
+  * Fresh CPU blocks are handed out in ascending block_id (TC/v1/kv_offload/cpu/manager.py:69-78), and the driver maps pages in allocation order (nv-mmap.c:429-468). Any node-1 part of a rank's used head is therefore its highest block ids, which come into use only once the tier is nearly full. A node-1 spill shows only after the tier fills, so it must be judged over a full-length run.
+--- corrected summary:
+TokenCake (fork 1901ebf of vLLM 0.22.0, editable; torch 2.11.0+cu130; NCCL 2.28.9; driver 580.196.07 open modules), MODE=offload-agent, TP 4.
+
+UNIT: --kv-offloading-size is in GiB and is a TOTAL over the 4 ranks. Each rank pins total/4, i.e. num_blocks x 1,310,720 B. The start script reads HOST_GB as a decimal-GB total, converts it to GiB (2 dp) and caps it at CPU_GIB_MAX (default 120).
+
+KNOBS:
+- H=600: HOST_GB=600 and CPU_GIB_MAX>=558.79 on the tokencake queue line. This gives 558.79 GiB = 114,440 blocks (1,831,040 tokens), 139.70 GiB a rank.
+- H=800: HOST_GB=800 and CPU_GIB_MAX>=745.06. This gives 745.06 GiB = 152,588 blocks (2,441,408 tokens), 186.26 GiB a rank.
+- HOST_GB must be on the tokencake line itself. settings.env's HOST_GB is per rank (150/200) in the trial's convention, and queue-line knobs override it (run_baselines.sh:195).
+- CPU_GIB_MAX goes on that line or in settings.env, never in the profile or the start script: both are pinned by the running trial.
+- As frozen (no CPU_GIB_MAX), either H gives 120 GiB: 24,576 blocks, 30 GiB a rank, 128.85 GB.
+
+ALLOCATION:
+- One torch.zeros(pin_memory=True) tensor per rank (cross-layer layout), allocated eagerly at boot in each worker. This is stock vLLM 0.22.0 code.
+- torch rounds every pinned request up to a power of two: 256 GiB a rank at both H, so 1099.5 GB is pinned in total. The unusable slack is 499.5 GB at H=600 and 299.5 GB at H=800.
+- Backend: cudaHostAlloc by default, and the driver zeroes every page.
+- No knob avoids the rounding except capping each rank at 128 GiB or less. CPU_GIB_MAX=512 gives a 549.75 GB tier and pins 549.76 GB.
+
+NUMA CODE:
+- Nothing in the scripts, vLLM (--numa-bind is off by default), torch or NCCL sets a memory policy.
+- libcuda is NUMA-aware closed code. Two things are not found in this checkout: whether cuMemHostAlloc passes the driver a node (that path uses __GFP_THISNODE, with no fallback), and whether the RM serializes the four allocations.
+
+PLACEMENT, DEFAULT (no wrapper):
+- Pages come from the node of the CPU each rank's allocating thread runs on. Where those threads run is not set by any code here: NCCL's init affinity may bias them toward node 0, and NUMA balancing moves tasks. Which ranks end up remote is unknown until measured.
+- 1099.5 GB pinned exceeds node 0 (921.5 GB total, about 814 GB free), so at least about 280-300 GB is on node 1 under any non-strict policy.
+
+PLACEMENT, numactl --preferred=0 AROUND run_baselines.sh:
+- The wrapper reaches every TokenCake process (host tree; spawn is fork+exec, and the policy is inherited). It does not reach the SGLang arms.
+- Node 0 fills down to its low watermark (about 1 GB) without reclaiming its page cache; the remaining 300 GB or more goes to node 1.
+- Whether each rank's used head stays on node 0 depends on allocation concurrency:
+  - equal-rate concurrent: H=600 heads stay on node 0; at H=800 a few percent up to about 20% of each head goes to node 1;
+  - serialized: the last rank's whole tier is on node 1 at both H.
+- The pre-boot cat of the 141 GB of weights runs under the same policy and can use node 0 first.
+- Strict binding (--membind or vLLM --numa-bind) cannot hold 1099.5 GB and fails the boot.
+
+TOP RISKS:
+1. The silent 120 GiB cap, or a per-rank HOST_GB (150/200) read as a total.
+2. TokenCake's pinned footprint cannot stay inside node 0 at either H.
+3. Where the used tier lands is unverified in both modes. Measure per-node MemFree around a check boot, and per-rank allocation timing via VLLM_LOGGING_CONFIG_PATH.
+4. 4 x 256 GiB has never been allocated on this box. An explicit-node path in closed code (__GFP_THISNODE), or a per-allocation cap, would fail the boot and stop the whole run_baselines chain. One check boot at HOST_GB=600 CPU_GIB_MAX=558.79, kept in results/, settles it.
+5. Strict binding fails the boot.
+6. The previous or next arm's host memory may still be freeing, because bl_stop waits only for the session leader, the port and GPU 0.
+
+Boot time grows by about 2.5 min (about 150 s for the pinning), well inside the 1800 s wait; vLLM itself sets no init deadline.
+
+################ SGLang arms at TP 4 on GPUs 0-3, run inside the sglang_hicache container: unified on AC/frozen/engine_tp_20261206 (E) and sglang_hicache on AC/frozen/engine_fa3fix_20261122 (F). AC=/home/wanhr/sglang/
+checks: 20, not confirmed 4
+  [refuted] Only a missing numactl skips the bind silently
+      evidence: numa_utils.py:142-144 also returns None with no log when NVML reports an empty node set, and :370-371 does the same when /sys/devices/system/node/node1 is missing. This is moot here, because the CPU binding is observed.
+  [refuted] Default placement: the whole 600/800 GB is on node 0, nothing spills, and node 1's Shmem should not move
+      evidence: Partly refuted at 800 GB. Population went 100% to node 0: node-1 Shmem stayed at about 2.5 MB until 06:06:57, while node-0 MemFree fell to 2.87M KiB at 06:06:52, still above its high watermark of 458,213 pages. Then, during registration (06:06:57-06:07:07), node-0 Shmem fell and node-1 Shmem rose by equal amounts: 2,877,240 vs 2,877,252 KiB, then 1,940,548 vs 1,940,560 KiB. That is a migration of 4.82M KiB (4.93 GB, 0.62% of the pool). It was stable through 06:18 (node 0 778,245,744 KiB, node 1 4,820,364 KiB). Result: about 99.4% on node 0. I could not identify the mechanism read-only: CmaTotal is 0, Movable zone managed is 0, demotion_enabled is false, pgdemote is 0, numad is inactive, no balloon or virtio-iommu device is bound, and the GPUs have no iommu link.
+  [refuted] SGLANG_NUMA_BIND_V2=0 can reach unified through a SWITCHES file, but 'there is no route for sglang_hicache'
+      evidence: run_baselines.sh:24-26, 98-101 and 172-185 accept SWITCHES=<file> as the first server flag of ANY `sglang` system line. The sweep's sglang_hicache line is one (frozen_queue.txt:5; make_cell.py:103-108). A switch file, for example SGLANG_NUMA_BIND_V2=0, SGLANG_AUTO_NUMA_BIND=0 or SGLANG_HICACHE_HOST_REGISTER_CHUNK_GB, can therefore reach it, but using one changes the frozen baseline line. --numa-node can also be appended to either line.
+  [refuted] Risk: a single 139.7 or 186.3 GiB cudaHostRegister has never been tried on this KVM guest
+      evidence: No longer open: in the live boot, four concurrent single registrations of 200,000,143,360 B succeeded (pre-registered lines at 06:07:29.333-.334, then READY).
+--- missed:
+  * The bind and placement can now be observed: the 800 GB trial boot ran while I checked. All four schedulers are CPU-bound to 0-95, the launcher runs on 0-191, and Seccomp is 0. The pool filled node 0 completely, then 4.93 GB (0.62%) moved to node 1 during cudaHostRegister (06:06:57-07:07) and stayed there. So the README's 'part may land on node 1' half-happened, but through migration after allocation, not allocation fallback, and node 1's Shmem DID move. At 600 GB, node 0 keeps about 200 GB free, so I expect about 100% local; this is not yet observed. The 600 vs 800 comparison is therefore about 100% vs 99.4% local, not exactly equal.
+  * H=800 runs node 0 with about 826 GB in use outside the page cache, which leaves about 90-100 GB, mostly page cache (21-33 GB free after boot). The boot needed about 34 GB of kswapd reclaim on node 0 and no direct reclaim. No OOM happened, but every 800 GB boot depends on node 0 still having reclaimable cache.
+  * Sweep knob: make_cell.py also leaves the UNIFIED line without --hicache-size (make_cell.py:97-100), not only sglang_hicache. The handoff's sweep sed puts '--hicache-size 40' on every ' sglang ' line (RTX_70B_HANDOFF.md:716, :799), and its check counts '--hicache-size 40$' (:808-817). For H=600/800 both must say 150/200, and continuum's HOST_GB=40 must change too. The same sed also swaps unified's engine: left on engine_main1f68_20261201, unified fails to boot at TP 4, because that engine's hicache_hook.py:266-269 rejects the deadline read order when TP is not 1.
+  * HOST_GB failure modes: if settings.env HOST_GB is set to the 600/800 total (which vllm_lmcache and tokencake read) and an SGLang line lacks its trailing flag, that arm asks for 600/800 GB a rank. The guard (base.py:222-231) then refuses the boot, because it would need at least 2.41/3.21 TB MemAvailable on a 1.84 TB host. With HOST_GB=160, the same mistake boots silently at 640 GB.
+  * Besides a missing numactl, two more paths skip the bind without any log: numa_utils.py:142-144 (NVML returns an empty node set) and :370-371 (no node1 directory). This is moot on this box now that the CPU binding is observed.
+  * A SWITCHES file also works on the sglang_hicache line (run_baselines.sh:98-101, 172-185). So SGLANG_NUMA_BIND_V2=0, SGLANG_AUTO_NUMA_BIND=0 or SGLANG_HICACHE_HOST_REGISTER_CHUNK_GB can reach both SGLang arms if the author chooses, at the cost of changing the frozen line.
+  * The trial's sampler (chain_host_trial.sh:50-60) records MemUsed/MemFree once a minute. That cannot separate the 4.9 GB Shmem move from page cache; node-1 FilePages rose about 5.1M KiB at the same moment. My 5-s per-node Shmem samples for this boot are in /tmp/claude-1001/s/526613127011/scratchpad/wf_host/node_samples.tsv.
+  * Under a --preferred=0 wrapper, the host-side weights cat (run_baselines.sh:169) puts uncached weight pages on node 0 right before a boot that leaves node 0 only about 95 GB of slack at H=800. That increases boot-time reclaim. Whether it also pushes more of the pool to node 1 at registration is unclear: the observed move happened when node 0 had only 3-4 GB free.
+--- corrected summary:
+Unit: --hicache-size is decimal GB per TP rank (int). The code is E/arg_groups/fields/memory.py:128-131, base.py:200-208 and mha.py:208-213 (81,920 B a token a rank), and it is the same in engine_tp_20261206, engine_fa3fix_20261122 and engine_main1f68.
+- H=600 -> --hicache-size 150: 1,831,104 tokens and 150.004 GB (139.70 GiB) a rank, 600.02 GB in all.
+- H=800 -> --hicache-size 200: 2,441,408 tokens and 200.000 GB (186.26 GiB) a rank, 800.00 GB in all. The live 800 GB boot confirms it: 4 x '2441408 tokens, 200.00 GB' and census total=2441408.
+
+Knobs:
+- A trailing --hicache-size on the queue line overrides HOST_GB (start_server.sh:191-194). The trial points carry both, set to 150/200.
+- For the sweep, make_cell.py writes HOST_GB=160, and neither SGLang line has --hicache-size. The handoff's sed (RTX_70B_HANDOFF.md:716/:799) must append 150/200 to BOTH lines, not 40, and must swap unified to engine_tp. Without that, the SGLang arms boot 640 GB; if HOST_GB is set to the 600/800 total instead, the guard refuses the boot.
+
+Allocation, per rank:
+- One shared anonymous (shmem) mapping holds the whole (2,size,80,2,128) bf16 buffer.
+- It is faulted in at init with MADV_POPULATE_WRITE, in 4 KiB pages (no hugepages: SGLANG_HUGEPAGE_SIZE "", THP shmem never).
+- It is then pinned with ONE cudaHostRegister of 139.7 or 186.3 GiB (SGLANG_HICACHE_HOST_REGISTER_CHUNK_GB=256), then registered with NIXL (POSIX only, zero-copy, SSD via O_DIRECT, no bounce buffers).
+- Live at 800 GB: population took about 94 s (0.47 s per GB a rank), allocation plus pinning 130.5 s, READY after 258 s. The 186 GiB registrations succeeded on all four ranks.
+
+NUMA:
+- SGLang's V2 auto-bind is on by default (SGLANG_NUMA_BIND_V2=True, SGLANG_AUTO_NUMA_BIND=True). It spawns each scheduler through 'numactl --cpunodebind=0 --membind=0', since GPUs 0-3 are on node 0.
+- Observed: all four schedulers have Cpus_allowed_list 0-95, the launcher 0-191, Seccomp 0. No relaxation warning appeared, so the strict memory bind applies. That set_mempolicy replaces any inherited policy.
+- The pool code itself makes no NUMA call, and the guard uses host-wide MemAvailable.
+
+Default placement: node 0.
+- At 800 GB the pool filled node 0 completely, then 4.93 GB (0.62%) moved to node 1 during registration. The cause is unknown; the amount stayed stable. Net: about 99.4% on node 0.
+- No OOM. kswapd reclaimed about 34 GB of node-0 page cache. Node 0 is left with about 21-33 GB free plus 62-72 GB of page cache (about 826 GB in use outside the page cache).
+- At 600 GB, node 0 should stay about 100% local, with about 200 GB free (not yet observed).
+
+Under 'numactl --preferred=0' around run_baselines.sh: no change for the SGLang pools. The servers start through docker exec, so they do not inherit the wrapper, and the V2 wrapper would replace its policy anyway. Only host-side commands inherit it, chiefly the weights prewarm cat (run_baselines.sh:169). That puts uncached weights on node 0 just before boot and adds node-0 reclaim at 800 GB.
+
+Top risks:
+1. At H=800, node 0 has only about 90-100 GB of slack, mostly page cache; boots depend on kswapd reclaim (low-medium).
+2. About 0.6% of the 800 GB tier sits off node 0. It is small, but the trial's per-minute MemUsed sampler cannot isolate it; per-node Shmem sampling can.
+3. Sweep knob mistakes: both SGLang lines need --hicache-size 150/200, and unified needs engine_tp.
+4. The guard needs at least 610.75 / 810.74 GB MemAvailable at boot (low).
+5. Boot takes about 4.3 min at 800 GB, well within the 2400-s wait (low).
+
+################ continuum_lmcache: Continuum's vLLM 0.10.2 fork (baselines/continuum/src/vllm-continuum at 316a587, an editable install, plus one local patch to vllm/v1/core/estimate_with_func.py) with LMCache 0.3.6 
+checks: 29, not confirmed 5
+  [unclear] Without HOST_GB on the line, the script takes settings.env's HOST_GB per worker. That value is the total meant for vllm_lmcache and tokencake (600/800), so it would pin 2.4-3.2 TB.
+      evidence: The mechanism holds: run_baselines.sh:159 sources settings.env with set -a, and :195 passes HOST_GB="$HOST_GB". What settings.env will hold is not fixed. make_cell.py:156 writes HOST_GB=160; left unedited, Continuum silently gets 4 x 160 GB = 640 GB (149.01 GiB per worker), which is neither size. The handoff check expects 160 there as a total (RTX_70B_HANDOFF.md:812). The trial writes the per-rank value instead (results/host_trial_70b_1208/chain_host_trial.sh:6-7 and :38; h800/70B_FreeInference/points/n48_s0/settings.env:7 has HOST_GB=200). Under that convention Continuum would get the right size, and vllm_lmcache and tokencake the wrong totals. 2.4-3.2 TB happens only if settings.env holds 600/800.
+  [refuted] Which node_id cudaHostAlloc passes is decided in the closed RM core, so it cannot be determined here.
+      evidence: This is the open kernel module (/proc/driver/nvidia/version: 'NVIDIA UNIX Open Kernel Module ... 580.196.07'), and nv-kernel.o_binary is not stripped. In osAllocPagesInternal, system memory takes node_id from memdesc+0x16c (0x10c899-0x10c8a0), which is pushed as nv_alloc_pages' node_id (0x10c7c3, call at 0x10c7ce). memdescCreate sets that field to 0xffffffff (movabs $0xffffffff00001000 into +0x168, at 0x249d91-0x249d9b). Only sysmemConstruct_IMPL overwrites it, and only when the request's attr2 has bit 0x80 (0x2f7ea3-0x2f7ee0). So the RM never picks the GPU's node by itself. A node is used only if user space asks for one; whether libcuda does so for cudaHostAlloc remains unknown.
+  [unclear] Default placement: nothing pins the worker thread, so each 150/200 GB block lands on whichever node the thread runs on, a coin flip. Anywhere from 0 to 600/800 GB may land on node 1, about half on average. A hint: AnonPages were 3.0 GB on node 0 and 9.0 GB on node 1 at 05:46:36Z.
+      evidence: It is confirmed that nothing guarantees node 0. The coin-flip premise misses NCCL. At gpu_worker.py:692, ensure_model_parallel_initialized creates the PyNccl communicator (FORK/distributed/device_communicators/pynccl.py:100; nccl 2.27.3 logged at server.log 053339:54-61, 05:34:02). libnccl.so.2's initTransportsRank calls sched_getaffinity, then sched_setaffinity to the GPU-local CPUs (0-95), then restores the mask (0x725dd, 0x725ed, 0x70a27; string 'Setting affinity for GPU %d to %s'). The tier allocation follows about a second later in the same thread (:697; server.log:116). Restoring the mask does not move the thread off its node-0 CPU, so under the local policy the tier more likely lands on node 0. This is inference: NUMA balancing or wakeups can move the thread, and nothing has measured it. The 05:46:36Z AnonPages snapshot is in no file under results/ or evaluations/. Anon pages are also allocated at import time, before NCCL init, so they do not show where the tier would go.
+  [unclear] Nothing on the default path overrides an inherited policy. Under the wrapper the tier fills node 0 down to the ~1 GB low watermark and the rest spills silently; node-0 page cache is not reclaimed to make room.
+      evidence: The default LMCache path, the fork and torch make no mempolicy calls; NCCL changes CPU affinity only. The RM passes NUMA_NO_NODE for system memory unless asked (see the RM check), which leads to __get_free_pages (nv-vm.c:521-523). That this follows the task policy is kernel behavior with no local source (inference), and what libcuda requests is unknown. 'Not reclaimed' is too strong. During the trial's h800 boot of our arm under SGLang's own preferred binding (frozen/engine_tp_20261206/python/sglang/srt/utils/numa_utils.py:183,186), node-0 non-shmem page cache fell from 96.7 GB to ~67-74 GB while MemFree stayed >= 23.7 GB (results/host_trial_70b_1208/numa_memory.tsv; node0 Shmem 778,245,732 kB).
+  [unclear] TokenCake's 130/149 GiB failure on the H200 is not evidence against LMCache's allocation path (torch rounds to a power of two).
+      evidence: The rounding code is confirmed: the Continuum venv's torch 2.8.0 at CachingHostAllocator.h:200-202 and TokenCake's torch 2.11.0+cu130 at :300-302 (PowerOf2Ceil). tokencake/start_server.sh:29-33 records the test (122 GiB passed; 130 and 149 GiB failed). That a 256 GiB request failed on the H200 for this reason is inference. LMCache's exact-size 149.01 GiB succeeded 4 times on that box.
+--- missed:
+  * NCCL biases the default placement. The worker's main thread runs NCCL comm init (gpu_worker.py:692 -> pynccl.py:100). libnccl.so.2 2.27.3's initTransportsRank saves the CPU affinity, sets it to the GPU-local CPUs 0-95, then restores it (0x725dd, 0x725ed, 0x70a27). About a second later the same thread allocates the tier (:697). Restoring the mask does not move the thread off node 0, so under the default local policy the tier probably lands mostly on node 0, not by a coin flip. This is unmeasured, and one measured boot would not represent the others.
+  * The RM's role can be read from nv-kernel.o_binary, which is not stripped, in the open module. For system memory, osAllocPagesInternal passes memdesc+0x16c as the node. memdescCreate initializes that field to -1, and only sysmemConstruct_IMPL overwrites it, when the request's attr2 bit 0x80 asks for a node. So the RM never chooses the GPU's node on its own. The '__GFP_THISNODE, fail when node 0 is full' scenario needs libcuda to request a node, and the open question reduces to what libcuda requests for cudaHostAlloc.
+  * libcuda.so.580.196.07 has NUMA code of its own: it contains the strings /sys/devices/system/node/node%d/meminfo, .../cpumap and /sys/bus/pci/devices/%04x:%02x:%02x.%x/numa_node. Its imported syscall makes an mbind or set_mempolicy a real possibility, not just one that cannot be excluded. Only a node-meminfo delta across one boot can settle it.
+  * The trial already shows that ~800 GB fits on node 0 today. In results/host_trial_70b_1208/numa_memory.tsv (06:05:49-06:09:50Z), the h800 boot of our arm put ~797 GB of host pool (node0 Shmem 778,245,732 kB) on node 0, leaving 23.7-31.9 GB free, while node 1 stayed nearly flat. Continuum at H=800 needs ~818 GB, so its spill under --preferred=0 is ~0-25 GB, depending on how much is cached on node 0 at boot.
+  * settings.env's HOST_GB has no fixed convention. make_cell.py:156 writes 160; if that is left and the line lacks HOST_GB, Continuum silently runs 4 x 160 GB = 640 GB. The trial writes the per-rank value (chain_host_trial.sh:38). That would give Continuum the right size without a line knob, but would undersize the totals for vllm_lmcache and tokencake.
+  * Environment reaches Continuum by two more routes. settings.env is exported with set -a (run_baselines.sh:159), so LMCACHE_NUMA_MODE=auto placed there would reach every host baseline. The profile route (CONTINUUM_LMCACHE_ENV) is hashed into inputs.sha256 through MODEL_PROFILE (run_baselines.sh:92,110,147-148), so editing it while the trial runs would stop the trial's remaining points.
+  * The wrapper also governs the pre-boot cat (run_baselines.sh:169), which runs before every arm, SGLang arms included. Under --preferred=0, any weight pages no longer cached (up to 141.1 GB; :168 says large tiers evict them) are re-read onto node 0 right before each boot. That shrinks node-0 room for our method's 800 GB pool, which SGLang places with its own preferred policy, and changes conditions from the unwrapped trial.
+  * Neither the numactl wrapper nor LMCACHE_NUMA_MODE leaves a trace in command.txt or run.txt (lib.sh:60), and the wrapper is not in launcher.log either (run_baselines.sh:156). The placement condition of the runs would have to be recorded separately.
+  * Per-allocation driver bookkeeping is kvzalloc(num_pages*16 B) (nv.c:382,409): 0.59 GB per worker at H=600 and 0.78 GB at H=800, well under kvmalloc's INT_MAX cap. The module has no size cap at these block sizes. These kernel pages (~2.3-3.1 GB in total) also count against node 0 under the wrapper (inference).
+  * The H200 evidence for a single 149.01 GiB block is 4 successes in 52-69 s, not 3; 20261121_213738_continuum_fcfs_lmcache took 68.8 s.
+--- corrected summary:
+continuum_lmcache is Continuum's vLLM 0.10.2 fork (316a587) with LMCache 0.3.6 in-process from the sm_120 overlay, running as host processes (run_baselines.sh:195 -> continuum/start_server.sh:88 -> lib.sh:61).
+
+**Unit.** The host tier is sized per worker. Each of the 4 TP workers builds its own LMCacheEngine with the full LMCACHE_MAX_LOCAL_CPU_SIZE and LMCACHE_MAX_LOCAL_DISK_SIZE, both read as GiB.
+
+**Knob values.** Both go on the continuum_lmcache queue line; the frozen line has neither, and the line's values override settings.env.
+- H=600: HOST_GB=150 -> 139.70 GiB = 150,001,732,812 B per worker, 600.007 GB in total, 7,152 chunks = 1,830,912 tokens per rank.
+- H=800: HOST_GB=200 -> 186.26 GiB = 199,995,152,138 B per worker, 799.98 GB in total, 9,536 chunks = 2,441,216 tokens per rank.
+- SSD_CAP_GB=450 at both. It means 450 GiB = 483.18 GB per worker and 1,932.7 GB in total, the H200's 1,800 GiB; use 419.1 for 450 decimal GB. It fits /mnt/ssd's 2,051.4 GB available with ~118 GB to spare.
+- If HOST_GB is missing from the line, Continuum takes settings.env's value per worker: 640 GB with make_cell.py's 160, 2.4/3.2 TB if settings.env holds the 600/800 total, or the correct size only under the trial's per-rank convention.
+- If SSD_CAP_GB is missing, it defaults to 1800 GiB per worker, 7.73 TB in total.
+
+**Allocation.**
+- One exact-size pinned block per worker: a single cudaHostAlloc(size, 0), with no power-of-two rounding.
+- It happens eagerly in init_device, right after NCCL init and before the weights load, in all 4 workers at once.
+- Measured here at 2.0-2.8 GiB/s per worker. That gives ~50-70 s at H=600 and ~65-93 s at H=800, inside the 1800 s wait.
+- No NUMA knob is set: every boot logged numa_mode None. LMCACHE_NUMA_MODE=auto (queue line or settings.env, not recorded in command.txt) would mbind the tier strictly to node 0 regardless of any inherited policy.
+
+**Placement by default.** Node 0 is not guaranteed, because nothing binds memory. Two facts make node 0 the probable outcome (inference, unmeasured):
+- NCCL's comm init moves each worker's main thread onto the GPU-local CPUs 0-95 about a second before the allocation, and the restored mask leaves it there.
+- The RM passes NUMA_NO_NODE for system memory unless libcuda requests a node.
+At H=800, a node-0 tier (~818 GB with overhead) exceeds node 0's 796-822 GB free and spills.
+
+**Placement under numactl --preferred=0.**
+- The policy reaches every Continuum process; the docker-exec'd SGLang servers and clients escape it.
+- If cudaHostAlloc follows the task policy (supported by the RM disassembly; libcuda's request unknown), the tier fills node 0 to its ~1 GB low watermark, then spills silently.
+- H=600 (~616 GB needed) fits with ~180-200 GB to spare.
+- H=800 (~818 GB) is marginal: ~0-25 GB lands on node 1 at today's cache level. The trial's h800 run of our arm fit ~797 GB on node 0 with 24-32 GB left. More spills if the pre-boot cat re-reads the weights onto node 0, and the wrapper does that before the SGLang arms too.
+- LMCACHE_NUMA_MODE=auto overrides the wrapper for the tier: it binds the tier strictly to node 0, which needs ~818 GB there at H=800. A shortfall means reclaim, then an OOM kill.
+
+**Top risks.**
+1. HOST_GB or SSD_CAP_GB missing or using the wrong convention on the queue line: procedural, high impact.
+2. Four concurrent single cudaHostAlloc blocks of 139.70 or 186.26 GiB have never been tried on this box (the largest so far is 27.94 GiB). A failure ends the whole launcher.
+3. The default placement against the author's node-0 rule is unverified. One node-meminfo trace across a single boot would settle it, since the open question is what libcuda requests.
+4. Under --preferred=0 at H=800, a silent spill to node 1.
+5. Neither the wrapper nor auto mode is recorded in the run's files.
+6. Auto mode's strict bind risks an OOM kill if node 0 runs short.
+
+################ vllm_lmcache: vLLM 0.33.0 (TP 4) plus one LMCache 0.5.7.post1 `lmcache server` (L1 in host DRAM, L2 fs_native on /mnt/ssd). torch 2.14.0+cu130 (venv torch/version.py), driver 580.196.07 open kernel mo
+checks: 28, not confirmed 7
+  [unclear] libcuda makes raw get_mempolicy, set_mempolicy and mbind syscalls. Its save, MPOL_BIND(node), allocate, restore sequences restore the policy, so they never permanently replace an inherited one.
+      evidence: Confirmed by objdump: syscall 0xef at 0x3197d7 and 0xee at 0x31982c. Helper 0x319c40 builds a one-bit mask and calls set_mempolicy(2). At 0x1018bb9-0x1018c74 and 0x1030949-0x1030a21 the code saves the policy, binds to the node in 0x18(%r12), calls, and restores. Every call site of the get/set wrappers I found is a save/restore pair. What the report did not decode: the three mbind sites set RANGE policies, which these sequences never restore. 0x44ceb8 uses mode 5 (MPOL_PREFERRED_MANY) with mask A&~B. 0x44d0fc uses mode 1 (MPOL_PREFERRED) on one node. 0x44d497 uses mode 0 (MPOL_DEFAULT). Their routine 0x44cbe0 has four callers (0x31e432, 0x31e5f3, 0x31fe48, 0x470bb3, the last right after an ioctl). The public API that reaches it is not determined.
+  [unclear] Under the default policy, 600 GB goes entirely to node 1, and at 800 GB node 1 fills with about 3-15 GB falling back to node 0.
+      evidence: This holds only if the threads land on node 1 again, which nothing guarantees. It also assumes node 1's free memory at boot, but the 05:53 snapshot is stale: at 06:12 UTC node 0 had 21.6 GB free with 778 GB of Shmem from the running 800 GB trial, and node 1 had 781.3 GB free. The arithmetic also undercounts the per-page kernel memory (see the 3.2 GB check).
+  [unclear] Nothing overrides --preferred=0 on the L1 range.
+      evidence: In the checkout and venv nothing does (LMCache, vLLM, c10 and the launchers above). libcuda does have range mbind calls (MPOL_PREFERRED_MANY, MPOL_PREFERRED, MPOL_DEFAULT) whose callers are unknown. The five default boots cannot tell the difference: both the default local policy and a PREFERRED_MANY{0,1} range policy put pages on the faulting thread's node. Only the first wrapped boot will show it.
+  [refuted] Under --preferred=0 at H=800, 0 to about 20 GB lands on node 1, or about 140 GB if the weights are re-read into node 0.
+      evidence: The low end is too optimistic. Need: 800.0 GB + 8-12 GB of per-page kernel memory and process memory + about 10 GB for vLLM, so about 818-822 GB, against 794.6-818.6 GB usable on node 0 in the 05:33-05:53 snapshots. So a few GB up to about 28 GB spills even in the best case. The 'about 140 GB if the weights are re-read' case stands.
+  [refuted] The LMCache server's memory outside the L1 is about 3.2 GB.
+      evidence: As a constant for 600 and 800 GB. At the 160 GB close in 022202, node 1 released 161.0 GB of LRU (the L1 plus about 1 GB of process memory), 0.67 GB of slab, and 1.72 GB of other kernel memory (page tables and driver pin records). The kernel part grows with the L1. Page tables alone are 8 B per 4 KiB page: 0.31 GB at 160, 1.17 GB at 600, 1.56 GB at 800. The 60 GB close gave 0.96 + 0.28 GB. Expect about 6-9 GB at 600 and about 8-12 GB at 800, on the node of the faulting allocations. This is an estimate from two boots.
+  [refuted] The L2 is fs_native at 1800 GB with O_DIRECT, about 85,830 files at the cap.
+      evidence: O_DIRECT is confirmed: lmcache_fs .so has the immediates 0x4000 and 0x4241 (plus a non-direct 0x241 path), and fs_native_l2_adapter.py:249 and :257 tie the padding to use_odirect. But max_capacity_gb is in GiB (native_connector_l2_adapter.py:151 and :164, int(gb*1024**3)). So SSD_CAP_GB=1800 is 1,932.7 GB, and the cap holds 92,160 objects of 20 MiB. /mnt/ssd is 2,161 GB (df). No effect on the host tier.
+  [unclear] Under --membind=0, the kernel reclaims node 0 instead of spilling, with a risk of an OOM kill.
+      evidence: This is kernel MPOL_BIND behaviour, not checkout code. See missed item 6 for when the OOM would actually happen.
+--- missed:
+  * libcuda's three mbind sites set range policies that would replace an inherited --preferred=0 on the L1 range, if cudaHostRegister reached them: 0x44ceb8 sets MPOL_PREFERRED_MANY (mode 5) over a computed mask, 0x44d0fc sets MPOL_PREFERRED on one node, and 0x44d497 sets MPOL_DEFAULT. Their routine is 0x44cbe0, with four callers and no API identified. All five default boots would look the same either way, because both policies place pages on the thread's own node. So the wrapper is unproven until the first wrapped boot. Check node0 and node1 MemFree in /sys/devices/system/node/node*/meminfo right before `lmcache server` starts and again after '(100.0%)'. Also check the policy field of the L1 mapping in /proc/<lmcache pid>/numa_maps: 'prefer:0' means the inherited policy held.
+  * Kernel memory per pinned page grows with the L1. At the 160 GB close, node 1 released 1.72 GB of non-slab kernel memory plus 0.67 GB of slab on top of the LRU; page tables alone are 1.56 GB at 800. That puts the server's non-L1 memory at about 8-12 GB at 800, not 3.2 GB, and the node-0 need at 800 at about 820 GB including vLLM. Against the 795.6-819.6 GB node 0 had free in the 05:33-05:53 snapshots, some spill to node 1 is near-certain under --preferred=0, even with no weights re-read.
+  * The weights pre-read (run_baselines.sh:169) runs before every arm, SGLang arms included, and under the wrapper. It puts any weight pages that are not cached on node 0. Our arm's pool is strictly on node 0: SGLang's auto-bind is frozen/engine_tp_20261206/python/sglang/srt/utils/numa_utils.py:28-61, measured in the host trial README:75-86. At 800 GB that pool leaves node 0 room for only about 70 GB of page cache, so weight pages are evicted from node 0 while it runs. When vllm_lmcache comes next (arm order is shuffled per point, make_cell.py:147-148), the re-read can put up to 141 GB on node 0 first. Then tens of GB, up to about 140 GB, of an 800 GB L1 spills to node 1, and the amount differs from point to point. Dropping caches before launching run_baselines.sh does not help, because the cat runs inside it under the wrapper.
+  * The report's room figures are snapshots. At 06:12 UTC node 0 had 21.6 GB free and 778 GB of Shmem from the running 800 GB trial, which runs until about 4 h 40 min after its 06:01 UTC launch (README:37-38, :92). The room at vllm_lmcache's boot is set by the previous arm, its stop, and the SSD wipe (run_baselines.sh:165-169). Record node 0 and node 1 MemFree and FilePages for each point right before the LMCache server launches.
+  * Without a wrapper, the thread placement that put all five L1s on node 1 is not pinned. Cpus_allowed is 0-191, node distances are 10/20, and the launching agent process itself sits on CPU 98 (node 1). Launching from another shell could put the L1 on node 0 instead. So the default placement is uncontrolled across points, and the comparison is skewed against our arm's strict node-0 pool. This also answers the report's last open question: our arm's tier is on node 0.
+  * --membind=0 makes node 0 certain. At 800 the need is about 820 GB, plus about 6 GB of baseline, under node 0's 921.5 GB, provided nothing unreclaimable from an earlier arm remains on node 0. A leftover SGLang pool is shared anonymous memory (README:84), and with one present the result would be an OOM kill instead of a spill. A cudaHostRegister that fails under that pressure leaves a pageable chunk (lazy_memory_allocator.py:333-339), and its later faults can also OOM. During boot the L1 expansion also evicts the weights' page cache that vLLM is reading, which slows the boot; the 1800 s READY limit is still ample.
+  * SSD_CAP_GB is passed as max_capacity_gb, which LMCache reads as GiB (native_connector_l2_adapter.py:164). The L2 cap is therefore 1,932.7 GB on a 2,161 GB disk (about 1,546 GB at the 0.8 L2 watermark), not 1800 GB. This is minor and does not affect the host tier.
+--- corrected summary:
+UNIT AND KNOBS. One LMCache server holds one DRAM L1 for all four ranks, with objects keyed by kv_rank, so HOST_GB is the TOTAL. The script converts decimal HOST_GB to GiB with 2 decimals for --l1-size-gb (start_server.sh:24-26, :31-32; LM config.py:1090).
+- H=600: HOST_GB=600 gives --l1-size-gb 558.79, so 600,020,353,024 B (572,224 MiB) pinned, about 1,831,116 tokens.
+- H=800: HOST_GB=800 gives 745.06, so 800,004,767,744 B (762,944 MiB), about 2,441,420 tokens.
+- Unchanged: LMC_GPU_WORKERS=4 becomes --max-gpu-workers 4. SSD_CAP_GB=1800 is read as GiB, so 1,932.7 GB.
+- Delivery: make_cell.py:156 writes HOST_GB=160, the frozen line carries none, and the SGLang arms read HOST_GB as a per-rank --hicache-size (scripts/start_server.sh:63-64). If settings.env carries 150 or 200, vllm_lmcache's queue line must add HOST_GB=600 or 800; it wins via run_baselines.sh:195.
+- Effective size: eviction at 0.8 with ratio 0.2 means LMCache works with 0.64-0.80 of H.
+
+ALLOCATION. LazyMemoryAllocator by default:
+- One untouched, pageable torch.empty of the final size.
+- 20 GiB pinned in the constructor, before the port opens.
+- The rest pinned by a daemon thread in 64 MiB cudaHostRegister(Mapped) chunks at about 3 GiB/s: about 3 min more at 600, about 4 min at 800 (extrapolated). At 800 this runs about 1 min into the replay; harmless, since the watermark uses the committed heap.
+- No SHM (lazy mode), no NUMA branch (no NUMAMapping), and a failed pin stays in use as pageable memory.
+- Besides the L1: about 6-9 GB of per-page kernel and process memory at 600 and about 8-12 GB at 800, on the same node (estimate), plus about 10 GB for vLLM.
+
+DEFAULT PLACEMENT. No code chooses a node; pages land where the pinning threads run. All five recorded boots put the L1 on node 1, away from GPUs 0-3 (atop NUM), with the threads on node-1 CPUs (atop PRC). The cause is unknown and nothing pins it. Expect 600 entirely on node 1, and 800 on node 1 with about 10-20 GB on node 0, if the threads land on node 1 again; mirrored otherwise. Either way this breaks the node-0 rule (LOG.md:508-509), while our arm's pool is strictly on node 0.
+
+UNDER numactl --preferred=0 AROUND run_baselines.sh. The policy reaches the LMCache server and its threads, vLLM, and the weights pre-read, but nothing started by docker exec. Nothing in LMCache, vLLM, torch or the scripts overrides it. libcuda does contain range mbind calls (PREFERRED_MANY, PREFERRED, DEFAULT) whose callers are unknown, so the first wrapped boot must prove it: per-node MemFree before launch and after '(100.0%)', and the L1 mapping's policy in numa_maps.
+- If the policy holds, pages come from node 0 down to its 0.98 GB low watermark, then silently from node 1; zone_reclaim_mode=0 keeps node 0's page cache.
+- 600 (about 620 GB including vLLM) fits if node 0 has at least about 620 GB free at boot, or about 760 GB if the pre-read pulls 141 GB of weights into node 0.
+- 800 (about 820 GB) exceeds node 0's free room in every snapshot so far (795.6-819.6 GB). The spill is a few to about 28 GB in the best case, and tens of GB up to about 140 GB when evicted weights are re-read into node 0 first. That is likely right after an SGLang arm with a strict 800 GB node-0 pool, and it varies with the shuffled arm order.
+- Only --membind=0 makes node 0 certain. It forces reclaim, and risks an OOM kill only if unreclaimable memory, such as a leftover SGLang pool, sits on node 0.
+
+TOP RISKS.
+1. By default the L1 lands on node 1, an uncontrolled placement.
+2. A per-rank HOST_GB (150 or 200) reaching this arm gives it a quarter of H.
+3. At 800 under --preferred=0 the tier does not fit on node 0; it spills silently, up to about 140 GB, differently per point.
+4. The wrapper's effect is unproven because of libcuda's mbind paths.
+5. The effective L1 is 0.64-0.80 of H.
+6. Low: expansion overlaps the replay at 800, a failed pin leaves pageable chunks, and the startup fact line shows a cosmetic mismatch.

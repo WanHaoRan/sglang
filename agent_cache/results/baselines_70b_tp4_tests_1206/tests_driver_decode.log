@@ -1,0 +1,275 @@
+2026-12-08T05:31:29Z chain start; GPUs (index, bus id, memory used MiB):
+0, 00000000:DB:00.0, 0 MiB
+1, 00000000:E0:00.0, 0 MiB
+2, 00000000:E5:00.0, 0 MiB
+3, 00000000:EA:00.0, 0 MiB
+4, 00000000:EF:00.0, 0 MiB
+5, 00000000:F4:00.0, 0 MiB
+6, 00000000:F9:00.0, 0 MiB
+7, 00000000:FE:00.0, 0 MiB
+2026-12-08T05:31:29Z (1) official checks: continuum continuum_lmcache vllm_lmcache
+2026-12-08T05:31:29Z rope probes copied from the 12-06 checks: hicache.json ours.json sglang_vanilla.json tokencake.json vllm_vanilla.json 
+2026-12-08T05:31:30Z check_model.sh llama3_3_70b: continuum continuum_lmcache vllm_lmcache
+=================== continuum   2026-12-08T05:31:30Z   profile llama3_3_70b (meta-llama/Llama-3.3-70B-Instruct)
+attention:        Using Flash Attention backend on V1 engine   (want Flash Attention; version 2 by VLLM_FLASH_ATTN_VERSION, not logged)
+MoE kernel:          (want the Triton fused_moe H200 config)
+policy:          'scheduling_policy': 'continuum'   (want continuum; absent when fcfs, vLLM's default)
+LMCache:          
+--- run dir: 20261208_053130_continuum_continuum
+server http://127.0.0.1:30000, model meta-llama/Llama-3.3-70B-Instruct, backend continuum, prompt 20000 tokens, salt 18ef305e302abad2
+ok    cold       prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 4.919 s
+ok    warm       cached 19984 of 20000 (want all but one block of 64), TTFT 0.089 s against 4.919 s cold, first-token logprobs equal (largest difference 0.0342)
+ok    extend     prompt 22064, cached 20000 (want at least 19936), TTFT 0.584 s
+ok    gpu_evicted after 150,000 filler tokens (34 s): cached 0 (want 0: recomputed), TTFT 4.632 s against 4.919 s cold, first-token logprobs equal (largest difference 0.0)
+PASS: 4 of 4 checks passed
+continuum: 8000 tokens, cached 0, 5 top logprobs, best 
+
+continuum: 36000 tokens, cached 0, 5 top logprobs, best 	
+--- kernels and context in server.log:
+      4 GPU KV cache size: 100,000 tokens
+      4 Using Flash Attention backend on V1 engine
+      1 tensor_parallel_size': 4
+      1 tensor_parallel_size=4
+=================== continuum_lmcache   2026-12-08T05:33:39Z   profile llama3_3_70b (meta-llama/Llama-3.3-70B-Instruct)
+attention:        Using Flash Attention backend on V1 engine   (want Flash Attention; version 2 by VLLM_FLASH_ATTN_VERSION, not logged)
+MoE kernel:          (want the Triton fused_moe H200 config)
+policy:          'scheduling_policy': 'continuum'   (want continuum; absent when fcfs, vLLM's default)
+LMCache:          LMCache INFO:[0m Initializing LRUCachePolicy [3m(lru.py:20:lmcache.v1.storage_backe
+--- run dir: 20261208_053339_continuum_continuum_lmcache
+server http://127.0.0.1:30000, model meta-llama/Llama-3.3-70B-Instruct, backend continuum, prompt 20000 tokens, salt 18ef307f14922cac
+ok    cold       prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 4.906 s
+ok    warm       cached 19999 of 20000 (want all but one block of 256), TTFT 0.056 s against 4.906 s cold, first-token logprobs equal (largest difference 0.045)
+ok    extend     prompt 22064, cached 20000 (want at least 19744), TTFT 0.599 s
+ok    l1_cpu     after 150,000 filler tokens (35 s): cached 19999 of 20000 (want all but one block), TTFT 0.092 s against 0.056 s warm and 4.906 s cold, first-token logprobs against warm (19999 cached) equal (largest difference 0.0, tolerance 0.02)
+ok    l2_ssd     after 400,000 filler tokens (92 s): cached 19999 of 20000 (want all but one block), TTFT 10.119 s against 0.056 s warm and 4.906 s cold, first-token logprobs against warm (19999 cached) equal (largest difference 0.0, tolerance 0.02)
+PASS: 5 of 5 checks passed
+continuum_lmcache: 8000 tokens, cached 0, 5 top logprobs, best 
+
+continuum_lmcache: 36000 tokens, cached 0, 5 top logprobs, best 	
+--- kernels and context in server.log:
+      4 GPU KV cache size: 100,000 tokens
+      4 Using Flash Attention backend on V1 engine
+      1 tensor_parallel_size': 4
+      1 tensor_parallel_size=4
+=================== vllm_lmcache   2026-12-08T05:37:46Z   profile llama3_3_70b (meta-llama/Llama-3.3-70B-Instruct)
+MoE kernel:          (want TRITON unless MOE_BACKEND=auto)
+connector:       kv_connector_module_path='lmcache.integration.vllm.lmcache_mp_connector'   (want lmcache.integration.vllm.lmcache_mp_connector unless CONNECTOR=bundled)
+LMCache L1:       now total is 85888 MB / 85888 MB   (want / 85831 MB: L1 pins memory as it grows)
+LMCache L2:       Created FS native L2 adapter: /mnt/ssd/baselines/lmcache (workers=4, odirect=True
+--- run dir: 20261208_053746_vllm_lmcache
+server http://127.0.0.1:30000, model meta-llama/Llama-3.3-70B-Instruct, backend vllm, prompt 19969 tokens, salt 18ef30b9ea4bf9c5
+ok    cold       prompt 19969, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 4.966 s
+ok    warm       cached 19968 of 19969 (want all but one block of 256), TTFT 0.072 s against 4.966 s cold, first-token logprobs equal (largest difference 0.0508)
+ok    extend     prompt 22033, cached 19984 (want at least 19713), TTFT 1.050 s
+      l1_cpu: metrics moved by the checked request: {'lmcache_mp_lookup_hit_l1_tokens_total{cache_salt="",model_name="/home/wanhr/.cache/huggingface/hub/models--meta-llama--Llama-3.3-70B-Instruct/snapshots/6f6073b423013f6a7d4d9f39144961bfbfbc386b"}': 19968.0}
+ok    l1_cpu     after 150,000 filler tokens (48 s): cached 19968 of 19969 (want all but one block), TTFT 0.257 s against 0.072 s warm and 4.966 s cold, first-token logprobs against warm (19968 cached) equal (largest difference 0.0, tolerance 0.02)
+      l2_ssd: metrics moved by the checked request: {'lmcache_mp_l2_load_completed_requests_total{l2_name="fs_native"}': 1.0, 'lmcache_mp_lookup_hit_l2_tokens_total{cache_salt="",model_name="/home/wanhr/.cache/huggingface/hub/models--meta-llama--Llama-3.3-70B-Instruct/snapshots/6f6073b423013f6a7d4d9f39144961bfbfbc386b"}': 19968.0}
+ok    l2_ssd     after 400,000 filler tokens (130 s): cached 19968 of 19969 (want all but one block), TTFT 4.052 s against 0.072 s warm and 4.966 s cold, first-token logprobs against warm (19968 cached) equal (largest difference 0.0, tolerance 0.02)
+PASS: 5 of 5 checks passed
+vllm_lmcache: 8000 tokens, cached 0, 5 top logprobs, best 
+
+vllm_lmcache: 36000 tokens, cached 0, 5 top logprobs, best 	
+--- kernels and context in server.log:
+      1 GPU KV cache size: 100,000 tokens
+      4 Using AttentionBackendEnum.FLASHINFER backend
+      1 tensor_parallel_size': 4
+      1 tensor_parallel_size=4
+--- rope probes across engines (control_no_yarn: our engine without the override, if probed):
+prompt 8000 tokens: largest logprob difference over shared top tokens (top token agrees?)
+           continuum vs continuum_lmcache  0.0  same top
+           continuum vs hicache            0.0678  same top
+           continuum vs ours               0.0678  same top
+           continuum vs sglang_vanilla     0.0678  same top
+           continuum vs tokencake          0.0475  same top
+           continuum vs vllm_lmcache       0.0405  same top
+           continuum vs vllm_vanilla       0.0787  same top
+   continuum_lmcache vs hicache            0.0678  same top
+   continuum_lmcache vs ours               0.0678  same top
+   continuum_lmcache vs sglang_vanilla     0.0678  same top
+   continuum_lmcache vs tokencake          0.0475  same top
+   continuum_lmcache vs vllm_lmcache       0.0405  same top
+   continuum_lmcache vs vllm_vanilla       0.0787  same top
+             hicache vs ours               0.0  same top
+             hicache vs sglang_vanilla     0.0  same top
+             hicache vs tokencake          0.0422  same top
+             hicache vs vllm_lmcache       0.0352  same top
+             hicache vs vllm_vanilla       0.0422  same top
+                ours vs sglang_vanilla     0.0  same top
+                ours vs tokencake          0.0422  same top
+                ours vs vllm_lmcache       0.0352  same top
+                ours vs vllm_vanilla       0.0422  same top
+      sglang_vanilla vs tokencake          0.0422  same top
+      sglang_vanilla vs vllm_lmcache       0.0352  same top
+      sglang_vanilla vs vllm_vanilla       0.0422  same top
+           tokencake vs vllm_lmcache       0.0226  same top
+           tokencake vs vllm_vanilla       0.0312  same top
+        vllm_lmcache vs vllm_vanilla       0.0382  same top
+prompt 36000 tokens: largest logprob difference over shared top tokens (top token agrees?)
+           continuum vs continuum_lmcache  0.0  same top
+           continuum vs hicache            0.0248  same top
+           continuum vs ours               0.0248  same top
+           continuum vs sglang_vanilla     0.0248  same top
+           continuum vs tokencake          0.0475  same top
+           continuum vs vllm_lmcache       0.0398  same top
+           continuum vs vllm_vanilla       0.0452  same top
+   continuum_lmcache vs hicache            0.0248  same top
+   continuum_lmcache vs ours               0.0248  same top
+   continuum_lmcache vs sglang_vanilla     0.0248  same top
+   continuum_lmcache vs tokencake          0.0475  same top
+   continuum_lmcache vs vllm_lmcache       0.0398  same top
+   continuum_lmcache vs vllm_vanilla       0.0452  same top
+             hicache vs ours               0.0  same top
+             hicache vs sglang_vanilla     0.0  same top
+             hicache vs tokencake          0.0411  same top
+             hicache vs vllm_lmcache       0.0462  same top
+             hicache vs vllm_vanilla       0.0516  same top
+                ours vs sglang_vanilla     0.0  same top
+                ours vs tokencake          0.0411  same top
+                ours vs vllm_lmcache       0.0462  same top
+                ours vs vllm_vanilla       0.0516  same top
+      sglang_vanilla vs tokencake          0.0411  same top
+      sglang_vanilla vs vllm_lmcache       0.0462  same top
+      sglang_vanilla vs vllm_vanilla       0.0516  same top
+           tokencake vs vllm_lmcache       0.0561  same top
+           tokencake vs vllm_vanilla       0.0615  same top
+        vllm_lmcache vs vllm_vanilla       0.0258  same top
+largest difference between engines: 0.0787
+2026-12-08T05:42:45Z ALL CHECKS ENDED
+2026-12-08T05:42:45Z (1) official checks end; summary lines:
+continuum: PASS (check and probe; run 20261208_053130_continuum_continuum)
+continuum_lmcache: PASS (check and probe; run 20261208_053339_continuum_continuum_lmcache)
+vllm_lmcache: PASS (check and probe; run 20261208_053746_vllm_lmcache)
+2026-12-08T05:42:45Z (2) decode level at the sweep's pool
+2026-12-08T05:42:45Z decode FLASH_ATTN2: boot (plain continuum, POLICY=continuum, GPU_KV_TOKENS=615808, CTX=131072)
+READY after 72s
+versions:         vllm=0.10.2+precompiled lmcache=0.3.6 transformers=4.56.1 
+GPU KV cache:     GPU KV cache size: 615,808 tokens   (want 615808 tokens)
+attention:        Using Flash Attention backend on V1 engine   (want Flash Attention; version 2 by VLLM_FLASH_ATTN_VERSION, not logged)
+MoE kernel:          (want the Triton fused_moe H200 config)
+policy:          'scheduling_policy': 'continuum'   (want continuum; absent when fcfs, vLLM's default)
+LMCache:          
+2026-12-08T05:43:57Z decode FLASH_ATTN2: run results/20261208_054245_continuum_continuum; client
+05:44:13Z FLASH_ATTN2 2x8000 (warm-up): step 33.9 ms (590 tokens in 10 s, 2/2 streams), gap median 33.91 ms, p90 34.28, max 39.06; TTFT 1.853-3.566 s; ended early 0; idle after 1.0 s
+05:44:30Z FLASH_ATTN2 48x512 (warm-up): step 52.91 ms (9072 tokens in 10 s, 48/48 streams), gap median 53.1 ms, p90 53.52, max 56.09; TTFT 0.149-5.202 s; ended early 0; idle after 1.0 s
+05:44:47Z FLASH_ATTN2 1x20000: step 32.68 ms (306 tokens in 10 s, 1/1 streams), gap median 32.68 ms, p90 33.01, max 34.47; TTFT 4.645-4.645 s; ended early 0; idle after 1.0 s
+05:45:37Z FLASH_ATTN2 8x20000: step 43.48 ms (1840 tokens in 10 s, 8/8 streams), gap median 43.31 ms, p90 43.53, max 46.36; TTFT 5.628-37.35 s; ended early 0; idle after 1.0 s
+05:47:43Z FLASH_ATTN2 24x20000: step 65.79 ms (3648 tokens in 10 s, 24/24 streams), gap median 65.88 ms, p90 66.17, max 66.78; TTFT 5.651-113.755 s; ended early 0; idle after 1.0 s
+05:49:44Z FLASH_ATTN2 48x10000: step 78.12 ms (6144 tokens in 10 s, 48/48 streams), gap median 78.33 ms, p90 78.95, max 83.81; TTFT 3.597-108.741 s; ended early 0; idle after 1.0 s
+05:52:01Z FLASH_ATTN2 8x56000: step 59.17 ms (1352 tokens in 10 s, 8/8 streams), gap median 59.4 ms, p90 59.7, max 60.97; TTFT 15.564-124.725 s; ended early 0; idle after 1.0 s
+2026-12-08T05:52:01Z decode FLASH_ATTN2: client rc 0
+  server's own throughput lines while decoding (vLLM logs every 10 s):
+    Avg generation throughput: 30.7 tokens/s, Running: 2 reqs, Waiting: 0 reqs
+    Avg generation throughput: 35.7 tokens/s, Running: 17 reqs, Waiting: 31 reqs
+    Avg generation throughput: 732.7 tokens/s, Running: 48 reqs, Waiting: 0 reqs
+    Avg generation throughput: 296.2 tokens/s, Running: 1 reqs, Waiting: 0 reqs
+    Avg generation throughput: 30.6 tokens/s, Running: 1 reqs, Waiting: 0 reqs
+    Avg generation throughput: 0.7 tokens/s, Running: 2 reqs, Waiting: 6 reqs
+    Avg generation throughput: 1.2 tokens/s, Running: 4 reqs, Waiting: 4 reqs
+    Avg generation throughput: 2.8 tokens/s, Running: 7 reqs, Waiting: 1 reqs
+    Avg generation throughput: 29.8 tokens/s, Running: 8 reqs, Waiting: 0 reqs
+    Avg generation throughput: 0.2 tokens/s, Running: 2 reqs, Waiting: 22 reqs
+    Avg generation throughput: 1.6 tokens/s, Running: 5 reqs, Waiting: 19 reqs
+    Avg generation throughput: 2.4 tokens/s, Running: 7 reqs, Waiting: 17 reqs
+    Avg generation throughput: 3.4 tokens/s, Running: 9 reqs, Waiting: 15 reqs
+    Avg generation throughput: 4.5 tokens/s, Running: 11 reqs, Waiting: 13 reqs
+    Avg generation throughput: 5.5 tokens/s, Running: 13 reqs, Waiting: 11 reqs
+    Avg generation throughput: 7.9 tokens/s, Running: 15 reqs, Waiting: 9 reqs
+    Avg generation throughput: 7.7 tokens/s, Running: 17 reqs, Waiting: 7 reqs
+    Avg generation throughput: 8.8 tokens/s, Running: 19 reqs, Waiting: 5 reqs
+    Avg generation throughput: 9.8 tokens/s, Running: 21 reqs, Waiting: 3 reqs
+    Avg generation throughput: 10.8 tokens/s, Running: 23 reqs, Waiting: 1 reqs
+    Avg generation throughput: 201.4 tokens/s, Running: 24 reqs, Waiting: 0 reqs
+    Avg generation throughput: 213.6 tokens/s, Running: 1 reqs, Waiting: 0 reqs
+    Avg generation throughput: 1.9 tokens/s, Running: 6 reqs, Waiting: 42 reqs
+    Avg generation throughput: 3.9 tokens/s, Running: 10 reqs, Waiting: 38 reqs
+    Avg generation throughput: 7.3 tokens/s, Running: 15 reqs, Waiting: 33 reqs
+    Avg generation throughput: 8.4 tokens/s, Running: 19 reqs, Waiting: 29 reqs
+    Avg generation throughput: 12.7 tokens/s, Running: 24 reqs, Waiting: 24 reqs
+    Avg generation throughput: 12.8 tokens/s, Running: 28 reqs, Waiting: 20 reqs
+    Avg generation throughput: 14.9 tokens/s, Running: 32 reqs, Waiting: 16 reqs
+    Avg generation throughput: 20.5 tokens/s, Running: 37 reqs, Waiting: 11 reqs
+    Avg generation throughput: 19.4 tokens/s, Running: 41 reqs, Waiting: 7 reqs
+    Avg generation throughput: 21.4 tokens/s, Running: 45 reqs, Waiting: 3 reqs
+    Avg generation throughput: 282.6 tokens/s, Running: 48 reqs, Waiting: 0 reqs
+    Avg generation throughput: 422.4 tokens/s, Running: 1 reqs, Waiting: 0 reqs
+    Avg generation throughput: 0.0 tokens/s, Running: 1 reqs, Waiting: 7 reqs
+    Avg generation throughput: 0.4 tokens/s, Running: 2 reqs, Waiting: 6 reqs
+    Avg generation throughput: 0.5 tokens/s, Running: 3 reqs, Waiting: 5 reqs
+    Avg generation throughput: 0.8 tokens/s, Running: 3 reqs, Waiting: 5 reqs
+    Avg generation throughput: 1.3 tokens/s, Running: 4 reqs, Waiting: 4 reqs
+    Avg generation throughput: 1.2 tokens/s, Running: 4 reqs, Waiting: 4 reqs
+    Avg generation throughput: 2.0 tokens/s, Running: 5 reqs, Waiting: 3 reqs
+    Avg generation throughput: 1.8 tokens/s, Running: 6 reqs, Waiting: 2 reqs
+    Avg generation throughput: 2.0 tokens/s, Running: 6 reqs, Waiting: 2 reqs
+    Avg generation throughput: 2.9 tokens/s, Running: 7 reqs, Waiting: 1 reqs
+    Avg generation throughput: 2.6 tokens/s, Running: 8 reqs, Waiting: 0 reqs
+    Avg generation throughput: 2.8 tokens/s, Running: 8 reqs, Waiting: 0 reqs
+    Avg generation throughput: 99.1 tokens/s, Running: 8 reqs, Waiting: 0 reqs
+  kernels and graphs in server.log:
+          4 Using Flash Attention backend on V1 engine
+2026-12-08T05:52:07Z decode FLASHINFER: boot (plain continuum, POLICY=continuum, GPU_KV_TOKENS=615808, CTX=131072)
+READY after 66s
+versions:         vllm=0.10.2+precompiled lmcache=0.3.6 transformers=4.56.1 
+GPU KV cache:     GPU KV cache size: 615,808 tokens   (want 615808 tokens)
+attention:        Using FlashInfer backend on V1 engine   (want FlashInfer)
+MoE kernel:          (want the Triton fused_moe H200 config)
+policy:          'scheduling_policy': 'continuum'   (want continuum; absent when fcfs, vLLM's default)
+LMCache:          
+2026-12-08T05:53:12Z decode FLASHINFER: run results/20261208_055207_continuum_continuum; client
+05:53:28Z FLASHINFER 2x8000 (warm-up): step 31.55 ms (634 tokens in 10 s, 2/2 streams), gap median 31.57 ms, p90 31.81, max 36.64; TTFT 1.819-3.529 s; ended early 0; idle after 1.0 s
+05:53:46Z FLASHINFER 48x512 (warm-up): step 51.28 ms (9360 tokens in 10 s, 48/48 streams), gap median 51.35 ms, p90 51.78, max 61.38; TTFT 0.151-5.224 s; ended early 0; idle after 1.0 s
+05:54:03Z FLASHINFER 1x20000: step 31.35 ms (319 tokens in 10 s, 1/1 streams), gap median 31.42 ms, p90 31.77, max 40.99; TTFT 4.633-4.633 s; ended early 0; idle after 1.0 s
+05:54:52Z FLASHINFER 8x20000: step 41.67 ms (1920 tokens in 10 s, 8/8 streams), gap median 41.82 ms, p90 42.1, max 45.07; TTFT 5.582-36.792 s; ended early 0; idle after 1.0 s
+05:56:55Z FLASHINFER 24x20000: step 63.69 ms (3768 tokens in 10 s, 24/24 streams), gap median 63.87 ms, p90 64.18, max 64.85; TTFT 5.599-110.921 s; ended early 0; idle after 1.0 s
+05:58:54Z FLASHINFER 48x10000: step 76.34 ms (6288 tokens in 10 s, 48/48 streams), gap median 75.96 ms, p90 76.34, max 86.31; TTFT 3.582-106.463 s; ended early 0; idle after 1.0 s
+06:01:05Z FLASHINFER 8x56000: step 57.14 ms (1400 tokens in 10 s, 8/8 streams), gap median 57.25 ms, p90 57.56, max 58.44; TTFT 15.08-118.86 s; ended early 0; idle after 1.0 s
+2026-12-08T06:01:05Z decode FLASHINFER: client rc 0
+  server's own throughput lines while decoding (vLLM logs every 10 s):
+    Avg generation throughput: 37.2 tokens/s, Running: 2 reqs, Waiting: 0 reqs
+    Avg generation throughput: 37.7 tokens/s, Running: 33 reqs, Waiting: 15 reqs
+    Avg generation throughput: 806.3 tokens/s, Running: 48 reqs, Waiting: 0 reqs
+    Avg generation throughput: 255.0 tokens/s, Running: 1 reqs, Waiting: 0 reqs
+    Avg generation throughput: 0.4 tokens/s, Running: 3 reqs, Waiting: 5 reqs
+    Avg generation throughput: 1.4 tokens/s, Running: 5 reqs, Waiting: 3 reqs
+    Avg generation throughput: 2.4 tokens/s, Running: 7 reqs, Waiting: 1 reqs
+    Avg generation throughput: 53.0 tokens/s, Running: 8 reqs, Waiting: 0 reqs
+    Avg generation throughput: 0.4 tokens/s, Running: 3 reqs, Waiting: 21 reqs
+    Avg generation throughput: 1.4 tokens/s, Running: 5 reqs, Waiting: 19 reqs
+    Avg generation throughput: 3.0 tokens/s, Running: 7 reqs, Waiting: 17 reqs
+    Avg generation throughput: 3.6 tokens/s, Running: 9 reqs, Waiting: 15 reqs
+    Avg generation throughput: 4.7 tokens/s, Running: 11 reqs, Waiting: 13 reqs
+    Avg generation throughput: 5.7 tokens/s, Running: 13 reqs, Waiting: 11 reqs
+    Avg generation throughput: 8.2 tokens/s, Running: 16 reqs, Waiting: 8 reqs
+    Avg generation throughput: 7.9 tokens/s, Running: 18 reqs, Waiting: 6 reqs
+    Avg generation throughput: 9.0 tokens/s, Running: 20 reqs, Waiting: 4 reqs
+    Avg generation throughput: 12.1 tokens/s, Running: 22 reqs, Waiting: 2 reqs
+    Avg generation throughput: 11.2 tokens/s, Running: 24 reqs, Waiting: 0 reqs
+    Avg generation throughput: 352.8 tokens/s, Running: 24 reqs, Waiting: 0 reqs
+    Avg generation throughput: 72.3 tokens/s, Running: 3 reqs, Waiting: 45 reqs
+    Avg generation throughput: 2.9 tokens/s, Running: 8 reqs, Waiting: 40 reqs
+    Avg generation throughput: 5.9 tokens/s, Running: 13 reqs, Waiting: 35 reqs
+    Avg generation throughput: 7.1 tokens/s, Running: 17 reqs, Waiting: 31 reqs
+    Avg generation throughput: 11.3 tokens/s, Running: 22 reqs, Waiting: 26 reqs
+    Avg generation throughput: 11.6 tokens/s, Running: 26 reqs, Waiting: 22 reqs
+    Avg generation throughput: 16.6 tokens/s, Running: 31 reqs, Waiting: 17 reqs
+    Avg generation throughput: 16.1 tokens/s, Running: 35 reqs, Waiting: 13 reqs
+    Avg generation throughput: 22.0 tokens/s, Running: 40 reqs, Waiting: 8 reqs
+    Avg generation throughput: 20.6 tokens/s, Running: 44 reqs, Waiting: 4 reqs
+    Avg generation throughput: 61.0 tokens/s, Running: 48 reqs, Waiting: 0 reqs
+    Avg generation throughput: 633.4 tokens/s, Running: 48 reqs, Waiting: 0 reqs
+    Avg generation throughput: 43.2 tokens/s, Running: 1 reqs, Waiting: 7 reqs
+    Avg generation throughput: 0.2 tokens/s, Running: 2 reqs, Waiting: 6 reqs
+    Avg generation throughput: 0.5 tokens/s, Running: 2 reqs, Waiting: 6 reqs
+    Avg generation throughput: 0.8 tokens/s, Running: 3 reqs, Waiting: 5 reqs
+    Avg generation throughput: 1.2 tokens/s, Running: 4 reqs, Waiting: 4 reqs
+    Avg generation throughput: 1.2 tokens/s, Running: 4 reqs, Waiting: 4 reqs
+    Avg generation throughput: 1.9 tokens/s, Running: 5 reqs, Waiting: 3 reqs
+    Avg generation throughput: 2.2 tokens/s, Running: 6 reqs, Waiting: 2 reqs
+    Avg generation throughput: 2.0 tokens/s, Running: 6 reqs, Waiting: 2 reqs
+    Avg generation throughput: 2.9 tokens/s, Running: 7 reqs, Waiting: 1 reqs
+    Avg generation throughput: 3.3 tokens/s, Running: 8 reqs, Waiting: 0 reqs
+    Avg generation throughput: 2.8 tokens/s, Running: 8 reqs, Waiting: 0 reqs
+    Avg generation throughput: 131.2 tokens/s, Running: 8 reqs, Waiting: 0 reqs
+  kernels and graphs in server.log:
+          4 Using FlashInfer backend on V1 engine
+2026-12-08T06:01:10Z chain end

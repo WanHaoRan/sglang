@@ -189,6 +189,10 @@ class NextUseStrategy(EvictionStrategy):
         self._clock = clock
         self.registry = NextUseRegistry()
 
+    def use_clock(self, clock: Callable[[], float]) -> None:
+        """Rank by this clock (perf_counter seconds), as the cache's other decisions do."""
+        self._clock = clock
+
     def get_priority(self, node: TreeNode) -> tuple[int, float]:
         known, next_use = self.registry.lookup(node.id)
         if not known:
@@ -263,6 +267,10 @@ class ReturnChanceStrategy(EvictionStrategy):
         # Node id -> the registered tail whose session the node belongs to. Bounded
         # like the registry, oldest first.
         self._tail_of: OrderedDict[int, int] = OrderedDict()
+
+    def use_clock(self, clock: Callable[[], float]) -> None:
+        """Rank by this clock (perf_counter seconds), as the cache's other decisions do."""
+        self._clock = clock
 
     def _session_registration(
         self, node: TreeNode, *, adopt: bool = True

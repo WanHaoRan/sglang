@@ -59,6 +59,8 @@ from sglang.test.test_utils import CustomTestCase
 PAGE = 2
 HOST_POOL_TOKENS = 1000
 LOGGER = "sglang.srt.mem_cache.unified_radix_cache"
+# The time module the cache's decision clock reads.
+CLOCK_TIME = "sglang.srt.mem_cache.decision_clock.time"
 
 
 class _HostPool:
@@ -649,7 +651,7 @@ class TestReadLine(CustomTestCase):
             clock.perf_counter.return_value = 200.0 + landed_after
             return operation
 
-        with patch(f"{LOGGER}.time") as clock:
+        with patch(f"{LOGGER}.time") as clock, patch(CLOCK_TIME, clock):
             for turn in range(LAG_MIN_SAMPLES - 1):
                 cache._handle_prefetch_result(
                     read(f"r{turn}", clock, landed_after=0.05)

@@ -1,0 +1,23 @@
+=================== vllm_lmcache   2026-12-06T06:31:30Z   profile llama3_3_70b (meta-llama/Llama-3.3-70B-Instruct)
+MoE kernel:          (want TRITON unless MOE_BACKEND=auto)
+connector:       kv_connector_module_path='lmcache.integration.vllm.lmcache_mp_connector'   (want lmcache.integration.vllm.lmcache_mp_connector unless CONNECTOR=bundled)
+LMCache L1:       now total is 57280 MB / 57280 MB   (want / 57221 MB: L1 pins memory as it grows)
+LMCache L2:       Created FS native L2 adapter: /mnt/ssd/baselines/lmcache (workers=4, odirect=True
+--- run dir: 20261206_063130_vllm_lmcache
+server http://127.0.0.1:30000, model meta-llama/Llama-3.3-70B-Instruct, backend vllm, prompt 20000 tokens, salt 18ee9696f3783ea1
+ok    cold       prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 5.003 s
+ok    warm       cached 19984 of 20000 (want all but one block of 256), TTFT 0.078 s against 5.003 s cold, first-token logprobs equal (largest difference 0.0117)
+ok    extend     prompt 22064, cached 20000 (want at least 19744), TTFT 1.853 s
+      l1_cpu: metrics moved by the checked request: {'lmcache_mp_l2_load_completed_requests_total{l2_name="fs_native"}': 1.0, 'lmcache_mp_lookup_hit_l2_tokens_total{cache_salt="",model_name="/home/wanhr/.cache/huggingface/hub/models--meta-llama--Llama-3.3-70B-Instruct/snapshots/6f6073b423013f6a7d4d9f39144961bfbfbc386b"}': 19968.0}
+ok    l1_cpu     after 150,000 filler tokens (46 s): cached 19968 of 20000 (want all but one block), TTFT 4.687 s against 0.078 s warm and 5.003 s cold, first-token logprobs against warm (19984 cached) equal (largest difference 0.0368, tolerance 0.25)
+      l2_ssd: metrics moved by the checked request: {'lmcache_mp_l2_load_completed_requests_total{l2_name="fs_native"}': 1.0, 'lmcache_mp_lookup_hit_l2_tokens_total{cache_salt="",model_name="/home/wanhr/.cache/huggingface/hub/models--meta-llama--Llama-3.3-70B-Instruct/snapshots/6f6073b423013f6a7d4d9f39144961bfbfbc386b"}': 19968.0}
+ok    l2_ssd     after 400,000 filler tokens (121 s): cached 19968 of 20000 (want all but one block), TTFT 4.895 s against 0.078 s warm and 5.003 s cold, first-token logprobs against l1_cpu (19968 cached) equal (largest difference 0.0, tolerance 0.02)
+PASS: 5 of 5 checks passed
+vllm_lmcache: 8000 tokens, cached 0, 5 top logprobs, best 
+
+vllm_lmcache: 36000 tokens, cached 0, 5 top logprobs, best 	
+--- kernels and context in server.log:
+      1 GPU KV cache size: 100,000 tokens
+      4 Using AttentionBackendEnum.FLASHINFER backend
+      1 tensor_parallel_size': 4
+      1 tensor_parallel_size=4

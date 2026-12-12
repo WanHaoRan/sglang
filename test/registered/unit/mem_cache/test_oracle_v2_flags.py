@@ -46,7 +46,8 @@ class TestOracleV2Flags(CustomTestCase):
         handle_cache_compatibility(args)
 
     def test_deadline_order_prerequisites(self):
-        """The parked reads land in the resident host tier on one rank."""
+        """The parked reads land in the resident host tier, dispatched on a clock the
+        TP ranks agree on; PP stages and DP attention groups agree none."""
         cases = [
             (
                 dict(enable_hierarchical_cache=True, hicache_storage_read_order="deadline"),
@@ -60,19 +61,34 @@ class TestOracleV2Flags(CustomTestCase):
                 ),
                 "--hicache-host-memory-mode",
             ),
-            (dict(**THREE_TIER, hicache_storage_read_order="deadline", tp_size=2), "TP = PP = 1"),
+            (
+                dict(**THREE_TIER, hicache_storage_read_order="deadline", pp_size=2),
+                "PP = 1 without DP attention",
+            ),
+            (
+                dict(
+                    **THREE_TIER,
+                    hicache_storage_read_order="deadline",
+                    tp_size=2,
+                    enable_dp_attention=True,
+                ),
+                "PP = 1 without DP attention",
+            ),
         ]
         for overrides, message in cases:
-            with self.subTest(message=message):
+            with self.subTest(message=message, overrides=overrides):
                 with self.assertRaisesRegex(ValueError, re.escape(message)):
                     handle_hicache(make_args(**overrides))
-        handle_hicache(
-            make_args(
-                **THREE_TIER,
-                hicache_storage_read_order="deadline",
-                hicache_storage_prefetch_pin_fraction=0.3,
-            )
-        )
+        for tp_size in (1, 4):
+            with self.subTest(tp_size=tp_size):
+                handle_hicache(
+                    make_args(
+                        **THREE_TIER,
+                        hicache_storage_read_order="deadline",
+                        hicache_storage_prefetch_pin_fraction=0.3,
+                        tp_size=tp_size,
+                    )
+                )
 
     def test_pin_and_window_bounds(self):
         cases = [

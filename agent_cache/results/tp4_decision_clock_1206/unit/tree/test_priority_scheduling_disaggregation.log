@@ -1,0 +1,65 @@
+..........................                                     [100%]
+=================================== FAILURES ===================================
+_ TestDisaggregationPriorityQueueing.test_full_queue_releases_only_the_rejected_request (incoming_priority=2) _
+
+self = <test_priority_scheduling_disaggregation.TestDisaggregationPriorityQueueing testMethod=test_full_queue_releases_only_the_rejected_request>
+
+    def test_full_queue_releases_only_the_rejected_request(self):
+        for priority in (0, 2):
+            with self.subTest(incoming_priority=priority):
+                scheduler = self._new_scheduler(DisaggregationMode.NULL)
+                del scheduler._abort_on_queued_limit  # Exercise the real queue check.
+                scheduler.max_queued_requests = 1
+                scheduler.enable_hicache_storage = True
+                scheduler.tree_cache = MagicMock(spec=["finish"])
+                scheduler.beam_coordinator = MagicMock()
+                queued = self._new_req(priority=1)
+                queued.rid = "queued"
+                scheduler.waiting_queue = [queued]
+                incoming = self._new_req(priority=priority)
+    
+                with patch(
+                    "sglang.srt.managers.scheduler.get_serving",
+                    return_value=SimpleNamespace(weight_version="v0"),
+                ):
+>                   scheduler._add_request_to_queue(incoming)
+
+test/registered/unit/managers/test_priority_scheduling_disaggregation.py:159: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <sglang.srt.managers.scheduler.Scheduler object at 0x738e5ed9f800>
+req = <MagicMock id='127055313996496'>, is_retracted = False
+
+    def _add_request_to_queue(self, req: Req, is_retracted: bool = False):
+        if not self._set_or_validate_priority(req):
+            self._release_aborted_request(req)
+            return
+        if is_retracted:
+            req.storage_prefetch_retry_attempts = 0
+            req.storage_prefetch_last_match_len = None
+            req.staged_prefetch_plan = None
+        if self.disaggregation_mode == DisaggregationMode.NULL:
+            if self._abort_on_queued_limit(req):
+                self._release_aborted_request(req)
+                return
+            self._prefetch_kvcache(req)
+            self.waiting_queue.append(req)
+>           req.time_stats.set_wait_queue_entry_time(self.decision_clock.perf())
+                                                     ^^^^^^^^^^^^^^^^^^^
+E           AttributeError: 'Scheduler' object has no attribute 'decision_clock'. Did you mean: 'init_decision_clock'?
+
+python/sglang/srt/managers/scheduler.py:3400: AttributeError
+=============================== warnings summary ===============================
+../../opt/sglang/lib/python3.12/site-packages/_pytest/config/__init__.py:1464
+  /opt/sglang/lib/python3.12/site-packages/_pytest/config/__init__.py:1464: PytestConfigWarning: Unknown config option: asyncio_mode
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+../../opt/sglang/lib/python3.12/site-packages/torch/jit/_script.py:365: 14 warnings
+  /opt/sglang/lib/python3.12/site-packages/torch/jit/_script.py:365: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SUBFAILED(incoming_priority=2) test/registered/unit/managers/test_priority_scheduling_disaggregation.py::TestDisaggregationPriorityQueueing::test_full_queue_releases_only_the_rejected_request
+1 failed, 26 passed, 15 warnings, 9 subtests passed in 12.18s

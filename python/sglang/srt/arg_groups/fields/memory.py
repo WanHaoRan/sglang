@@ -369,7 +369,7 @@ class Memory(msgspec.Struct):
                 "--hicache-storage-read-window-pages are in flight. With "
                 "--hicache-storage-next-turn-prefetch on the paced storage miss "
                 "retries are disabled. Experimental; needs --hicache-host-memory-mode "
-                "cache, a storage backend and TP = PP = 1."
+                "cache, a storage backend, PP = 1 and no DP attention."
             ),
             choices=["fifo", "deadline"],
         ),

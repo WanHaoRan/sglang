@@ -1,0 +1,66 @@
+2026-12-08T02:29:34Z lmc120h: continuum_lmcache as lmc120, with PYTHONHASHSEED=0
+versions:         vllm=0.10.2+precompiled lmcache=0.3.6 transformers=4.56.1 
+GPU KV cache:     GPU KV cache size: 100,000 tokens   (want 100000 tokens)
+attention:        Using FlashInfer backend on V1 engine   (want FlashInfer)
+MoE kernel:          (want the Triton fused_moe H200 config)
+policy:          'scheduling_policy': 'continuum'   (want continuum; absent when fcfs, vLLM's default)
+LMCache:          LMCache INFO:[0m Initializing LRUCachePolicy [3m(lru.py:20:lmcache.v1.storage_backe
+server http://127.0.0.1:30000, model meta-llama/Llama-3.3-70B-Instruct, backend continuum, prompt 20000 tokens, salt 18ef26739d01e7cb
+ok    cold       prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 4.882 s
+FAIL  warm       cached 19999 of 20000 (want all but one block of 256), TTFT 0.052 s against 4.882 s cold, first-token logprobs DIFFER (largest difference 0.4375)
+ok    extend     prompt 22064, cached 20000 (want at least 19744), TTFT 0.609 s
+FAIL  l1_cpu     after 150,000 filler tokens (34 s): cached 19999 of 20000 (want all but one block), TTFT 0.090 s against 0.052 s warm and 4.882 s cold, first-token logprobs against warm (19999 cached) DIFFER (largest difference 0.7578, tolerance 0.02)
+FAIL  l2_ssd     after 400,000 filler tokens (92 s): cached 19999 of 20000 (want all but one block), TTFT 20.918 s against 0.052 s warm and 4.882 s cold, first-token logprobs against warm (19999 cached) DIFFER (largest difference 0.711, tolerance 0.02)
+FAIL: 2 of 5 checks passed
+stopped: 20261208_022934_continuum_continuum_lmcache (pid 48208); port 30000 free; GPU used 0 MiB
+2026-12-08T02:33:42Z lmc120h: rc 1
+        4 KV cache layout to HND
+       16 use_layerwise': False
+  LMCache hits of the check's 20,000-token lookups: 0 20000 20000 20000 
+2026-12-08T02:33:42Z lmc120lwh: continuum_lmcache as lmc120, with PYTHONHASHSEED=0 LMCACHE_USE_LAYERWISE=True
+versions:         vllm=0.10.2+precompiled lmcache=0.3.6 transformers=4.56.1 
+GPU KV cache:     GPU KV cache size: 100,000 tokens   (want 100000 tokens)
+attention:        Using FlashInfer backend on V1 engine   (want FlashInfer)
+MoE kernel:          (want the Triton fused_moe H200 config)
+policy:          'scheduling_policy': 'continuum'   (want continuum; absent when fcfs, vLLM's default)
+LMCache:          LMCache INFO:[0m Initializing LRUCachePolicy [3m(lru.py:20:lmcache.v1.storage_backe
+server http://127.0.0.1:30000, model meta-llama/Llama-3.3-70B-Instruct, backend continuum, prompt 20000 tokens, salt 18ef26ada207d42d
+ok    cold       prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 4.894 s
+ok    warm       cached 19999 of 20000 (want all but one block of 256), TTFT 0.144 s against 4.894 s cold, first-token logprobs equal (largest difference 0.0258)
+ok    extend     prompt 22064, cached 20000 (want at least 19744), TTFT 2.682 s
+ok    l1_cpu     after 150,000 filler tokens (161 s): cached 19999 of 20000 (want all but one block), TTFT 0.342 s against 0.144 s warm and 4.894 s cold, first-token logprobs against warm (19999 cached) equal (largest difference 0.0, tolerance 0.02)
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/agent_cache/baselines/common/check_server.py", line 271, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/sgl-workspace/sglang/agent_cache/baselines/common/check_server.py", line 267, in main
+    return asyncio.run(main_async(ap.parse_args(argv)))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/asyncio/runners.py", line 194, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/asyncio/base_events.py", line 687, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/agent_cache/baselines/common/check_server.py", line 236, in main_async
+    failed = await chk.run()
+             ^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/agent_cache/baselines/common/check_server.py", line 179, in run
+    back = await self.send("A", prompt)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/agent_cache/baselines/common/check_server.py", line 127, in send
+    r = await ask(self.http, url=self.args.url, backend=self.backend, model=self.model, ids=ids,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/agent_cache/baselines/common/check_server.py", line 72, in ask
+    raise RuntimeError(f"stream error: {json.dumps(d['error'])[:300]}")
+RuntimeError: stream error: {"message": "EngineCore encountered an issue. See stack trace (above) for the root cause.", "type": "BadRequestError", "param": null, "code": 400}
+stopped: 20261208_023342_continuum_continuum_lmcache (pid 52871); port 30000 free; GPU used 0 MiB
+2026-12-08T03:00:16Z lmc120lwh: rc 1
+        4 KV cache layout to HND
+        6 use_layerwise': False
+       10 use_layerwise': True
+  LMCache hits of the check's 20,000-token lookups: 0 20000 20000 20000 
+2026-12-08T03:00:16Z tests end

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from http import HTTPStatus
 from typing import (
     TYPE_CHECKING,
@@ -32,6 +32,7 @@ from sglang.srt.mem_cache.common import (
     maybe_cache_unfinished_req,
     release_kv_cache,
 )
+from sglang.srt.mem_cache.decision_clock import DecisionClock
 from sglang.srt.model_executor.forward_batch_info import (
     CaptureHiddenMode,
     get_required_capture_hidden_mode,
@@ -112,6 +113,9 @@ class SchedulerBatchResultProcessor:
     output_streamer: SchedulerOutputStreamer
     beam_coordinator: BeamCoordinator
     abort_request: Callable
+    # Ticked once a result is in, so that its requests are stamped with the time the
+    # TP ranks agree on.
+    decision_clock: DecisionClock = field(default_factory=DecisionClock)
 
     def process_batch_result_prebuilt(self, batch: ScheduleBatch):
         assert self.disaggregation_mode == DisaggregationMode.DECODE
@@ -265,6 +269,7 @@ class SchedulerBatchResultProcessor:
         if self.is_generation:
             if result.copy_done is not None:
                 result.copy_done.synchronize()
+            self.decision_clock.tick()
             auxiliary_output_starts = self.snapshot_auxiliary_output_starts(
                 batch, result
             )
@@ -342,7 +347,7 @@ class SchedulerBatchResultProcessor:
                     continue
 
                 if req.inflight_middle_chunks <= 0:
-                    req.time_stats.set_prefill_finished_time()
+                    req.time_stats.set_prefill_finished_time(self.decision_clock.perf())
 
                     if sampling_mask_finish_reason is not None:
                         req.to_finish = sampling_mask_finish_reason
@@ -443,6 +448,7 @@ class SchedulerBatchResultProcessor:
         else:  # embedding or reward model
             if result.copy_done is not None:
                 result.copy_done.synchronize()
+            self.decision_clock.tick()
 
             embeddings = self._convert_embeddings(result=result)
             phs = result.pooled_hidden_states
@@ -462,7 +468,7 @@ class SchedulerBatchResultProcessor:
                 if req.return_pooled_hidden_states and phs is not None:
                     req.pooled_hidden_state = phs[i]
                 if req.inflight_middle_chunks <= 0:
-                    req.time_stats.set_prefill_finished_time()
+                    req.time_stats.set_prefill_finished_time(self.decision_clock.perf())
                     # Dummy output token for embedding models
                     req.output_ids.append(0)
                     req.update_finish_state()
@@ -925,6 +931,7 @@ class SchedulerBatchResultProcessor:
     ):
         if result.copy_done is not None:
             result.copy_done.synchronize()
+        self.decision_clock.tick()
         auxiliary_output_starts = self.snapshot_auxiliary_output_starts(batch, result)
         auxiliary_output = result.auxiliary_host_output
         if result.routed_experts_output is not None:

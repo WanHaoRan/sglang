@@ -28,6 +28,7 @@ from sglang.srt.managers.schedule_batch import (  # noqa: E402
 )
 from sglang.srt.managers.scheduler import Scheduler  # noqa: E402
 from sglang.srt.mem_cache.base_prefix_cache import CacheRequestOutcome
+from sglang.srt.mem_cache.decision_clock import DecisionClock  # noqa: E402
 from sglang.srt.mem_cache.unified_radix_cache import UnifiedRadixCache  # noqa: E402
 from sglang.srt.runtime_context import get_context, publish, reset_context  # noqa: E402
 from sglang.srt.server_args import ServerArgs
@@ -56,6 +57,7 @@ class TestDisaggregationPriorityQueueing(unittest.TestCase):
         scheduler.enable_hicache_storage = False
         scheduler.enable_unified_cache_external_linker = False
         scheduler.processed_tokens_counter = 0
+        scheduler.decision_clock = DecisionClock()
         scheduler.waiting_queue = []
         scheduler._prefetch_kvcache = MagicMock()
         scheduler.tree_cache = MagicMock()

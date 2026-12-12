@@ -54,10 +54,9 @@ class TestPrefillLoadHold(CustomTestCase):
         hold.hold(second)
         self.assertIsNone(hold.take(load_done=False, decoding=True))
 
-    def test_create_disables_the_hold_outside_one_rank_plain_serving(self):
+    def test_create_disables_the_hold_outside_one_stage_plain_serving(self):
         on = dict(
             hierarchical_cache=True,
-            tp_size=1,
             pp_size=1,
             dp_attention=False,
             disaggregation_mode=DisaggregationMode.NULL,
@@ -68,7 +67,6 @@ class TestPrefillLoadHold(CustomTestCase):
         self.assertEqual(PrefillLoadHold.create(requested_steps=8, **on).max_steps, 8)
         unsupported = dict(
             hierarchical_cache=False,
-            tp_size=2,
             pp_size=2,
             dp_attention=True,
             disaggregation_mode=DisaggregationMode.PREFILL,

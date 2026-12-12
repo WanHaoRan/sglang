@@ -2513,6 +2513,9 @@ instructions and the 70B's arrival-rate sweep):**
   (`python/sglang/srt/mem_cache/next_turn_prefetch.py:597-603`), and the load hold, the admission pass-over and the
   retention switches assume one rank. A bf16 70B fits no single 96 GB GPU. So the 70B's `unified` runs wait for an
   engine change (the hand-off's §4); the four baselines' setup does not.
+  **Update 2026-12-06:** that engine change is `frozen/engine_tp_20261206` (the TP ranks agree on the design's clock
+  and read rate, `python/sglang/srt/mem_cache/decision_clock.py`); our arm boots on it at TP 4 and passes its check
+  (`evaluations/rtx70b/LOG.md` §4; the change and its verification: `results/tp4_decision_clock_1206/README.md`).
 - **The launcher was written for one GPU.** At TP 4, SGLang's `--hicache-size` is per rank, the vLLMs'
   `--kv-cache-memory-bytes` is per GPU, and Continuum's in-process LMCache builds one engine per worker; the hand-off
   sets each (its §2 table) and carries the script changes as `evaluations/rtx70b/launcher.patch`.

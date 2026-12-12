@@ -263,9 +263,12 @@ def resolve_storage_read_order(server_args: Any):
             "--hicache-storage-read-order deadline needs --hicache-host-memory-mode "
             "cache: the parked reads are inserted into the resident host tier."
         )
-    if cfg.tp_size != 1 or cfg.pp_size != 1:
+    # The TP ranks dispatch on the clock they agree each pass (decision_clock.py);
+    # PP stages and DP attention groups agree none.
+    if cfg.pp_size != 1 or cfg.enable_dp_attention:
         raise ValueError(
-            "--hicache-storage-read-order deadline is validated for TP = PP = 1 only."
+            "--hicache-storage-read-order deadline is validated for PP = 1 without "
+            "DP attention only."
         )
     if cfg.hicache_storage_next_turn_prefetch == "on":
         # Paced miss retries are off: the prefetcher's refetch re-issues lookups

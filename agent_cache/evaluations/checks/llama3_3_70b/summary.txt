@@ -1,0 +1,134 @@
+2026-12-06T01:55:44Z check_model.sh llama3_3_70b: ours
+ours: FAIL (boot)
+--- rope probes across engines (control_no_yarn: our engine without the override, if probed):
+largest difference between engines: 0.0
+2026-12-06T01:55:44Z ALL CHECKS ENDED
+2026-12-06T01:56:40Z check_model.sh llama3_3_70b: ours
+ours: PASS (check and probe; run 20261206_015641_three_tier_wc_oracle_v2_nu_owned_custom_L1nat_H30)
+--- rope probes across engines (control_no_yarn: our engine without the override, if probed):
+prompt 8000 tokens: largest logprob difference over shared top tokens (top token agrees?)
+prompt 36000 tokens: largest logprob difference over shared top tokens (top token agrees?)
+largest difference between engines: 0.0
+2026-12-06T02:02:37Z ALL CHECKS ENDED
+2026-12-06T05:49:25Z check_model.sh llama3_3_70b: hicache vllm_lmcache continuum_lmcache
+hicache: PASS (check and probe; run 20261206_054928_three_tier_wc_custom_L1100000_H30)
+vllm_lmcache: FAIL (boot)
+continuum_lmcache: FAIL (boot)
+--- rope probes across engines (control_no_yarn: our engine without the override, if probed):
+prompt 8000 tokens: largest logprob difference over shared top tokens (top token agrees?)
+             hicache vs ours               0.0  same top
+prompt 36000 tokens: largest logprob difference over shared top tokens (top token agrees?)
+             hicache vs ours               0.0  same top
+largest difference between engines: 0.0
+2026-12-06T06:28:52Z ALL CHECKS ENDED
+2026-12-06T06:31:29Z check_model.sh llama3_3_70b: vllm_lmcache continuum_lmcache
+vllm_lmcache: PASS (check and probe; run 20261206_063130_vllm_lmcache)
+continuum_lmcache: FAIL (boot)
+--- rope probes across engines (control_no_yarn: our engine without the override, if probed):
+prompt 8000 tokens: largest logprob difference over shared top tokens (top token agrees?)
+             hicache vs ours               0.0  same top
+             hicache vs vllm_lmcache       0.0352  same top
+                ours vs vllm_lmcache       0.0352  same top
+prompt 36000 tokens: largest logprob difference over shared top tokens (top token agrees?)
+             hicache vs ours               0.0  same top
+             hicache vs vllm_lmcache       0.0462  same top
+                ours vs vllm_lmcache       0.0462  same top
+largest difference between engines: 0.0462
+2026-12-06T07:09:52Z ALL CHECKS ENDED
+2026-12-06T07:16:47Z check_model.sh llama3_3_70b: tokencake
+tokencake: PASS (check and probe; run 20261206_071647_tokencake_offload-agent)
+--- rope probes across engines (control_no_yarn: our engine without the override, if probed):
+prompt 8000 tokens: largest logprob difference over shared top tokens (top token agrees?)
+             hicache vs ours               0.0  same top
+             hicache vs tokencake          0.0422  same top
+             hicache vs vllm_lmcache       0.0352  same top
+                ours vs tokencake          0.0422  same top
+                ours vs vllm_lmcache       0.0352  same top
+           tokencake vs vllm_lmcache       0.0226  same top
+prompt 36000 tokens: largest logprob difference over shared top tokens (top token agrees?)
+             hicache vs ours               0.0  same top
+             hicache vs tokencake          0.0411  same top
+             hicache vs vllm_lmcache       0.0462  same top
+                ours vs tokencake          0.0411  same top
+                ours vs vllm_lmcache       0.0462  same top
+           tokencake vs vllm_lmcache       0.0561  same top
+largest difference between engines: 0.0561
+2026-12-06T07:21:01Z ALL CHECKS ENDED
+2026-12-06T07:22:53Z check_model.sh llama3_3_70b: continuum continuum_lmcache
+continuum: PASS (check and probe; run 20261206_072253_continuum_continuum)
+continuum_lmcache: FAIL (check rc 1, probe rc 1; run 20261206_072522_continuum_continuum_lmcache)
+--- rope probes across engines (control_no_yarn: our engine without the override, if probed):
+prompt 8000 tokens: largest logprob difference over shared top tokens (top token agrees?)
+           continuum vs hicache            0.0405  same top
+           continuum vs ours               0.0405  same top
+           continuum vs tokencake          0.0296  same top
+           continuum vs vllm_lmcache       0.0366  same top
+             hicache vs ours               0.0  same top
+             hicache vs tokencake          0.0422  same top
+             hicache vs vllm_lmcache       0.0352  same top
+                ours vs tokencake          0.0422  same top
+                ours vs vllm_lmcache       0.0352  same top
+           tokencake vs vllm_lmcache       0.0226  same top
+prompt 36000 tokens: largest logprob difference over shared top tokens (top token agrees?)
+           continuum vs hicache            0.0647  same top
+           continuum vs ours               0.0647  same top
+           continuum vs tokencake          0.0745  same top
+           continuum vs vllm_lmcache       0.0184  same top
+             hicache vs ours               0.0  same top
+             hicache vs tokencake          0.0411  same top
+             hicache vs vllm_lmcache       0.0462  same top
+                ours vs tokencake          0.0411  same top
+                ours vs vllm_lmcache       0.0462  same top
+           tokencake vs vllm_lmcache       0.0561  same top
+largest difference between engines: 0.0745
+2026-12-06T07:26:55Z ALL CHECKS ENDED
+2026-12-06T07:26:55Z check_model.sh llama3_3_70b: sglang_vanilla vllm_vanilla
+sglang_vanilla: PASS (check and probe; run 20261206_072656_hbm_lru_custom_L1100000_H160)
+vllm_vanilla: PASS (check and probe; run 20261206_072954_vllm_vanilla)
+--- rope probes across engines (control_no_yarn: our engine without the override, if probed):
+prompt 8000 tokens: largest logprob difference over shared top tokens (top token agrees?)
+           continuum vs hicache            0.0405  same top
+           continuum vs ours               0.0405  same top
+           continuum vs sglang_vanilla     0.0405  same top
+           continuum vs tokencake          0.0296  same top
+           continuum vs vllm_lmcache       0.0366  same top
+           continuum vs vllm_vanilla       0.014  same top
+             hicache vs ours               0.0  same top
+             hicache vs sglang_vanilla     0.0  same top
+             hicache vs tokencake          0.0422  same top
+             hicache vs vllm_lmcache       0.0352  same top
+             hicache vs vllm_vanilla       0.0422  same top
+                ours vs sglang_vanilla     0.0  same top
+                ours vs tokencake          0.0422  same top
+                ours vs vllm_lmcache       0.0352  same top
+                ours vs vllm_vanilla       0.0422  same top
+      sglang_vanilla vs tokencake          0.0422  same top
+      sglang_vanilla vs vllm_lmcache       0.0352  same top
+      sglang_vanilla vs vllm_vanilla       0.0422  same top
+           tokencake vs vllm_lmcache       0.0226  same top
+           tokencake vs vllm_vanilla       0.0312  same top
+        vllm_lmcache vs vllm_vanilla       0.0382  same top
+prompt 36000 tokens: largest logprob difference over shared top tokens (top token agrees?)
+           continuum vs hicache            0.0647  same top
+           continuum vs ours               0.0647  same top
+           continuum vs sglang_vanilla     0.0647  same top
+           continuum vs tokencake          0.0745  same top
+           continuum vs vllm_lmcache       0.0184  same top
+           continuum vs vllm_vanilla       0.0182  same top
+             hicache vs ours               0.0  same top
+             hicache vs sglang_vanilla     0.0  same top
+             hicache vs tokencake          0.0411  same top
+             hicache vs vllm_lmcache       0.0462  same top
+             hicache vs vllm_vanilla       0.0516  same top
+                ours vs sglang_vanilla     0.0  same top
+                ours vs tokencake          0.0411  same top
+                ours vs vllm_lmcache       0.0462  same top
+                ours vs vllm_vanilla       0.0516  same top
+      sglang_vanilla vs tokencake          0.0411  same top
+      sglang_vanilla vs vllm_lmcache       0.0462  same top
+      sglang_vanilla vs vllm_vanilla       0.0516  same top
+           tokencake vs vllm_lmcache       0.0561  same top
+           tokencake vs vllm_vanilla       0.0615  same top
+        vllm_lmcache vs vllm_vanilla       0.0258  same top
+largest difference between engines: 0.0745
+2026-12-06T07:33:57Z ALL CHECKS ENDED

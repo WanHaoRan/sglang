@@ -10,8 +10,9 @@
 #   0 = no L2), ODIRECT (true: L2 reads bypass the page cache), CHUNK (256: LMCache's chunk, its default),
 #   GPU_KV_TOKENS (668096), MAX_SEQS (64), BATCH_TOKENS (8192), CTX (262144), LMCACHE_PORT (6555),
 #   LMCACHE_HTTP_PORT (6580), CONNECTOR (lmcache | bundled, below), MEM_CAP_GB, SERVER_EXTRA, VENV (this directory's .venv, built by setup.sh),
-#   MOE_BACKEND (triton | auto: the version's own pick).
-# Kernels are pinned to the level of our SGLang arms, FlashAttention 3 and Triton fused MoE (baselines/FROZEN.md).
+#   MOE_BACKEND (triton | auto: the version's own pick), LMC_GPU_WORKERS (unset: LMCache's default, 1).
+# Kernels are pinned to the level of our SGLang arms, FlashAttention 3 and Triton fused MoE (baselines/FROZEN.md);
+# ATTN_BACKEND=FLASHINFER selects FlashInfer's FA2 template instead (common/lib.sh).
 # The L2 directory /mnt/ssd/baselines/lmcache is not wiped here; run_baselines.sh wipes it before each arm.
 # Stop with: bash agent_cache/baselines/common/stop_server.sh (vLLM first, then the LMCache server)
 set -uo pipefail
@@ -29,6 +30,9 @@ KV_BYTES=$((BL_GPU_KV_TOKENS * BL_KV_BYTES_PER_TOKEN))
 
 LMC=(server --host 127.0.0.1 --port "$LMC_PORT" --http-port "$LMC_HTTP" --chunk-size "$CHUNK"
      --l1-size-gb "$HOST_GIB" --eviction-policy LRU)
+# LMC_GPU_WORKERS (a model profile): the server's STORE and RETRIEVE threads; at the default, 1, the ranks of a TP > 1
+# model share one thread (lmcache/v1/multiprocess/config.py:45 in the venv); the server's command.txt records it
+[ -n "${LMC_GPU_WORKERS:-}" ] && LMC+=(--max-gpu-workers "$LMC_GPU_WORKERS")
 if [ "$SSD_CAP_GB" != 0 ]; then
   mkdir -p "$L2_DIR" || { echo "STOP: cannot create $L2_DIR"; exit 1; }
   # one L2 adapter on the SSD: a size cap enforced by LRU eviction, O_DIRECT so reads come from the disk
@@ -46,7 +50,7 @@ ARGS=(
   --kv-cache-memory-bytes "$KV_BYTES" --max-num-batched-tokens "${BATCH_TOKENS:-8192}" --max-num-seqs "${MAX_SEQS:-64}"
   --enable-prompt-tokens-details --generation-config vllm
   # the kernels of our SGLang arms: FlashAttention 3, Triton fused MoE (vLLM 0.33's own pick on this H200)
-  --attention-config '{"backend":"FLASH_ATTN","flash_attn_version":3}' --moe-backend "${MOE_BACKEND:-triton}"
+  --attention-config "$BL_ATTN_CONFIG" --moe-backend "${MOE_BACKEND:-triton}"
   # the lower tiers
   --kv-transfer-config "$KVT"
 )
@@ -62,7 +66,7 @@ echo "system: vllm_lmcache  model: $BL_MODEL  GPU KV: $BL_GPU_KV_TOKENS tokens  
 bl_launch_aux "$RUN" lmcache_server LMCACHE_LOG_LEVEL=INFO PATH="$VENV/bin:$PATH" VIRTUAL_ENV="$VENV" -- "$VENV/bin/lmcache" "${LMC[@]}"
 bl_wait_port "$LMC_PORT" 600 "$(awk '$2 == "lmcache_server" {print $1}' "$RUN/aux.pids")" || { bl_stop; exit 1; }
 bl_launch "$RUN" VLLM_LOGGING_LEVEL=INFO "${UPSTREAM[@]}" PATH="$VENV/bin:$PATH" VIRTUAL_ENV="$VENV" -- "$VENV/bin/vllm" "${ARGS[@]}"
-printf 'system=%s\nconnector=%s\n%s\nmodel=%s\ngpu_kv_tokens=%s\ngpu_kv_bytes=%s\nbatch_tokens=%s\nmax_seqs=%s\nhost_gb=%s (%s GiB)\nssd_cap_gb=%s\nssd_dir=%s\nodirect=%s\nchunk=%s\nattention=FLASH_ATTN fa3\nmoe_backend=%s\nmem_cap_gb=%s\nstarted_utc=%s\nserver_extra=%s\n' \
+printf 'system=%s\nconnector=%s\n%s\nmodel=%s\ngpu_kv_tokens=%s\ngpu_kv_bytes=%s\nbatch_tokens=%s\nmax_seqs=%s\nhost_gb=%s (%s GiB)\nssd_cap_gb=%s\nssd_dir=%s\nodirect=%s\nchunk=%s\nattention='"$BL_ATTN_LABEL"'\nmoe_backend=%s\nmem_cap_gb=%s\nstarted_utc=%s\nserver_extra=%s\n' \
   vllm_lmcache "${CONNECTOR:-lmcache}" "$VERSIONS" "$BL_MODEL" "$BL_GPU_KV_TOKENS" "$KV_BYTES" "${BATCH_TOKENS:-8192}" "${MAX_SEQS:-64}" \
   "$HOST_GB" "$HOST_GIB" "$SSD_CAP_GB" "$L2_DIR" "$ODIRECT" "$CHUNK" "${MOE_BACKEND:-triton}" "${MEM_CAP_GB:-none}" "$(date -u +%FT%TZ)" "${SERVER_EXTRA:-}" > "$RUN/run.txt"
 echo "launched: vLLM pid $(cat "$RUN/server.pid"), LMCache server $(cat "$RUN/aux.pids")   (watch: tail -f $RUN/server.log $RUN/lmcache_server.log)"
@@ -71,7 +75,7 @@ bl_wait_ready "$RUN" 1800 || { bl_stop; exit 1; }
 # startup facts, each labelled
 echo "versions:         $(echo "$VERSIONS" | tr '\n' ' ')"
 echo "GPU KV cache:     $(grep -aoE 'GPU KV cache size: [0-9,]+ tokens' "$RUN/server.log" | head -1)   (want $BL_GPU_KV_TOKENS tokens)"
-echo "attention:        $(grep -aoE 'Using [A-Z_]+ attention backend|Using AttentionBackendEnum[.][A-Z_]+ backend|Using FlashAttention version [0-9]' "$RUN/server.log" | sort -u | paste -sd ',' -)   (want FLASH_ATTN, version 3)"
+echo "attention:        $(grep -aoE 'Using [A-Z_]+ attention backend|Using AttentionBackendEnum[.][A-Z_]+ backend|Using FlashAttention version [0-9]' "$RUN/server.log" | sort -u | paste -sd ',' -)   (want $BL_ATTN_WANT)"
 echo "MoE kernel:       $(grep -aoE 'Using [A-Za-z ]+ Unquantized MoE backend' "$RUN/server.log" | head -1)   (want TRITON unless MOE_BACKEND=auto)"
 echo "connector:       $(grep -aoE "kv_connector_module_path='[a-z_.]+'" "$RUN/server.log" | head -1)   (want lmcache.integration.vllm.lmcache_mp_connector unless CONNECTOR=bundled)"
 echo "LMCache L1:       $(grep -aoE "now total is [0-9]+ MB / [0-9]+ MB" "$RUN/lmcache_server.log" | tail -1)   (want / $(awk -v g="$HOST_GIB" 'BEGIN { printf "%d", g * 1024 }') MB: L1 pins memory as it grows)"

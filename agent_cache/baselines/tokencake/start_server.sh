@@ -13,7 +13,8 @@
 #   to --kv-offloading-size in GiB, at most CPU_GIB_MAX: 120, below), GPU_KV_TOKENS (668096), MAX_SEQS (64), BATCH_TOKENS (8192), CTX (262144),
 #   MEM_CAP_GB, SERVER_EXTRA, VENV (this directory's .venv, built by setup.sh),
 #   MOE_BACKEND (triton | auto: vLLM 0.22's own pick, FlashInfer CUTLASS on this H200, as campaign 30 ran).
-# Kernels are pinned to the level of our SGLang arms, FlashAttention 3 and Triton fused MoE (baselines/FROZEN.md).
+# Kernels are pinned to the level of our SGLang arms, FlashAttention 3 and Triton fused MoE (baselines/FROZEN.md);
+# ATTN_BACKEND=FLASHINFER selects FlashInfer's FA2 template instead (common/lib.sh).
 # The client (baselines/common/backends.py, TokenCakeBackend) sends request ids tc-<uuid4>, the metadata in
 # vllm_xargs.tokencake and stall_started/stall_finished to /v1/tokencake/events around every wait.
 # Stop with: bash agent_cache/baselines/common/stop_server.sh
@@ -40,7 +41,7 @@ ARGS=(
   --kv-cache-memory-bytes "$KV_BYTES" --max-num-batched-tokens "${BATCH_TOKENS:-8192}" --max-num-seqs "${MAX_SEQS:-64}"
   --enable-prompt-tokens-details --generation-config vllm
   # the kernels of our SGLang arms: FlashAttention 3 (vLLM 0.22's own pick here), Triton fused MoE (not its pick)
-  --attention-config '{"backend":"FLASH_ATTN","flash_attn_version":3}' --moe-backend "${MOE_BACKEND:-triton}"
+  --attention-config "$BL_ATTN_CONFIG" --moe-backend "${MOE_BACKEND:-triton}"
 )
 case "$MODE" in
   offload-agent) ARGS+=(--additional-config '{"tokencake":{}}') ;;
@@ -61,7 +62,7 @@ VERSIONS=$("$VENV/bin/python" -c "import importlib.metadata as m; print('vllm=' 
 FORK=$(git -C "$HERE/src/TokenCake" rev-parse --short HEAD 2>/dev/null)
 echo "system: tokencake (fork $FORK)  mode: $MODE  CPU KV: $HOST_GIB GiB (HOST_GB $HOST_GB, capped at CPU_GIB_MAX $CPU_GIB_MAX GiB)  run dir: $RUN"
 bl_launch "$RUN" "${ENVV[@]}" -- "$VENV/bin/vllm" "${ARGS[@]}"
-printf 'system=tokencake\nmode=%s\nfork_commit=%s\n%s\nmodel=%s\ngpu_kv_tokens=%s\ngpu_kv_bytes=%s\nbatch_tokens=%s\nmax_seqs=%s\nhost_gb=%s (%s GiB)\nssd=none\nattention=FLASH_ATTN fa3\nmoe_backend=%s\nmem_cap_gb=%s\nstarted_utc=%s\nserver_extra=%s\n' \
+printf 'system=tokencake\nmode=%s\nfork_commit=%s\n%s\nmodel=%s\ngpu_kv_tokens=%s\ngpu_kv_bytes=%s\nbatch_tokens=%s\nmax_seqs=%s\nhost_gb=%s (%s GiB)\nssd=none\nattention='"$BL_ATTN_LABEL"'\nmoe_backend=%s\nmem_cap_gb=%s\nstarted_utc=%s\nserver_extra=%s\n' \
   "$MODE" "$FORK" "$VERSIONS" "$BL_MODEL" "$BL_GPU_KV_TOKENS" "$KV_BYTES" "${BATCH_TOKENS:-8192}" "${MAX_SEQS:-64}" \
   "$HOST_GB" "$HOST_GIB" "${MOE_BACKEND:-triton}" "${MEM_CAP_GB:-none}" "$(date -u +%FT%TZ)" "${SERVER_EXTRA:-}" > "$RUN/run.txt"
 echo "launched: pid $(cat "$RUN/server.pid")   (watch: tail -f $RUN/server.log)"
@@ -70,7 +71,7 @@ bl_wait_ready "$RUN" 1800 || { bl_stop; exit 1; }
 # startup facts, each labelled
 echo "versions:         $(echo "$VERSIONS" | tr '\n' ' ')"
 echo "GPU KV cache:     $(grep -aoE 'GPU KV cache size: [0-9,]+ tokens' "$RUN/server.log" | head -1)   (want $BL_GPU_KV_TOKENS tokens)"
-echo "attention:        $(grep -aoE 'Using [A-Z_]+ attention backend|Using AttentionBackendEnum[.][A-Z_]+ backend|Using FlashAttention version [0-9]' "$RUN/server.log" | sort -u | paste -sd ',' -)   (want FLASH_ATTN, version 3)"
+echo "attention:        $(grep -aoE 'Using [A-Z_]+ attention backend|Using AttentionBackendEnum[.][A-Z_]+ backend|Using FlashAttention version [0-9]' "$RUN/server.log" | sort -u | paste -sd ',' -)   (want $BL_ATTN_WANT)"
 echo "MoE kernel:       $(grep -aoE 'Using [A-Za-z ]+ Unquantized MoE backend' "$RUN/server.log" | head -1)   (want TRITON unless MOE_BACKEND=auto)"
 echo "TokenCake:        $(grep -aoE "additional_config': [{]'tokencake': [^}]*[}]" "$RUN/server.log" | head -1), $(grep -aoE 'TokenCakeConnector' "$RUN/server.log" | head -1)   (want {'tokencake': {} in offload-agent mode, and the connector when it offloads)"
 echo "events route:     $(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "http://127.0.0.1:$BL_PORT/v1/tokencake/events")   (want 400: the route exists and rejects an empty event)"

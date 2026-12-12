@@ -60,7 +60,8 @@ def resolve_retention_switches(
         (single_pp_rank, "PP = 1"),
     )
     marks = (track_stored, "SGLANG_HICACHE_STORAGE_TRACK_STORED")
-    # Its create() admits TP = PP = 1 only, which the two switches below rely on.
+    # Session ends come from the prefetcher, whose create() admits PP = 1 without DP
+    # attention only, its TP ranks deciding on one clock; the two switches below rely on it.
     prefetcher = (next_turn_prefetch, "--hicache-storage-next-turn-prefetch")
     skip_ended_writes = granted(
         "SGLANG_HICACHE_STORAGE_SKIP_ENDED_WRITES",

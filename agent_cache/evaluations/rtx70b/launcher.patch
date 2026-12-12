@@ -1,12 +1,13 @@
 --- a/agent_cache/baselines/common/lib.sh
 +++ b/agent_cache/baselines/common/lib.sh
-@@ -16,6 +16,17 @@
+@@ -16,6 +16,18 @@
  BL_KV_BYTES_PER_TOKEN=${KV_BYTES_PER_TOKEN:-98304}
  # The GPU KV pool our SGLang arms profile on this H200 (campaigns 28 and 29); every system gets the same bytes.
  BL_GPU_KV_TOKENS=${GPU_KV_TOKENS:-668096}
 +# ATTN_BACKEND (env, or a model profile): the attention kernel of the vLLM-family baselines. FLASH_ATTN (default) is
 +# FlashAttention 3, the frozen H200 kernel (FROZEN.md); FLASHINFER is FlashInfer's FA2 template with the TRT-LLM route
 +# off, for a platform no FA3 build runs on (the 70B's row on RTX PRO 6000, evaluations/EVAL_PLAN.md 3.7).
++# Continuum's start script reads CONTINUUM_ATTN_BACKEND first (continuum/start_server.sh).
 +BL_ATTN=${ATTN_BACKEND:-FLASH_ATTN}
 +case "$BL_ATTN" in
 +  FLASH_ATTN) BL_ATTN_CONFIG='{"backend":"FLASH_ATTN","flash_attn_version":3}'; BL_ATTN_LABEL="FLASH_ATTN fa3"
@@ -31,31 +32,67 @@
      if [ "$S" = sglang ]; then
 --- a/agent_cache/baselines/continuum/start_server.sh
 +++ b/agent_cache/baselines/continuum/start_server.sh
-@@ -38,7 +38,13 @@
+@@ -9,7 +9,8 @@
+ #   POLICY (continuum: --scheduling-policy continuum | fcfs: the fork's "Original vLLM mode", its own stock base)
+ #   LMCACHE (on | off: GPU only), HOST_GB (160: LMCache's CPU tier), SSD_CAP_GB (1800: its disk tier, LRU-evicted;
+ #   0 = no disk tier), ODIRECT (true), CHUNK (256, LMCache's default), GPU_KV_TOKENS (668096), MAX_SEQS (64),
+-#   BATCH_TOKENS (8192), CTX (262144), MEM_CAP_GB, SERVER_EXTRA, VENV (this directory's .venv, built by setup.sh).
++#   BATCH_TOKENS (8192), CTX (262144), MEM_CAP_GB, SERVER_EXTRA, VENV (this directory's .venv, built by setup.sh),
++#   CONTINUUM_ATTN_BACKEND (default: ATTN_BACKEND, common/lib.sh), CONTINUUM_CUDA_HOME, CONTINUUM_LMCACHE_ENV.
+ # Kernels are pinned to the level of our SGLang arms, FlashAttention 3 and Triton fused MoE (baselines/FROZEN.md).
+ # The client sends job_id, is_last_step and this_func_call (baselines/common/backends.py, ContinuumBackend).
+ # Continuum writes its per-job record (scheduler_timestamps) into the run dir at shutdown (RUN_OUTPUT_DIR).
+@@ -36,13 +37,39 @@
+   --scheduling-policy "$POLICY"
+ )
  ENVV=(VLLM_LOGGING_LEVEL=INFO PATH="$VENV/bin:$PATH" VIRTUAL_ENV="$VENV")
++# CONTINUUM_CUDA_HOME (a model profile): the CUDA toolkit for the fork's run-time builds where the box's own does not
++# suit vLLM 0.10.2 (the 70B row: CUDA 12.9, evaluations/rtx70b/LOG.md 3.8); command.txt records it
++if [ -n "${CONTINUUM_CUDA_HOME:-}" ]; then
++  [ -x "$CONTINUUM_CUDA_HOME/bin/nvcc" ] || { echo "STOP: no bin/nvcc under CONTINUUM_CUDA_HOME=$CONTINUUM_CUDA_HOME"; exit 1; }
++  ENVV=(VLLM_LOGGING_LEVEL=INFO PATH="$VENV/bin:$CONTINUUM_CUDA_HOME/bin:$PATH" VIRTUAL_ENV="$VENV"
++        CUDA_HOME="$CONTINUUM_CUDA_HOME")
++fi
  # FlashAttention 3, vLLM 0.10.2's own pick on this H200, pinned (it asserts FA3 is supported). Its MoE needs no pin:
  # an unquantized MoE has only the Triton fused_moe path on CUDA in 0.10.2, and this venv has no FlashInfer.
 -ENVV+=(VLLM_ATTENTION_BACKEND=FLASH_ATTN VLLM_FLASH_ATTN_VERSION=3)
 +# ATTN_BACKEND=FLASHINFER (common/lib.sh): FlashInfer's FA2 template; the venv then needs flashinfer-python==0.3.0.
-+case "$BL_ATTN" in
-+  FLASH_ATTN) ENVV+=(VLLM_ATTENTION_BACKEND=FLASH_ATTN VLLM_FLASH_ATTN_VERSION=3)
-+              ATTN_WANT="Flash Attention; version 3 by VLLM_FLASH_ATTN_VERSION, not logged" ;;
-+  FLASHINFER) ENVV+=(VLLM_ATTENTION_BACKEND=FLASHINFER VLLM_USE_FLASHINFER_SAMPLER=0)
-+              ATTN_WANT="FlashInfer" ;;
++# CONTINUUM_ATTN_BACKEND (a model profile) sets Continuum's kernel apart from the other vLLMs'. Its FLASH_ATTN2 is
++# FlashAttention 2, the fork's own pick on sm_120 (src/vllm-continuum/vllm/platforms/cuda.py:355-364 and
++# vllm/attention/utils/fa_utils.py:36-37 there), in the KV layout LMCache 0.3.6's connector addresses, as FA3's.
++# FlashInfer's sampler stays off, as in the H200's venv without FlashInfer.
++CONT_ATTN=${CONTINUUM_ATTN_BACKEND:-$BL_ATTN}
++case "$CONT_ATTN" in
++  FLASH_ATTN)  ENVV+=(VLLM_ATTENTION_BACKEND=FLASH_ATTN VLLM_FLASH_ATTN_VERSION=3); ATTN_LABEL="FLASH_ATTN fa3"
++               ATTN_WANT="Flash Attention; version 3 by VLLM_FLASH_ATTN_VERSION, not logged" ;;
++  FLASH_ATTN2) ENVV+=(VLLM_ATTENTION_BACKEND=FLASH_ATTN VLLM_FLASH_ATTN_VERSION=2 VLLM_USE_FLASHINFER_SAMPLER=0)
++               ATTN_LABEL="FLASH_ATTN fa2"
++               ATTN_WANT="Flash Attention; version 2 by VLLM_FLASH_ATTN_VERSION, not logged" ;;
++  FLASHINFER)  ENVV+=(VLLM_ATTENTION_BACKEND=FLASHINFER VLLM_USE_FLASHINFER_SAMPLER=0); ATTN_LABEL="FLASHINFER fa2"
++               ATTN_WANT="FlashInfer" ;;
++  *) echo "STOP: CONTINUUM_ATTN_BACKEND is FLASH_ATTN, FLASH_ATTN2 or FLASHINFER (got $CONT_ATTN)"; exit 1 ;;
 +esac
  if [ "$LMCACHE" = on ]; then
    ARGS+=(--kv-transfer-config '{"kv_connector":"LMCacheConnectorV1","kv_role":"kv_both"}')
    # LMCache 0.3.6 reads its configuration from LMCACHE_* variables (lmcache/v1/config.py); sizes in GB
-@@ -59,7 +65,7 @@
+   ENVV+=(LMCACHE_CHUNK_SIZE="$CHUNK" LMCACHE_LOCAL_CPU=True LMCACHE_MAX_LOCAL_CPU_SIZE="$HOST_GIB")
++  # CONTINUUM_LMCACHE_ENV (a model profile): KEY=VALUE pairs for this arm's processes, which command.txt records (the
++  # 70B row: LMCache's kernels rebuilt for sm_120, and the hash seed its lookups need at TP > 1)
++  read -r -a LMC_ENV <<< "${CONTINUUM_LMCACHE_ENV:-}"
++  ENVV+=("${LMC_ENV[@]}")
+   if [ "$SSD_CAP_GB" != 0 ]; then
+     mkdir -p "$L2_DIR" || { echo "STOP: cannot create $L2_DIR"; exit 1; }
+     ENVV+=(LMCACHE_LOCAL_DISK="file://$L2_DIR/" LMCACHE_MAX_LOCAL_DISK_SIZE="$SSD_CAP_GB"
+@@ -59,7 +86,7 @@
  PATCHED=$(git -C "$HERE/src/vllm-continuum" diff --stat 2>/dev/null | tail -1)
  echo "system: continuum (fork $FORK; ${PATCHED:-unpatched})  policy: $POLICY  LMCache: $LMCACHE (CPU $HOST_GB GB = $HOST_GIB GiB, disk ${SSD_CAP_GB} GB)  run dir: $RUN"
  bl_launch "$RUN" "${ENVV[@]}" -- "$VENV/bin/vllm" "${ARGS[@]}"
 -printf 'system=continuum\npolicy=%s\nlmcache=%s\nfork_commit=%s\nfork_diff=%s\n%s\nmodel=%s\ngpu_kv_tokens=%s\ngpu_kv_bytes=%s\nbatch_tokens=%s\nmax_seqs=%s\nhost_gb=%s\nssd_cap_gb=%s\nssd_dir=%s\nodirect=%s\nchunk=%s\nattention=FLASH_ATTN fa3\nmoe_backend=triton\nmem_cap_gb=%s\nstarted_utc=%s\nserver_extra=%s\n' \
-+printf 'system=continuum\npolicy=%s\nlmcache=%s\nfork_commit=%s\nfork_diff=%s\n%s\nmodel=%s\ngpu_kv_tokens=%s\ngpu_kv_bytes=%s\nbatch_tokens=%s\nmax_seqs=%s\nhost_gb=%s\nssd_cap_gb=%s\nssd_dir=%s\nodirect=%s\nchunk=%s\nattention='"$BL_ATTN_LABEL"'\nmoe_backend=triton\nmem_cap_gb=%s\nstarted_utc=%s\nserver_extra=%s\n' \
++printf 'system=continuum\npolicy=%s\nlmcache=%s\nfork_commit=%s\nfork_diff=%s\n%s\nmodel=%s\ngpu_kv_tokens=%s\ngpu_kv_bytes=%s\nbatch_tokens=%s\nmax_seqs=%s\nhost_gb=%s\nssd_cap_gb=%s\nssd_dir=%s\nodirect=%s\nchunk=%s\nattention='"$ATTN_LABEL"'\nmoe_backend=triton\nmem_cap_gb=%s\nstarted_utc=%s\nserver_extra=%s\n' \
    "$POLICY" "$LMCACHE" "$FORK" "${PATCHED:-none}" "$VERSIONS" "$BL_MODEL" "$BL_GPU_KV_TOKENS" "$KV_BYTES" \
    "${BATCH_TOKENS:-8192}" "${MAX_SEQS:-64}" "$HOST_GB" "$SSD_CAP_GB" "$L2_DIR" "$ODIRECT" "$CHUNK" "${MEM_CAP_GB:-none}" \
    "$(date -u +%FT%TZ)" "${SERVER_EXTRA:-}" > "$RUN/run.txt"
-@@ -69,7 +75,7 @@
+@@ -69,7 +96,7 @@
  # startup facts, each labelled
  echo "versions:         $(echo "$VERSIONS" | tr '\n' ' ')"
  echo "GPU KV cache:     $(grep -aoE 'GPU KV cache size: [0-9,]+ tokens' "$RUN/server.log" | head -1)   (want $BL_GPU_KV_TOKENS tokens)"
@@ -105,17 +142,29 @@
  echo "events route:     $(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "http://127.0.0.1:$BL_PORT/v1/tokencake/events")   (want 400: the route exists and rejects an empty event)"
 --- a/agent_cache/baselines/vllm_lmcache/start_server.sh
 +++ b/agent_cache/baselines/vllm_lmcache/start_server.sh
-@@ -11,7 +11,8 @@
+@@ -10,8 +10,9 @@
+ #   0 = no L2), ODIRECT (true: L2 reads bypass the page cache), CHUNK (256: LMCache's chunk, its default),
  #   GPU_KV_TOKENS (668096), MAX_SEQS (64), BATCH_TOKENS (8192), CTX (262144), LMCACHE_PORT (6555),
  #   LMCACHE_HTTP_PORT (6580), CONNECTOR (lmcache | bundled, below), MEM_CAP_GB, SERVER_EXTRA, VENV (this directory's .venv, built by setup.sh),
- #   MOE_BACKEND (triton | auto: the version's own pick).
+-#   MOE_BACKEND (triton | auto: the version's own pick).
 -# Kernels are pinned to the level of our SGLang arms, FlashAttention 3 and Triton fused MoE (baselines/FROZEN.md).
++#   MOE_BACKEND (triton | auto: the version's own pick), LMC_GPU_WORKERS (unset: LMCache's default, 1).
 +# Kernels are pinned to the level of our SGLang arms, FlashAttention 3 and Triton fused MoE (baselines/FROZEN.md);
 +# ATTN_BACKEND=FLASHINFER selects FlashInfer's FA2 template instead (common/lib.sh).
  # The L2 directory /mnt/ssd/baselines/lmcache is not wiped here; run_baselines.sh wipes it before each arm.
  # Stop with: bash agent_cache/baselines/common/stop_server.sh (vLLM first, then the LMCache server)
  set -uo pipefail
-@@ -46,7 +47,7 @@
+@@ -29,6 +30,9 @@
+ 
+ LMC=(server --host 127.0.0.1 --port "$LMC_PORT" --http-port "$LMC_HTTP" --chunk-size "$CHUNK"
+      --l1-size-gb "$HOST_GIB" --eviction-policy LRU)
++# LMC_GPU_WORKERS (a model profile): the server's STORE and RETRIEVE threads; at the default, 1, the ranks of a TP > 1
++# model share one thread (lmcache/v1/multiprocess/config.py:45 in the venv); the server's command.txt records it
++[ -n "${LMC_GPU_WORKERS:-}" ] && LMC+=(--max-gpu-workers "$LMC_GPU_WORKERS")
+ if [ "$SSD_CAP_GB" != 0 ]; then
+   mkdir -p "$L2_DIR" || { echo "STOP: cannot create $L2_DIR"; exit 1; }
+   # one L2 adapter on the SSD: a size cap enforced by LRU eviction, O_DIRECT so reads come from the disk
+@@ -46,7 +50,7 @@
    --kv-cache-memory-bytes "$KV_BYTES" --max-num-batched-tokens "${BATCH_TOKENS:-8192}" --max-num-seqs "${MAX_SEQS:-64}"
    --enable-prompt-tokens-details --generation-config vllm
    # the kernels of our SGLang arms: FlashAttention 3, Triton fused MoE (vLLM 0.33's own pick on this H200)
@@ -124,7 +173,7 @@
    # the lower tiers
    --kv-transfer-config "$KVT"
  )
-@@ -62,7 +63,7 @@
+@@ -62,7 +66,7 @@
  bl_launch_aux "$RUN" lmcache_server LMCACHE_LOG_LEVEL=INFO PATH="$VENV/bin:$PATH" VIRTUAL_ENV="$VENV" -- "$VENV/bin/lmcache" "${LMC[@]}"
  bl_wait_port "$LMC_PORT" 600 "$(awk '$2 == "lmcache_server" {print $1}' "$RUN/aux.pids")" || { bl_stop; exit 1; }
  bl_launch "$RUN" VLLM_LOGGING_LEVEL=INFO "${UPSTREAM[@]}" PATH="$VENV/bin:$PATH" VIRTUAL_ENV="$VENV" -- "$VENV/bin/vllm" "${ARGS[@]}"
@@ -133,7 +182,7 @@
    vllm_lmcache "${CONNECTOR:-lmcache}" "$VERSIONS" "$BL_MODEL" "$BL_GPU_KV_TOKENS" "$KV_BYTES" "${BATCH_TOKENS:-8192}" "${MAX_SEQS:-64}" \
    "$HOST_GB" "$HOST_GIB" "$SSD_CAP_GB" "$L2_DIR" "$ODIRECT" "$CHUNK" "${MOE_BACKEND:-triton}" "${MEM_CAP_GB:-none}" "$(date -u +%FT%TZ)" "${SERVER_EXTRA:-}" > "$RUN/run.txt"
  echo "launched: vLLM pid $(cat "$RUN/server.pid"), LMCache server $(cat "$RUN/aux.pids")   (watch: tail -f $RUN/server.log $RUN/lmcache_server.log)"
-@@ -71,7 +72,7 @@
+@@ -71,7 +75,7 @@
  # startup facts, each labelled
  echo "versions:         $(echo "$VERSIONS" | tr '\n' ' ')"
  echo "GPU KV cache:     $(grep -aoE 'GPU KV cache size: [0-9,]+ tokens' "$RUN/server.log" | head -1)   (want $BL_GPU_KV_TOKENS tokens)"
@@ -189,17 +238,30 @@
  #   Takes about 5 to 8 min a system; GPU busy. Watch: tail -f evaluations/checks/<profile>/check_model.log
  #   Stop: pkill -f "[c]heck_model.sh"; then bash baselines/common/stop_server.sh and
  #         docker exec sglang_hicache bash /sgl-workspace/sglang/agent_cache/scripts/stop_server.sh
-@@ -30,7 +31,8 @@
+@@ -23,14 +24,20 @@
+ P=$AC/evaluations/models/$M.env
+ [ -s "$P" ] || { echo "STOP: no model profile $P"; exit 1; }
+ set -a; . "$P"; set +a
+-OUT=$AC/evaluations/checks/$M; mkdir -p "$OUT/rope"
++# CHECK_OUT (env): the folder for the logs, rope probes and summary.txt (default evaluations/checks/<profile>); it must
++# lie under agent_cache/, which the container sees as $CAC
++OUT=${CHECK_OUT:-$AC/evaluations/checks/$M}
++case "$OUT" in "$AC"/*) ;; *) echo "STOP: CHECK_OUT must lie under $AC (got $OUT)"; exit 1 ;; esac
++COUT=$CAC${OUT#"$AC"}; mkdir -p "$OUT/rope"
+ SYSTEMS=("$@")
+ [ ${#SYSTEMS[@]} -gt 0 ] || SYSTEMS=(ours hicache sglang_vanilla vllm_vanilla vllm_lmcache continuum continuum_lmcache tokencake)
+ if (exec 3<>/dev/tcp/127.0.0.1/30000) 2>/dev/null; then echo "STOP: port 30000 is busy; stop that server first"; exit 1; fi
  pgrep -f "[r]un_baselines.sh|[r]un_campaigns.sh" > /dev/null && { echo "STOP: a launcher is running"; exit 1; }
  
  # small pools, as the frozen checks: 100,000 GPU tokens, a 30 GB host tier, a 200 GB SSD tier; a 65,536 context
 -# holds the 36,000-token rope probe
 +# holds the 36,000-token rope probe. CHECK_LMCACHE_L1_GB (a model profile) replaces LMCache's 30 GB: its L1 must hold
-+# the l1_cpu stage's 170,000 tokens, which 30 GB does for the 14B and the 30B but not for the 70B (91,000 tokens).
++# the l1_cpu stage's 170,000 tokens below the 0.80 of L1 at which LMCache evicts. 30 GB does that for the 30B (98,304 B
++# a token) but not for the 14B (163,840 B: its l1_cpu stage was served from L2) or the 70B (327,680 B).
  SMALL=(GPU_KV_TOKENS=100000 CTX=65536)
  HOSTH="--host=127.0.0.1"
  read -r -a SGF <<< "${SGLANG_MODEL_FLAGS:-}"
-@@ -49,13 +51,13 @@
+@@ -49,13 +56,13 @@
    case "$1" in
      ours)
        docker exec -e HOST_GB=30 -e MODEL="$MODEL" -e CTX=65536 -e KV_DTYPE=auto -e TEMPLATE= -e L3_CLEANER_PCT=90,80 \
@@ -215,7 +277,16 @@
      tokencake)      env "${SMALL[@]}" HOST_GB=30 SERVER_EXTRA="$HOSTH ${VLLM_MODEL_FLAGS:-}" bash "$BL/tokencake/start_server.sh" | tail -4 ;;
      continuum)      env "${SMALL[@]}" POLICY=continuum LMCACHE=off SERVER_EXTRA="$HOSTH ${VLLM_MODEL_FLAGS:-}" bash "$BL/continuum/start_server.sh" | tail -4 ;;
      continuum_lmcache) env "${SMALL[@]}" HOST_GB=30 SSD_CAP_GB=200 POLICY=continuum LMCACHE=on SERVER_EXTRA="$HOSTH ${VLLM_MODEL_FLAGS:-}" bash "$BL/continuum/start_server.sh" | tail -4 ;;
-@@ -81,7 +83,7 @@
+@@ -69,7 +76,7 @@
+     ours|hicache) echo "${SGL_TIERS[*]}" ;;
+     sglang_vanilla) echo "${SGL_GPU[*]}" ;;
+     vllm_vanilla) echo "--backend vllm --prompt-tokens 20000 --block-tokens 64 --stage gpu_evicted:150000:recomputed" ;;
+-    vllm_lmcache) echo "--backend vllm --prompt-tokens 20000 --block-tokens 256 --stage l1_cpu:150000:cached --stage l2_ssd:400000:cached --metrics http://127.0.0.1:6580/metrics --metric-match lookup_hit_l[12]_tokens|l2_load_completed_requests" ;;
++    vllm_lmcache) echo "--backend vllm --prompt-tokens ${CHECK_LMCACHE_PROMPT_TOKENS:-20000} --block-tokens 256 --stage l1_cpu:150000:cached --stage l2_ssd:400000:cached --metrics http://127.0.0.1:6580/metrics --metric-match lookup_hit_l[12]_tokens|l2_load_completed_requests" ;;
+     tokencake) echo "--backend tokencake --prompt-tokens 20000 --block-tokens 64 --recompute-tol 0.25 --stage gpu_evicted:150000:recomputed" ;;
+     continuum) echo "--backend continuum --prompt-tokens 20000 --block-tokens 64 --stage gpu_evicted:150000:recomputed" ;;
+     continuum_lmcache) echo "--backend continuum --prompt-tokens 20000 --block-tokens 256 --stage l1_cpu:150000:cached --stage l2_ssd:400000:cached --metrics http://127.0.0.1:30000/metrics --metric-match prefix_cache_hits|external" ;;
+@@ -81,7 +88,7 @@
  stop_all() { bash "$BL/common/stop_server.sh" > /dev/null 2>&1; docker exec "$BOX" bash "$CAC/scripts/stop_server.sh" > /dev/null 2>&1; }
  
  echo "$(date -u +%FT%TZ) check_model.sh $M: ${SYSTEMS[*]}" | tee -a "$OUT/summary.txt"
@@ -224,8 +295,12 @@
  for S in "${SYSTEMS[@]}"; do
    LOG=$OUT/$S.log
    {
-@@ -98,7 +100,7 @@
-     docker exec -e PYTHONDONTWRITEBYTECODE=1 "$BOX" bash -c "cd $CAC/evaluations/scripts && python3 check_rope.py probe --backend $(backend_of "$S") --label $S --out $CAC/evaluations/checks/$M/rope"
+@@ -95,10 +102,10 @@
+     read -r -a CA <<< "$(check_args "$S")"
+     docker exec -e PYTHONDONTWRITEBYTECODE=1 "$BOX" bash -c "cd $CAC/baselines/common && python3 check_server.py $(printf '%q ' "${CA[@]}") --json $CR/check_$M.json"
+     crc=$?
+-    docker exec -e PYTHONDONTWRITEBYTECODE=1 "$BOX" bash -c "cd $CAC/evaluations/scripts && python3 check_rope.py probe --backend $(backend_of "$S") --label $S --out $CAC/evaluations/checks/$M/rope"
++    docker exec -e PYTHONDONTWRITEBYTECODE=1 "$BOX" bash -c "cd $CAC/evaluations/scripts && python3 check_rope.py probe --backend $(backend_of "$S") --label $S --out $COUT/rope"
      prc=$?
      echo "--- kernels and context in server.log:"
 -    grep -aoE "Using [A-Z_]+ attention backend|Using FlashAttention version [0-9]|Using [A-Za-z ]+ backend on V1 engine|Using AttentionBackendEnum[.][A-Z_]+ backend|'attention_backend': '[a-z0-9_]+'|'context_length': [0-9]+|max_model_len=[0-9]+|GPU KV cache size: [0-9,]+ tokens|max_total_num_tokens=[0-9]+|'json_model_override_args': '[^']*'|hf_overrides=[^,]*" "$AC/results/$R/server.log" | sort | uniq -c

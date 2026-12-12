@@ -164,7 +164,7 @@ run_arm() {  # campaign folder, label, system, hints, client flags, then the sys
     fi
     stop_servers
     : > "$AC/results/.current_run"
-    docker exec "$BOX" bash -c 'mkdir -p /mnt/ssd/baselines && find /mnt/ssd/hicache_l3 /mnt/ssd/baselines -mindepth 1 -delete; chown 1001:1001 /mnt/ssd/baselines; echo "SSD stores wiped: $(find /mnt/ssd/hicache_l3 /mnt/ssd/baselines -type f | wc -l) files left"'
+    docker exec "$BOX" bash -c 'mkdir -p /mnt/ssd/baselines && find /mnt/ssd/hicache_l3 /mnt/ssd/baselines -mindepth 1 -delete; chown '"$(id -u):$(id -g)"' /mnt/ssd/baselines; echo "SSD stores wiped: $(find /mnt/ssd/hicache_l3 /mnt/ssd/baselines -type f | wc -l) files left"'
     # the page cache loses the weights during a run with a large host tier; a boot would then crawl
     cat "$SNAPS"/*/model-*.safetensors > /dev/null
     if [ "$S" = sglang ]; then

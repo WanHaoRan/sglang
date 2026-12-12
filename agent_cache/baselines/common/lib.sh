@@ -16,6 +16,18 @@ fi
 BL_KV_BYTES_PER_TOKEN=${KV_BYTES_PER_TOKEN:-98304}
 # The GPU KV pool our SGLang arms profile on this H200 (campaigns 28 and 29); every system gets the same bytes.
 BL_GPU_KV_TOKENS=${GPU_KV_TOKENS:-668096}
+# ATTN_BACKEND (env, or a model profile): the attention kernel of the vLLM-family baselines. FLASH_ATTN (default) is
+# FlashAttention 3, the frozen H200 kernel (FROZEN.md); FLASHINFER is FlashInfer's FA2 template with the TRT-LLM route
+# off, for a platform no FA3 build runs on (the 70B's row on RTX PRO 6000, evaluations/EVAL_PLAN.md 3.7).
+# Continuum's start script reads CONTINUUM_ATTN_BACKEND first (continuum/start_server.sh).
+BL_ATTN=${ATTN_BACKEND:-FLASH_ATTN}
+case "$BL_ATTN" in
+  FLASH_ATTN) BL_ATTN_CONFIG='{"backend":"FLASH_ATTN","flash_attn_version":3}'; BL_ATTN_LABEL="FLASH_ATTN fa3"
+              BL_ATTN_WANT="FLASH_ATTN, version 3" ;;
+  FLASHINFER) BL_ATTN_CONFIG='{"backend":"FLASHINFER","use_trtllm_attention":false}'; BL_ATTN_LABEL="FLASHINFER fa2"
+              BL_ATTN_WANT="FLASHINFER" ;;
+  *) echo "STOP: ATTN_BACKEND is FLASH_ATTN or FLASHINFER (got $BL_ATTN)" >&2; exit 1 ;;
+esac
 
 # vLLM and LMCache report usage to their projects' servers unless told not to; nothing leaves this box.
 export DO_NOT_TRACK=1 VLLM_NO_USAGE_STATS=1 LMCACHE_TRACK_USAGE=false

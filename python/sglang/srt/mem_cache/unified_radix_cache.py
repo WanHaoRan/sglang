@@ -60,7 +60,12 @@ from sglang.srt.mem_cache.hybrid_cache.hybrid_cache_controller import (
     PPPrefetchDecision,
     PrefetchOperation,
 )
+from sglang.srt.mem_cache.decision_clock import DecisionClock
 from sglang.srt.mem_cache.memory_pool import MHATokenToKVPool
+from sglang.srt.mem_cache.next_use_eviction import (
+    NextUseStrategy,
+    ReturnChanceStrategy,
+)
 from sglang.srt.mem_cache.host_census import (
     HoldReason,
     HostCensusLog,
@@ -135,6 +140,7 @@ if TYPE_CHECKING:
     from sglang.srt.mem_cache.pool_host import PoolEntry
     from sglang.srt.server_args import ServerArgs
 
+from sglang.srt.utils import rank_consensus_checker
 from sglang.srt.utils.rank_consensus_checker import rank_consensus
 
 T = TypeVar("T")
@@ -228,6 +234,9 @@ class UnifiedRadixCache(BasePrefixCache):
     read_lags: Optional[ReadPathLags] = None
     # The Retain switches; all off on a cache that never ran _init_storage_retention.
     retention = RetentionSwitches()
+    # The clock the design parts decide on: time itself, until make_decision_clock()
+    # agrees it across the TP ranks.
+    decision_clock = DecisionClock()
 
     def __init__(
         self,
@@ -728,6 +737,47 @@ class UnifiedRadixCache(BasePrefixCache):
                 self.retention.retire_ended_pages,
             )
 
+    def make_decision_clock(self) -> DecisionClock:
+        """The clock the design parts decide on, which the Scheduler stamps and ticks with
+        too: agreed by the TP ranks once any part reads it, time itself otherwise. Call it
+        once the next-turn prefetcher is bound."""
+        strategy = (
+            self.tree_core.eviction_strategy
+            if isinstance(self.tree_core, UnifiedTreeCore)
+            else None
+        )
+        clocked_eviction = isinstance(strategy, (NextUseStrategy, ReturnChanceStrategy))
+        reads_clock = (
+            self.next_turn_prefetch is not None
+            or self.read_scheduler is not None
+            or self.retention.touch_interval_s > 0.0
+            or clocked_eviction
+        )
+        if self.tp_world_size > 1 and reads_clock:
+            cc = self.cache_controller
+            self.decision_clock = DecisionClock(
+                group=self.tp_group,
+                read_rate_fn=(
+                    None if cc is None else (lambda: cc.storage_read_ms_per_page)
+                ),
+            )
+            if clocked_eviction:
+                strategy.use_clock(self.decision_clock.perf)
+            self.decision_clock.tick()
+        logger.info(
+            "HiCache decision clock: agreed=%d tp=%d",
+            int(self.decision_clock.agreed),
+            self.tp_world_size,
+        )
+        return self.decision_clock
+
+    def storage_read_ms_per_page(self) -> Optional[float]:
+        """The storage read thread's measured ms per page, as every TP rank decides on it;
+        None until it has enough samples."""
+        return self.decision_clock.read_ms_per_page(
+            local=self.cache_controller.storage_read_ms_per_page
+        )
+
     def register_sidecar_pool(
         self, spec: SidecarPoolSpec, entry: Optional[PoolEntry] = None
     ) -> None:
@@ -781,7 +831,7 @@ class UnifiedRadixCache(BasePrefixCache):
         a chain that memory serves a recent one once any of them is an interval old."""
         page_keys = self.tree_core.take_stale_storage_keys(
             node_id,
-            now=time.monotonic(),
+            now=self.decision_clock.mono(),
             min_interval_s=self.retention.touch_interval_s,
         )
         if page_keys:
@@ -1341,7 +1391,7 @@ class UnifiedRadixCache(BasePrefixCache):
                 req=req,
                 key=radix_key,
                 rotation_tail_declined=result.rotation_tail_declined,
-                now=time.perf_counter(),
+                now=self.decision_clock.perf(),
                 tail_node_id=result.last_device_node,
             )
 
@@ -2454,6 +2504,9 @@ class UnifiedRadixCache(BasePrefixCache):
         stats["issued"] += 1
         if operation.assume_stored:
             stats["issued_assumed_stored"] += 1
+        if self.decision_clock.agreed:
+            # The lookup's lag is measured from here, on the time every rank agrees on.
+            operation.start_time = self.decision_clock.mono()
         # Snapshot the requested span for L3 miss-token accounting at the
         # rank-synchronized query outcome.
         operation.stats_requested_tokens = prefetch_length
@@ -2793,12 +2846,14 @@ class UnifiedRadixCache(BasePrefixCache):
         pages ahead at dispatch and its own at the read thread's rate."""
         if self.read_lags is None or operation.dispatched_at is None:
             return
-        ms_per_page = self.cache_controller.storage_read_ms_per_page
+        ms_per_page = self.storage_read_ms_per_page()
         if ms_per_page is None:
             return
         pages = operation.ahead_pages + completed_tokens // self.page_size
         self.read_lags.fixed.observe(
-            time.perf_counter() - operation.dispatched_at - pages * ms_per_page / 1000.0
+            self.decision_clock.perf()
+            - operation.dispatched_at
+            - pages * ms_per_page / 1000.0
         )
 
     def _check_hybrid_prefetch_result(
@@ -3508,7 +3563,7 @@ class UnifiedRadixCache(BasePrefixCache):
         if self.prefetch_refused_fn is not None:
             # perf_counter: the clock the Scheduler passes to the prefetcher's tick.
             self.prefetch_refused_fn(
-                request, tokens=tokens, cut=cut, now=time.perf_counter()
+                request, tokens=tokens, cut=cut, now=self.decision_clock.perf()
             )
         if self.host_census is not None:
             # A revoke reports before revoking, so the refused read's own anchor counts.
@@ -3524,10 +3579,12 @@ class UnifiedRadixCache(BasePrefixCache):
         """Deadline order: hold the hit without host memory until dispatch."""
         request = operation.handle
         pages = operation.storage_hit_count // self.page_size
-        now = time.perf_counter()
+        now = self.decision_clock.perf()
         if self.read_lags is not None:
             # start_time is the lookup's submit time until dispatch resets it.
-            self.read_lags.lookup.observe(time.monotonic() - operation.start_time)
+            self.read_lags.lookup.observe(
+                self.decision_clock.mono() - operation.start_time
+            )
         self.read_scheduler.park(
             handle=request, operation=operation, pages=pages, now=now
         )
@@ -3548,7 +3605,7 @@ class UnifiedRadixCache(BasePrefixCache):
         srs = self.read_scheduler
         if srs is None:
             return
-        now = time.perf_counter()
+        now = self.decision_clock.perf()
         self._release_stale_pins(now)
         if srs.update_write_hold(self.pending_backup_tokens):
             if self.read_lags is not None:
@@ -3574,6 +3631,14 @@ class UnifiedRadixCache(BasePrefixCache):
             held_tokens=cc.prefetch_tokens_occupied + self.pinned_prefetch_tokens,
             not_before_of=self.read_not_before_fn,
         )
+        if rank_consensus_checker.enabled():
+            rank_consensus_checker.assert_same(
+                "srs_dispatch now=%r write_held=%d pinned=%d rids=%s",
+                now,
+                int(srs.write_held),
+                self.pinned_prefetch_tokens,
+                [decision.read.handle.rid for decision in decisions],
+            )
         # Dispatched but not launched yet: the census counts them as parked.
         self._census_dispatching = {decision.read.handle for decision in decisions}
         for decision in decisions:
@@ -3583,7 +3648,7 @@ class UnifiedRadixCache(BasePrefixCache):
                 # What the read thread still holds, before this read joins it.
                 operation.ahead_pages = self.storage_read_backlog_pages()
             # The timeout policy's clock runs from dispatch, not from the lookup.
-            operation.start_time = time.monotonic()
+            operation.start_time = self.decision_clock.mono()
             self._launch_storage_hit(operation)
             self._census_dispatching.discard(decision.read.handle)
             # Revoked at launch (terminated, no host pages) leaves no entry.
@@ -3623,7 +3688,7 @@ class UnifiedRadixCache(BasePrefixCache):
             node_id=node_id,
             lock_params=lock_params,
             tokens=tokens,
-            pinned_at=time.perf_counter(),
+            pinned_at=self.decision_clock.perf(),
         )
         self.pinned_prefetch_tokens += tokens
         logger.info(
@@ -3690,7 +3755,7 @@ class UnifiedRadixCache(BasePrefixCache):
         retired = self.tree_core.finish_storage_write(
             entry.node_id,
             op_id=operation.id,
-            stored_at=time.monotonic() if stored else None,
+            stored_at=self.decision_clock.mono() if stored else None,
             retire=self._retire_at_ack,
         )
         if not retired:
@@ -4354,6 +4419,23 @@ class UnifiedRadixCache(BasePrefixCache):
         if not finish_event.query():
             return False
 
+        self.loading_check()
+        return True
+
+    def is_load_back_landed(self, consumer_index: int) -> bool:
+        """is_load_back_event_done on every TP rank: each rank copies its own share of the
+        heads, and a batch held for the copy must run on every rank in the same pass."""
+        if self.tp_world_size == 1:
+            return self.is_load_back_event_done(consumer_index)
+        if consumer_index < 0 or self.cache_controller is None:
+            return True
+        finish_event = self.cache_controller.layer_done_counter.events[
+            consumer_index
+        ].finish_event
+        landed = torch.tensor(int(finish_event.query()), dtype=torch.int, device="cpu")
+        self._all_reduce(landed, torch.distributed.ReduceOp.MIN)
+        if landed.item() == 0:
+            return False
         self.loading_check()
         return True
 

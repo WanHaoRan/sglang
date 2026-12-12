@@ -1,0 +1,66 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_ TestUnifiedRadixLockRefScenarios.test_no_insert_without_last_node_skips_lock_release _
+
+self = <test_unified_radix_lock_ref.TestUnifiedRadixLockRefScenarios testMethod=test_no_insert_without_last_node_skips_lock_release>
+
+    def test_no_insert_without_last_node_skips_lock_release(self):
+        cache = object.__new__(UnifiedRadixCache)
+        cache.session = MagicMock()
+        cache.session.try_cache_finished_req.return_value = False
+        cache.disable = False
+        cache.req_to_token_pool = MagicMock()
+        cache.req_to_token_pool.req_to_token = torch.arange(8).reshape(1, 8)
+        cache.free_kv_row = MagicMock()
+        cache._dec_req_lock = MagicMock()
+        cache._components_tuple = ()
+        cache.enable_session_radix_cache = False
+    
+        kv = SimpleNamespace(req_pool_idx=0, cache_protected_len=0)
+        req = SimpleNamespace(
+            origin_input_ids=array("q", [1, 2, 3]),
+            output_ids=array("q"),
+            kv=kv,
+            last_node=None,
+            swa_prefix_lock_released=False,
+        )
+    
+>       cache.cache_finished_req(req, is_insert=False, owned_kv_len=3)
+
+test/registered/unit/mem_cache/test_unified_radix_lock_ref.py:38: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <sglang.srt.mem_cache.unified_radix_cache.UnifiedRadixCache object at 0x7a3343e9e960>
+req = namespace(origin_input_ids=array('q', [1, 2, 3]), output_ids=array('q'), kv=namespace(req_pool_idx=0, cache_protected_len=0), last_node=None, swa_prefix_lock_released=False)
+is_insert = False, owned_kv_len = 3, kwargs = {}
+
+    @rank_consensus(same_params=["req.rid", "is_insert", "owned_kv_len"])
+    def cache_finished_req(
+        self, req: Req, is_insert: bool = True, *, owned_kv_len: int, **kwargs
+    ) -> None:
+        # Retraction also enters here: retain its ticket until actual finish.
+        if (
+            self.cache_controller is not None
+            and self.cache_controller.pp_prefetch_command_group is not None
+            and req.finished()
+        ):
+            self.cache_controller.release_pp_prefetch(req.rid)
+>       if self.pinned_prefetch:
+           ^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'UnifiedRadixCache' object has no attribute 'pinned_prefetch'. Did you mean: '_pin_prefetch'?
+
+python/sglang/srt/mem_cache/unified_radix_cache.py:1241: AttributeError
+=============================== warnings summary ===============================
+../../opt/sglang/lib/python3.12/site-packages/_pytest/config/__init__.py:1464
+  /opt/sglang/lib/python3.12/site-packages/_pytest/config/__init__.py:1464: PytestConfigWarning: Unknown config option: asyncio_mode
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+../../opt/sglang/lib/python3.12/site-packages/torch/jit/_script.py:365: 14 warnings
+  /opt/sglang/lib/python3.12/site-packages/torch/jit/_script.py:365: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED test/registered/unit/mem_cache/test_unified_radix_lock_ref.py::TestUnifiedRadixLockRefScenarios::test_no_insert_without_last_node_skips_lock_release
+1 failed, 15 warnings in 10.70s

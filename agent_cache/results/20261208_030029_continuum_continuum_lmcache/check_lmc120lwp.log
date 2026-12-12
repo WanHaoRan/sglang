@@ -1,0 +1,6 @@
+server http://127.0.0.1:30000, model meta-llama/Llama-3.3-70B-Instruct, backend continuum, prompt 20008 tokens, salt 18ef2823cf4c0adf
+ok    cold       prompt 20008, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 4.937 s
+FAIL  warm       cached 20007 of 20008 (want all but one block of 256), TTFT 0.167 s against 4.937 s cold, first-token logprobs DIFFER (largest difference 0.5281)
+ok    extend     prompt 22072, cached 20016 (want at least 19752), TTFT 2.374 s
+FAIL  l1_cpu     after 150,000 filler tokens (136 s): cached 20007 of 20008 (want all but one block), TTFT 0.381 s against 0.167 s warm and 4.937 s cold, first-token logprobs against warm (20007 cached) DIFFER (largest difference 0.6343, tolerance 0.02)
+FAIL: 2 of 4 checks passed

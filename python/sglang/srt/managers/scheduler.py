@@ -298,7 +298,9 @@ from sglang.srt.mem_cache.common import (
     maybe_cache_unfinished_req,
     release_kv_cache,
 )
+from sglang.srt.mem_cache.decision_clock import DecisionClock
 from sglang.srt.mem_cache.next_turn_prefetch import NextTurnPrefetcher
+from sglang.srt.mem_cache.unified_radix_cache import UnifiedRadixCache
 from sglang.srt.model_executor.forward_batch_info import PPProxyTensors
 from sglang.srt.model_executor.runner_utils.pool import prewarm_graph_pool_borrow
 from sglang.srt.model_loader.utils import get_resolved_model_impl
@@ -659,6 +661,7 @@ class Scheduler(
         self.maybe_init_next_turn_prefetch()
         self.init_prefill_load_hold()
         self.init_admission_pass_over()
+        self.init_decision_clock()
 
         # Init watchdog, memory saver, input blocker and recv skipper
         self.init_watch_dog_memory_saver_input_blocker()
@@ -1392,7 +1395,7 @@ class Scheduler(
     ) -> Optional[ScheduleBatch]:
         hold = self.prefill_load_hold
         return hold.take(
-            load_done=self.tree_cache.is_load_back_event_done(
+            load_done=self.tree_cache.is_load_back_landed(
                 hold.held.hicache_consumer_index
             ),
             decoding=not (running_batch.is_empty() or running_batch.is_prefill_only),
@@ -1475,7 +1478,6 @@ class Scheduler(
             tree_cache=self.tree_cache,
             page_size=self.page_size,
             enable_hicache_storage=self.enable_hicache_storage,
-            tp_size=get_parallel().tp_size,
             pp_size=get_parallel().pp_size,
             enable_dp_attention=self.enable_dp_attention,
             disaggregation_mode=DisaggregationMode(get_disagg().disaggregation_mode),
@@ -1495,7 +1497,6 @@ class Scheduler(
         self.prefill_load_hold = PrefillLoadHold.create(
             requested_steps=envs.SGLANG_HICACHE_PREFILL_LOAD_HOLD_STEPS.get(),
             hierarchical_cache=self.enable_hierarchical_cache,
-            tp_size=get_parallel().tp_size,
             pp_size=get_parallel().pp_size,
             dp_attention=self.enable_dp_attention,
             disaggregation_mode=DisaggregationMode(get_disagg().disaggregation_mode),
@@ -1517,6 +1518,14 @@ class Scheduler(
             dllm=self.dllm_config is not None,
             hybrid_ssm=self.is_hybrid_ssm,
             radix_cache=not self.disable_radix_cache,
+        )
+
+    def init_decision_clock(self) -> None:
+        """The clock the cache design decides on, which the TP ranks agree on each pass."""
+        self.decision_clock = (
+            self.tree_cache.make_decision_clock()
+            if isinstance(self.tree_cache, UnifiedRadixCache)
+            else DecisionClock()
         )
 
     def init_soft_watchdog(self):
@@ -2164,6 +2173,8 @@ class Scheduler(
         The one place a new per-iteration input source belongs; the return
         value exists for the pipeline stages that relay requests onward.
         """
+        # The pass's time is input too: its requests are stamped with it.
+        self.decision_clock.tick()
         local_reqs = []
         if (
             get_parallel().pp_rank == 0
@@ -2607,6 +2618,7 @@ class Scheduler(
             output_streamer=self.output_streamer,
             beam_coordinator=self.beam_coordinator,
             abort_request=self.abort_request,
+            decision_clock=self.decision_clock,
         )
 
     def init_req_max_new_tokens(self, req):
@@ -3285,7 +3297,7 @@ class Scheduler(
         if self.next_turn_prefetch is None:
             return
         for req in self.next_turn_prefetch.tick(
-            waiting_queue=self.waiting_queue, now=time.perf_counter()
+            waiting_queue=self.waiting_queue, now=self.decision_clock.perf()
         ):
             self._on_next_turn_refetch(req)
 
@@ -3385,7 +3397,7 @@ class Scheduler(
                 return
             self._prefetch_kvcache(req)
             self.waiting_queue.append(req)
-            req.time_stats.set_wait_queue_entry_time()
+            req.time_stats.set_wait_queue_entry_time(self.decision_clock.perf())
             req.arrival_processed_tokens = self.processed_tokens_counter
         elif self.disaggregation_mode == DisaggregationMode.PREFILL:
             self._prefetch_kvcache(req)
@@ -4200,7 +4212,9 @@ class Scheduler(
         if self.chunked_req is not None:
             self.chunked_req.inflight_middle_chunks += 1
 
-        set_time_batch(can_run_list, "set_forward_entry_time")
+        set_time_batch(
+            can_run_list, "set_forward_entry_time", ts=self.decision_clock.perf()
+        )
 
         # Create a new batch
         new_batch = ScheduleBatch.init_new(

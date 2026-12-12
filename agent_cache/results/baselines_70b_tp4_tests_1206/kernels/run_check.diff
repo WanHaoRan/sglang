@@ -1,0 +1,21 @@
+--- baselines/common/run_check.sh	2026-12-05 23:51:09.526778992 +0000
++++ results/baselines_70b_tp4_tests_1206/kernels/run_check.sh	2026-12-08 04:19:26.614130966 +0000
+@@ -5,7 +5,7 @@
+ # check_server.py or check_session.py with its arguments, run in the sglang_hicache container where the replay runs.
+ # Output: <run dir>/check_<name>.json and check_<name>.log. Exit status: the check's.
+ set -uo pipefail
+-HERE=$(cd "$(dirname "$0")" && pwd)
++HERE=/home/wanhr/sglang/agent_cache/baselines/common  # test copy: the baseline's own folder
+ . "$HERE/lib.sh"
+ FOLDER=$1 NAME=$2; shift 2
+ KNOBS=(); while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do KNOBS+=("$1"); shift; done
+@@ -16,7 +16,8 @@
+   sglang_*) STOP=(docker exec sglang_hicache bash /sgl-workspace/sglang/agent_cache/scripts/stop_server.sh) ;;
+   *)        STOP=(bash "$HERE/stop_server.sh") ;;
+ esac
+-env "${KNOBS[@]}" bash "$HERE/../$FOLDER/start_server.sh" | tail -6 || { "${STOP[@]}"; exit 1; }
++# test copy: Continuum's start from kernels/, its kernel set by TEST_ATTN
++env "${KNOBS[@]}" bash /home/wanhr/sglang/agent_cache/results/baselines_70b_tp4_tests_1206/kernels/start_server.sh | tail -6 || { "${STOP[@]}"; exit 1; }
+ RUN="$BL_RESULTS/$(cat "$BL_RESULTS/.current_run")"
+ CRUN="/sgl-workspace/sglang/agent_cache/results/$(basename "$RUN")"
+ printf '%q ' "${CHECK[@]}" > "$RUN/check_$NAME.command.txt"

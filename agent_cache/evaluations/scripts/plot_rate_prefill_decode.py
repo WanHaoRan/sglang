@@ -79,7 +79,8 @@ LOG_PANEL = "prefill_tokens_m"   # the left panel: the window's count, in millio
 PANELS = ((LOG_PANEL, "Prefill: prompt tokens computed in the window (log scale)", "million tokens"),
           ("decode_tok_per_s", "Decode: output tokens generated per second", "tokens/s"))
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
-SG_LINE = re.compile(r"^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3})\] (Prefill|Decode) batch")
+# At TP > 1 the batch lines come from rank 0 alone, tagged " TP0" (the 70B at TP 4).
+SG_LINE = re.compile(r"^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3})(?: TP0)?\] (Prefill|Decode) batch")
 SG_FIELDS = {"new": re.compile(r"#new-token: (\d+)"), "running": re.compile(r"#running-req: (\d+)"),
              "waiting": re.compile(r"#queue-req: (\d+)"), "usage": re.compile(r"token usage: ([\d.]+)"),
              "gen": re.compile(r"gen throughput \(token/s\): ([\d.]+)")}

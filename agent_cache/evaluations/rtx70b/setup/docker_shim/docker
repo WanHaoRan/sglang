@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# This box's docker socket is root:docker and the account is not in the docker group, so the launchers' docker calls
+# go through sudo (LOG.md, 2026-12-06). Put this folder first on PATH for a launcher run; every -e of the launchers
+# carries its value, which sudo's reset environment does not touch.
+exec sudo -n /usr/bin/docker "$@"

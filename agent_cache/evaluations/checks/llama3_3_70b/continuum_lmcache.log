@@ -1,0 +1,62 @@
+=================== continuum_lmcache   2026-12-06T07:25:22Z   profile llama3_3_70b (meta-llama/Llama-3.3-70B-Instruct)
+attention:        Using FlashInfer backend on V1 engine   (want FlashInfer)
+MoE kernel:          (want the Triton fused_moe H200 config)
+policy:          'scheduling_policy': 'continuum'   (want continuum; absent when fcfs, vLLM's default)
+LMCache:          LMCache INFO:[0m Initializing LRUCachePolicy [3m(lru.py:20:lmcache.v1.storage_backe
+--- run dir: 20261206_072522_continuum_continuum_lmcache
+server http://127.0.0.1:30000, model meta-llama/Llama-3.3-70B-Instruct, backend continuum, prompt 20000 tokens, salt 18ee996e5f619f82
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/agent_cache/baselines/common/check_server.py", line 271, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/sgl-workspace/sglang/agent_cache/baselines/common/check_server.py", line 267, in main
+    return asyncio.run(main_async(ap.parse_args(argv)))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/asyncio/runners.py", line 194, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/asyncio/base_events.py", line 687, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/agent_cache/baselines/common/check_server.py", line 236, in main_async
+    failed = await chk.run()
+             ^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/agent_cache/baselines/common/check_server.py", line 149, in run
+    cold = await self.send("A", prompt)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/agent_cache/baselines/common/check_server.py", line 127, in send
+    r = await ask(self.http, url=self.args.url, backend=self.backend, model=self.model, ids=ids,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/agent_cache/baselines/common/check_server.py", line 72, in ask
+    raise RuntimeError(f"stream error: {json.dumps(d['error'])[:300]}")
+RuntimeError: stream error: {"message": "EngineCore encountered an issue. See stack trace (above) for the root cause.", "type": "BadRequestError", "param": null, "code": 400}
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/agent_cache/evaluations/scripts/check_rope.py", line 124, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/sgl-workspace/sglang/agent_cache/evaluations/scripts/check_rope.py", line 120, in main
+    return asyncio.run(probe(a)) if a.cmd == "probe" else compare(a)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/asyncio/runners.py", line 194, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/asyncio/base_events.py", line 687, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/agent_cache/evaluations/scripts/check_rope.py", line 46, in probe
+    r = await ask(http, url=a.url, backend=backend, model=out["model"], ids=ids, out=1,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/agent_cache/baselines/common/check_server.py", line 65, in ask
+    raise RuntimeError(f"HTTP {resp.status}: {(await resp.text())[:300]}")
+RuntimeError: HTTP 500: {"error":{"message":"EngineCore encountered an issue. See stack trace (above) for the root cause.","type":"Internal Server Error","param":null,"code":500}}
+--- kernels and context in server.log:
+      4 GPU KV cache size: 100,000 tokens
+      4 Using FlashInfer backend on V1 engine
+      1 tensor_parallel_size': 4
+      2 tensor_parallel_size=4

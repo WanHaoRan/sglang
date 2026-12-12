@@ -1,0 +1,2538 @@
+FF.FFFFFF..FFFFFFF.FFFF.FF.F.............                     [100%]
+=================================== FAILURES ===================================
+_ TestParkAndDispatch.test_budget_counts_pinned_tokens_but_not_for_a_now_read __
+
+self = <test_storage_read_dispatch.TestParkAndDispatch testMethod=test_budget_counts_pinned_tokens_but_not_for_a_now_read>
+
+    def test_budget_counts_pinned_tokens_but_not_for_a_now_read(self):
+        cache = cache_mode_fixture(budget_tokens=10 * PAGE, pin_fraction=0.5)
+>       cache._pin_prefetch(CacheRequestHandle("landed", 0), 7, 8 * PAGE)
+
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:277: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <sglang.srt.mem_cache.unified_radix_cache.UnifiedRadixCache object at 0x7179fd0f92b0>
+request = CacheRequestHandle(rid='landed', attempt_id=0), node_id = 7
+tokens = 16
+
+    def _pin_prefetch(
+        self, request: CacheRequestHandle, node_id: NodeId, tokens: int
+    ) -> None:
+        """Hold a landed storage span until its request takes it (ORACLE_V2_PLAN.md 4.3)."""
+        if self.prefetch_pin_budget_tokens <= 0 or tokens <= 0:
+            return
+        self._unpin_prefetch(request, reason="replaced")
+        if self.pinned_prefetch_tokens + tokens > self.prefetch_pin_budget_tokens:
+            logger.info(
+                "HICACHE_EVT srs_pin_skipped rid=%s tokens=%d pinned=%d budget=%d",
+                request.rid,
+                tokens,
+                self.pinned_prefetch_tokens,
+                self.prefetch_pin_budget_tokens,
+            )
+            return
+        lock_params = self.inc_host_lock_ref(node_id).to_dec_params()
+        self.pinned_prefetch[request] = _PinnedPrefetch(
+            node_id=node_id,
+            lock_params=lock_params,
+            tokens=tokens,
+>           pinned_at=self.decision_clock.perf(),
+                      ^^^^^^^^^^^^^^^^^^^
+        )
+E       AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+
+python/sglang/srt/mem_cache/unified_radix_cache.py:3687: AttributeError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x7179fd0f53a0>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x717aeb724540>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestParkAndDispatch.test_budget_counts_pinned_tokens_but_not_for_a_now_read
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 277, in test_budget_counts_pinned_tokens_but_not_for_a_now_read
+    cache._pin_prefetch(CacheRequestHandle("landed", 0), 7, 8 * PAGE)
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3687, in _pin_prefetch
+    pinned_at=self.decision_clock.perf(),
+              ^^^^^^^^^^^^^^^^^^^
+AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+______ TestParkAndDispatch.test_dispatch_is_by_deadline_within_the_window ______
+
+self = <test_storage_read_dispatch.TestParkAndDispatch testMethod=test_dispatch_is_by_deadline_within_the_window>
+
+    def test_dispatch_is_by_deadline_within_the_window(self):
+        """Three parked reads of two pages each, a window of four pages: the
+        "now" read goes first, then the earliest deadline; the third waits for
+        the in-flight pages to land."""
+        cache = cache_mode_fixture(window_pages=4)
+        late, _ = hit(cache, "late", 2 * PAGE)
+        early, _ = hit(cache, "early", 2 * PAGE)
+        now, _ = hit(cache, "now", 2 * PAGE)
+        cache.deadlines.update({late: 300.0, early: 120.0})
+>       drain(cache, 3)
+
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:264: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:193: in drain
+    cache._drain_storage_control_queues_impl(
+python/sglang/srt/mem_cache/unified_radix_cache.py:3966: in _drain_storage_control_queues_impl
+    _drain_and_alloc_storage_hit()
+python/sglang/srt/mem_cache/unified_radix_cache.py:3861: in _drain_and_alloc_storage_hit
+    self._park_storage_hit(operation)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <sglang.srt.mem_cache.unified_radix_cache.UnifiedRadixCache object at 0x7179fd0fa3f0>
+operation = namespace(request_id='late', handle=CacheRequestHandle(rid='late', attempt_id=0), storage_hit_count=4, hash_value=['la...quested_tokens=4, host_indices=None, start_time=-1.0, is_terminated=<function hit.<locals>.<lambda> at 0x7179fd029760>)
+
+    def _park_storage_hit(self, operation) -> None:
+        """Deadline order: hold the hit without host memory until dispatch."""
+        request = operation.handle
+        pages = operation.storage_hit_count // self.page_size
+>       now = self.decision_clock.perf()
+              ^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+
+python/sglang/srt/mem_cache/unified_radix_cache.py:3578: AttributeError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x7179fd029940>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x717aeb724540>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestParkAndDispatch.test_dispatch_is_by_deadline_within_the_window
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 264, in test_dispatch_is_by_deadline_within_the_window
+    drain(cache, 3)
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 193, in drain
+    cache._drain_storage_control_queues_impl(
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3966, in _drain_storage_control_queues_impl
+    _drain_and_alloc_storage_hit()
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3861, in _drain_and_alloc_storage_hit
+    self._park_storage_hit(operation)
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3578, in _park_storage_hit
+    now = self.decision_clock.perf()
+          ^^^^^^^^^^^^^^^^^^^
+AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+___ TestParkAndDispatch.test_parked_hit_holds_no_host_memory_until_dispatch ____
+
+self = <test_storage_read_dispatch.TestParkAndDispatch testMethod=test_parked_hit_holds_no_host_memory_until_dispatch>
+
+    def test_parked_hit_holds_no_host_memory_until_dispatch(self):
+        cache = cache_mode_fixture()
+        handle, op = hit(cache, "a", 4 * PAGE)
+>       drain(cache, 1)
+
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:232: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:193: in drain
+    cache._drain_storage_control_queues_impl(
+python/sglang/srt/mem_cache/unified_radix_cache.py:3966: in _drain_storage_control_queues_impl
+    _drain_and_alloc_storage_hit()
+python/sglang/srt/mem_cache/unified_radix_cache.py:3861: in _drain_and_alloc_storage_hit
+    self._park_storage_hit(operation)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <sglang.srt.mem_cache.unified_radix_cache.UnifiedRadixCache object at 0x7179fda48230>
+operation = namespace(request_id='a', handle=CacheRequestHandle(rid='a', attempt_id=0), storage_hit_count=8, hash_value=['a-0', 'a...quested_tokens=8, host_indices=None, start_time=-1.0, is_terminated=<function hit.<locals>.<lambda> at 0x7179fd0296c0>)
+
+    def _park_storage_hit(self, operation) -> None:
+        """Deadline order: hold the hit without host memory until dispatch."""
+        request = operation.handle
+        pages = operation.storage_hit_count // self.page_size
+>       now = self.decision_clock.perf()
+              ^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+
+python/sglang/srt/mem_cache/unified_radix_cache.py:3578: AttributeError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x7179fd0df240>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x717aeb724540>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestParkAndDispatch.test_parked_hit_holds_no_host_memory_until_dispatch
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 232, in test_parked_hit_holds_no_host_memory_until_dispatch
+    drain(cache, 1)
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 193, in drain
+    cache._drain_storage_control_queues_impl(
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3966, in _drain_storage_control_queues_impl
+    _drain_and_alloc_storage_hit()
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3861, in _drain_and_alloc_storage_hit
+    self._park_storage_hit(operation)
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3578, in _park_storage_hit
+    now = self.decision_clock.perf()
+          ^^^^^^^^^^^^^^^^^^^
+AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+___ TestParkAndDispatch.test_release_subtracts_exactly_the_dispatched_charge ___
+
+self = <test_storage_read_dispatch.TestParkAndDispatch testMethod=test_release_subtracts_exactly_the_dispatched_charge>
+
+    def test_release_subtracts_exactly_the_dispatched_charge(self):
+        """A short host pool trims the read to what fits; the charge, the tracked
+        key and every release agree on that span, and revoking a parked read
+        (never charged) leaves the dispatched reads' occupancy alone."""
+        cache = cache_mode_fixture()
+        cache.cache_controller.mem_pool_host.available = 2 * PAGE
+        a, op = hit(cache, "a", 4 * PAGE)
+>       drain(cache, 1)
+
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:380: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:193: in drain
+    cache._drain_storage_control_queues_impl(
+python/sglang/srt/mem_cache/unified_radix_cache.py:3966: in _drain_storage_control_queues_impl
+    _drain_and_alloc_storage_hit()
+python/sglang/srt/mem_cache/unified_radix_cache.py:3861: in _drain_and_alloc_storage_hit
+    self._park_storage_hit(operation)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <sglang.srt.mem_cache.unified_radix_cache.UnifiedRadixCache object at 0x7179fd0f94f0>
+operation = namespace(request_id='a', handle=CacheRequestHandle(rid='a', attempt_id=0), storage_hit_count=8, hash_value=['a-0', 'a...quested_tokens=8, host_indices=None, start_time=-1.0, is_terminated=<function hit.<locals>.<lambda> at 0x7179fd02a980>)
+
+    def _park_storage_hit(self, operation) -> None:
+        """Deadline order: hold the hit without host memory until dispatch."""
+        request = operation.handle
+        pages = operation.storage_hit_count // self.page_size
+>       now = self.decision_clock.perf()
+              ^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+
+python/sglang/srt/mem_cache/unified_radix_cache.py:3578: AttributeError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x7179fd02ac00>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x717aeb724540>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestParkAndDispatch.test_release_subtracts_exactly_the_dispatched_charge
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 380, in test_release_subtracts_exactly_the_dispatched_charge
+    drain(cache, 1)
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 193, in drain
+    cache._drain_storage_control_queues_impl(
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3966, in _drain_storage_control_queues_impl
+    _drain_and_alloc_storage_hit()
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3861, in _drain_and_alloc_storage_hit
+    self._park_storage_hit(operation)
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3578, in _park_storage_hit
+    now = self.decision_clock.perf()
+          ^^^^^^^^^^^^^^^^^^^
+AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+_ TestParkAndDispatch.test_revoked_or_aborted_parked_read_is_dropped_at_dispatch _
+
+self = <test_storage_read_dispatch.TestParkAndDispatch testMethod=test_revoked_or_aborted_parked_read_is_dropped_at_dispatch>
+
+    def test_revoked_or_aborted_parked_read_is_dropped_at_dispatch(self):
+        """A parked handle that left ongoing_prefetch (abort, revoke) must not be
+        launched: its bounce would be allocated for a request nobody waits on."""
+        cache = cache_mode_fixture()
+        gone, _ = hit(cache, "gone", 2 * PAGE)
+        kept, _ = hit(cache, "kept", 2 * PAGE)
+>       drain(cache, 2)
+
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:363: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:193: in drain
+    cache._drain_storage_control_queues_impl(
+python/sglang/srt/mem_cache/unified_radix_cache.py:3966: in _drain_storage_control_queues_impl
+    _drain_and_alloc_storage_hit()
+python/sglang/srt/mem_cache/unified_radix_cache.py:3861: in _drain_and_alloc_storage_hit
+    self._park_storage_hit(operation)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <sglang.srt.mem_cache.unified_radix_cache.UnifiedRadixCache object at 0x7179fd064b00>
+operation = namespace(request_id='gone', handle=CacheRequestHandle(rid='gone', attempt_id=0), storage_hit_count=4, hash_value=['go...quested_tokens=4, host_indices=None, start_time=-1.0, is_terminated=<function hit.<locals>.<lambda> at 0x7179fd02b600>)
+
+    def _park_storage_hit(self, operation) -> None:
+        """Deadline order: hold the hit without host memory until dispatch."""
+        request = operation.handle
+        pages = operation.storage_hit_count // self.page_size
+>       now = self.decision_clock.perf()
+              ^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+
+python/sglang/srt/mem_cache/unified_radix_cache.py:3578: AttributeError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x7179fd02b4c0>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x717aeb724540>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestParkAndDispatch.test_revoked_or_aborted_parked_read_is_dropped_at_dispatch
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 363, in test_revoked_or_aborted_parked_read_is_dropped_at_dispatch
+    drain(cache, 2)
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 193, in drain
+    cache._drain_storage_control_queues_impl(
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3966, in _drain_storage_control_queues_impl
+    _drain_and_alloc_storage_hit()
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3861, in _drain_and_alloc_storage_hit
+    self._park_storage_hit(operation)
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3578, in _park_storage_hit
+    now = self.decision_clock.perf()
+          ^^^^^^^^^^^^^^^^^^^
+AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+_ TestParkAndDispatch.test_room_refused_is_reported_once_whole_for_a_revoke_and_by_the_cut _
+
+self = <test_storage_read_dispatch.TestParkAndDispatch testMethod=test_room_refused_is_reported_once_whole_for_a_revoke_and_by_the_cut>
+
+    def test_room_refused_is_reported_once_whole_for_a_revoke_and_by_the_cut(self):
+        """The price of host memory follows these reports: a read trimmed to the
+        pages that fit reports the part cut, one that finds none reports whole, each
+        under its request and handed over once; nothing is kept until someone asks."""
+        cache = cache_mode_fixture()
+        pool = cache.cache_controller.mem_pool_host
+        pool.available = 0
+        hit(cache, "unasked", 6 * PAGE)
+>       drain(cache, 1)
+
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:301: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:193: in drain
+    cache._drain_storage_control_queues_impl(
+python/sglang/srt/mem_cache/unified_radix_cache.py:3966: in _drain_storage_control_queues_impl
+    _drain_and_alloc_storage_hit()
+python/sglang/srt/mem_cache/unified_radix_cache.py:3861: in _drain_and_alloc_storage_hit
+    self._park_storage_hit(operation)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <sglang.srt.mem_cache.unified_radix_cache.UnifiedRadixCache object at 0x7179fd0f9430>
+operation = namespace(request_id='unasked', handle=CacheRequestHandle(rid='unasked', attempt_id=0), storage_hit_count=12, hash_val...uested_tokens=12, host_indices=None, start_time=-1.0, is_terminated=<function hit.<locals>.<lambda> at 0x7179fd028ae0>)
+
+    def _park_storage_hit(self, operation) -> None:
+        """Deadline order: hold the hit without host memory until dispatch."""
+        request = operation.handle
+        pages = operation.storage_hit_count // self.page_size
+>       now = self.decision_clock.perf()
+              ^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+
+python/sglang/srt/mem_cache/unified_radix_cache.py:3578: AttributeError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x7179fd02a5c0>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x717aeb724540>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestParkAndDispatch.test_room_refused_is_reported_once_whole_for_a_revoke_and_by_the_cut
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 301, in test_room_refused_is_reported_once_whole_for_a_revoke_and_by_the_cut
+    drain(cache, 1)
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 193, in drain
+    cache._drain_storage_control_queues_impl(
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3966, in _drain_storage_control_queues_impl
+    _drain_and_alloc_storage_hit()
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3861, in _drain_and_alloc_storage_hit
+    self._park_storage_hit(operation)
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3578, in _park_storage_hit
+    now = self.decision_clock.perf()
+          ^^^^^^^^^^^^^^^^^^^
+AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+_ TestParkAndDispatch.test_soft_pins_free_a_staged_read_so_the_asking_read_launches_whole _
+
+self = <test_storage_read_dispatch.TestParkAndDispatch testMethod=test_soft_pins_free_a_staged_read_so_the_asking_read_launches_whole>
+
+    def test_soft_pins_free_a_staged_read_so_the_asking_read_launches_whole(self):
+        """Without them the read of a turn that has arrived is cut or revoked while a
+        read staged for a turn not here keeps its pin. The staged read named by the
+        prefetcher is released and eviction then finds its pages; the asking read is
+        not reported as refused. Only the pages it is short of are asked for."""
+        cache = cache_mode_fixture(pin_fraction=0.5)
+        cache.room_refusals = []
+        pool = cache.cache_controller.mem_pool_host
+        pool.available = 2 * PAGE
+        staged = CacheRequestHandle("staged", 0)
+>       cache._pin_prefetch(staged, 7, 6 * PAGE)
+
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:331: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <sglang.srt.mem_cache.unified_radix_cache.UnifiedRadixCache object at 0x7179fd066a80>
+request = CacheRequestHandle(rid='staged', attempt_id=0), node_id = 7
+tokens = 12
+
+    def _pin_prefetch(
+        self, request: CacheRequestHandle, node_id: NodeId, tokens: int
+    ) -> None:
+        """Hold a landed storage span until its request takes it (ORACLE_V2_PLAN.md 4.3)."""
+        if self.prefetch_pin_budget_tokens <= 0 or tokens <= 0:
+            return
+        self._unpin_prefetch(request, reason="replaced")
+        if self.pinned_prefetch_tokens + tokens > self.prefetch_pin_budget_tokens:
+            logger.info(
+                "HICACHE_EVT srs_pin_skipped rid=%s tokens=%d pinned=%d budget=%d",
+                request.rid,
+                tokens,
+                self.pinned_prefetch_tokens,
+                self.prefetch_pin_budget_tokens,
+            )
+            return
+        lock_params = self.inc_host_lock_ref(node_id).to_dec_params()
+        self.pinned_prefetch[request] = _PinnedPrefetch(
+            node_id=node_id,
+            lock_params=lock_params,
+            tokens=tokens,
+>           pinned_at=self.decision_clock.perf(),
+                      ^^^^^^^^^^^^^^^^^^^
+        )
+E       AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+
+python/sglang/srt/mem_cache/unified_radix_cache.py:3687: AttributeError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x7179fd02b2e0>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x717aeb724540>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestParkAndDispatch.test_soft_pins_free_a_staged_read_so_the_asking_read_launches_whole
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 331, in test_soft_pins_free_a_staged_read_so_the_asking_read_launches_whole
+    cache._pin_prefetch(staged, 7, 6 * PAGE)
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3687, in _pin_prefetch
+    pinned_at=self.decision_clock.perf(),
+              ^^^^^^^^^^^^^^^^^^^
+AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+_______ TestParkAndDispatch.test_timeout_policy_never_cuts_a_parked_read _______
+
+self = <test_storage_read_dispatch.TestParkAndDispatch testMethod=test_timeout_policy_never_cuts_a_parked_read>
+
+    def test_timeout_policy_never_cuts_a_parked_read(self):
+        """Nothing has been read while parked and the timeout clock runs from
+        dispatch, so a parked op is cut only once it is in flight."""
+        cache = cache_mode_fixture()
+        cache.prefetch_stop_policy = "timeout"
+        cache.pp_rank = 0
+        cache._prefetch_timeout_check_linear_func = lambda op: True
+        cache._all_reduce = lambda tensor, op: None
+        handle, op = hit(cache, "a", 2 * PAGE)
+>       drain(cache, 1)
+
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:402: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:193: in drain
+    cache._drain_storage_control_queues_impl(
+python/sglang/srt/mem_cache/unified_radix_cache.py:3966: in _drain_storage_control_queues_impl
+    _drain_and_alloc_storage_hit()
+python/sglang/srt/mem_cache/unified_radix_cache.py:3861: in _drain_and_alloc_storage_hit
+    self._park_storage_hit(operation)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <sglang.srt.mem_cache.unified_radix_cache.UnifiedRadixCache object at 0x7179fd064440>
+operation = namespace(request_id='a', handle=CacheRequestHandle(rid='a', attempt_id=0), storage_hit_count=4, hash_value=['a-0', 'a...quested_tokens=4, host_indices=None, start_time=-1.0, is_terminated=<function hit.<locals>.<lambda> at 0x7179fd02aca0>)
+
+    def _park_storage_hit(self, operation) -> None:
+        """Deadline order: hold the hit without host memory until dispatch."""
+        request = operation.handle
+        pages = operation.storage_hit_count // self.page_size
+>       now = self.decision_clock.perf()
+              ^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+
+python/sglang/srt/mem_cache/unified_radix_cache.py:3578: AttributeError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x7179fd02bf60>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x717aeb724540>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestParkAndDispatch.test_timeout_policy_never_cuts_a_parked_read
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 402, in test_timeout_policy_never_cuts_a_parked_read
+    drain(cache, 1)
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 193, in drain
+    cache._drain_storage_control_queues_impl(
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3966, in _drain_storage_control_queues_impl
+    _drain_and_alloc_storage_hit()
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3861, in _drain_and_alloc_storage_hit
+    self._park_storage_hit(operation)
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3578, in _park_storage_hit
+    now = self.decision_clock.perf()
+          ^^^^^^^^^^^^^^^^^^^
+AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+_ TestReadOwnerHooks.test_a_held_read_holds_no_memory_and_keeps_its_turn_waiting _
+
+self = <test_storage_read_dispatch.TestReadOwnerHooks testMethod=test_a_held_read_holds_no_memory_and_keeps_its_turn_waiting>
+
+    def test_a_held_read_holds_no_memory_and_keeps_its_turn_waiting(self):
+        """The turn must not be admitted past a read that is only delayed: it would
+        recompute history the SSD was about to return."""
+        cache = cache_mode_fixture()
+        cache.cache_controller.pp_prefetch_decisions = {}
+        cache.pp_rank = 0
+        cache._all_reduce = lambda tensor, op: None
+        cache.read_not_before_fn = lambda handle, read, ahead_pages: float("inf")
+        handle, _ = hit(cache, "a", 4 * PAGE)
+>       drain(cache, 1)
+
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:553: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:193: in drain
+    cache._drain_storage_control_queues_impl(
+python/sglang/srt/mem_cache/unified_radix_cache.py:3966: in _drain_storage_control_queues_impl
+    _drain_and_alloc_storage_hit()
+python/sglang/srt/mem_cache/unified_radix_cache.py:3861: in _drain_and_alloc_storage_hit
+    self._park_storage_hit(operation)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <sglang.srt.mem_cache.unified_radix_cache.UnifiedRadixCache object at 0x7179fd0f9670>
+operation = namespace(request_id='a', handle=CacheRequestHandle(rid='a', attempt_id=0), storage_hit_count=8, hash_value=['a-0', 'a...quested_tokens=8, host_indices=None, start_time=-1.0, is_terminated=<function hit.<locals>.<lambda> at 0x7179fd0402c0>)
+
+    def _park_storage_hit(self, operation) -> None:
+        """Deadline order: hold the hit without host memory until dispatch."""
+        request = operation.handle
+        pages = operation.storage_hit_count // self.page_size
+>       now = self.decision_clock.perf()
+              ^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+
+python/sglang/srt/mem_cache/unified_radix_cache.py:3578: AttributeError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x7179fd02ac00>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x717aeb724540>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestReadOwnerHooks.test_a_held_read_holds_no_memory_and_keeps_its_turn_waiting
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 553, in test_a_held_read_holds_no_memory_and_keeps_its_turn_waiting
+    drain(cache, 1)
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 193, in drain
+    cache._drain_storage_control_queues_impl(
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3966, in _drain_storage_control_queues_impl
+    _drain_and_alloc_storage_hit()
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3861, in _drain_and_alloc_storage_hit
+    self._park_storage_hit(operation)
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3578, in _park_storage_hit
+    now = self.decision_clock.perf()
+          ^^^^^^^^^^^^^^^^^^^
+AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+_ TestReadOwnerHooks.test_every_answered_lookup_is_reported_once_with_what_it_asked_and_found _
+
+self = <test_storage_read_dispatch.TestReadOwnerHooks testMethod=test_every_answered_lookup_is_reported_once_with_what_it_asked_and_found>
+
+    def test_every_answered_lookup_is_reported_once_with_what_it_asked_and_found(self):
+        """The prefetcher gives a lookup back when it found nothing worth reading, and
+        marks where storage ends. A lookup terminated before it ran also carries a count
+        of zero, which is no answer; nor is one whose request is gone."""
+        cache = cache_mode_fixture()
+        cache.prefetch_threshold = 2 * PAGE
+        reported = []
+        cache.prefetch_lookup_fn = lambda handle, **answer: reported.append(
+            (handle.rid, answer)
+        )
+        for rid, hit_tokens in (("empty", 0), ("short", PAGE), ("found", 4 * PAGE)):
+            _, operation = hit(cache, rid, hit_tokens)
+            operation.storage_start = 6 * PAGE
+            operation.stats_requested_tokens = 8 * PAGE
+        _, cut_short = hit(cache, "terminated", 0)
+        cut_short.is_terminated = lambda: True
+        del cache.ongoing_prefetch[hit(cache, "gone", 4 * PAGE)[0]]
+>       drain(cache, 5)
+
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:521: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:193: in drain
+    cache._drain_storage_control_queues_impl(
+python/sglang/srt/mem_cache/unified_radix_cache.py:3966: in _drain_storage_control_queues_impl
+    _drain_and_alloc_storage_hit()
+python/sglang/srt/mem_cache/unified_radix_cache.py:3861: in _drain_and_alloc_storage_hit
+    self._park_storage_hit(operation)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <sglang.srt.mem_cache.unified_radix_cache.UnifiedRadixCache object at 0x7179fd066a20>
+operation = namespace(request_id='found', handle=CacheRequestHandle(rid='found', attempt_id=0), storage_hit_count=8, hash_value=['...uested_tokens=16, host_indices=None, start_time=-1.0, is_terminated=<function hit.<locals>.<lambda> at 0x7179fd040ea0>)
+
+    def _park_storage_hit(self, operation) -> None:
+        """Deadline order: hold the hit without host memory until dispatch."""
+        request = operation.handle
+        pages = operation.storage_hit_count // self.page_size
+>       now = self.decision_clock.perf()
+              ^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+
+python/sglang/srt/mem_cache/unified_radix_cache.py:3578: AttributeError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x7179fd02ab60>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x717aeb724540>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestReadOwnerHooks.test_every_answered_lookup_is_reported_once_with_what_it_asked_and_found
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 521, in test_every_answered_lookup_is_reported_once_with_what_it_asked_and_found
+    drain(cache, 5)
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 193, in drain
+    cache._drain_storage_control_queues_impl(
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3966, in _drain_storage_control_queues_impl
+    _drain_and_alloc_storage_hit()
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3861, in _drain_and_alloc_storage_hit
+    self._park_storage_hit(operation)
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3578, in _park_storage_hit
+    now = self.decision_clock.perf()
+          ^^^^^^^^^^^^^^^^^^^
+AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+____ TestReadOwnerHooks.test_joining_a_read_under_way_does_not_ask_the_gate ____
+
+self = <test_storage_read_dispatch.TestReadOwnerHooks testMethod=test_joining_a_read_under_way_does_not_ask_the_gate>
+
+    def test_joining_a_read_under_way_does_not_ask_the_gate(self):
+        """The gate counts a turn's lookups: arrival joining the staged read must not
+        spend the budget the turn needs if that read is later lost."""
+        cache = self.gated_cache(allow=True)
+>       handle = self.prefetch(cache)
+                 ^^^^^^^^^^^^^^^^^^^^
+
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:456: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:434: in prefetch
+    cache.prefetch_from_storage(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <sglang.srt.mem_cache.unified_radix_cache.UnifiedRadixCache object at 0x7179fd069310>
+request = CacheRequestHandle(rid='a', attempt_id=0), last_host_node_id = 7
+new_input_tokens = array('q', [0, 1, 2, 3, 4, ...]), last_hash = None
+prefix_keys = None, matched_prefix_tokens = [0, 1, 2, 3], extra_key = None
+cache_salt = None, storage_hit_end = None
+
+    @rank_consensus(same_params=["request.rid", "len(new_input_tokens)"])
+    def prefetch_from_storage(
+        self,
+        request: CacheRequestHandle,
+        last_host_node_id: NodeId,
+        new_input_tokens: list[int],
+        last_hash: Optional[str] = None,
+        prefix_keys: Optional[list[str]] = None,
+        matched_prefix_tokens: Optional[list[int]] = None,
+        extra_key: Optional[str] = None,
+        cache_salt: Optional[str] = None,
+        storage_hit_end: Optional[int] = None,
+    ) -> Optional[bool]:
+        if not self.enable_storage or self.cache_controller is None:
+            return
+    
+        req_id = request.rid
+        self.storage_prefetch_retries.cancel(req_id)
+        submission = self.cache_controller.get_prefetch_submission(req_id)
+        if submission is not None:
+            return submission.decision
+    
+        logger.info("HICACHE_EVT prefetch_start rid=%s tokens=%d", req_id, len(new_input_tokens))  # EVAL-PATCH
+        buffer_mode = self.host_memory_mode == "buffer_only"
+        if request in self.ongoing_prefetch or (
+            self.buffer_pipeline is not None
+            and self.buffer_pipeline.has_staged(request)
+        ):
+            return
+        # Prefix-covered writes justify extending a known hit to the left,
+        # never beyond its confirmed right endpoint (including the SWA window).
+        storage_start = len(matched_prefix_tokens or [])
+        # The gate reads the prompt whole, not cut to a known hit.
+        prompt_tail = new_input_tokens
+        boundary_tokens = int(self.tree_core.is_eagle)
+        assume_stored = (
+            storage_hit_end is not None
+            and storage_start
+            < storage_hit_end
+            <= storage_start + len(new_input_tokens) - boundary_tokens
+        )
+        if assume_stored:
+            new_input_tokens = new_input_tokens[
+                : storage_hit_end - storage_start + boundary_tokens
+            ]
+        # Key the span by the request's namespace, not the anchor's (a root
+        # anchor has none): a span published under the wrong namespace gets
+        # re-owned by the request's own insert (double free).
+        anchor_extra_key, anchor_cache_salt = self.tree_core.prefetch_anchor_info(
+            last_host_node_id
+        )
+        assert (anchor_extra_key is None or anchor_extra_key == extra_key) and (
+            anchor_cache_salt is None or anchor_cache_salt == cache_salt
+        ), (
+            f"prefetch anchor namespace {(anchor_extra_key, anchor_cache_salt)} "
+            f"!= request namespace {(extra_key, cache_salt)}"
+        )
+        prefetch_key = RadixKey(
+            new_input_tokens,
+            extra_key=extra_key,
+            is_bigram=self.tree_core.is_eagle,
+            cache_salt=cache_salt,
+        ).page_aligned(self.page_size)
+        assume_stored = (
+            assume_stored and storage_start + len(prefetch_key) == storage_hit_end
+        )
+        prefetch_length = len(prefetch_key)
+        stats = self._prefetch_outcome_stats
+        if prefetch_length > 0:
+            stats["attempts"] += 1
+        if prefetch_length < self.prefetch_threshold:
+            if prefetch_length > 0:
+                stats["declined_too_short"] += 1
+            # No lookup was issued, so no retry is armed: polling here would
+            # spend the re-issue budget the admission-time device-hit-loss
+            # re-query needs once the device match evicts while queued.
+            return
+        if not buffer_mode and self.cache_controller.prefetch_rate_limited():
+            stats["declined_rate_limited"] += 1
+            # Paced: the limiter clears as transfers finish, not on the next pass.
+            self.storage_prefetch_retries.poll_miss(req_id, storage_hit_end)
+            return
+        if not self._prefetch_gate_allows(
+            request, matched_tokens=storage_start, prompt_tail=prompt_tail
+        ):
+            stats["declined_gate"] += 1
+            return
+    
+        # Buffer mode holds no tree state during the fetch: buffers are
+        # operation-owned, so the anchor needs no pin.
+        anchor_lock_params = (
+            None
+            if buffer_mode
+            else self.inc_host_lock_ref(last_host_node_id).to_dec_params()
+        )
+        comp_xfers: dict[ComponentType, list[PoolTransfer]] = {}
+        for ct in self.tree_components:
+            if ct == BASE_COMPONENT_TYPE:
+                continue
+            # Size the component's staging now; it is allocated at hit time,
+            # next to the KV staging, so the query holds no host memory.
+            prep = self.components[ct].prepare_prefetch(
+                last_host_node_id, prefetch_tokens=len(prefetch_key)
+            )
+            if prep.staging_tokens == 0:
+                continue
+            transfers = self.tree_core.build_hicache_transfers(
+                ct,
+                last_host_node_id,
+                CacheTransferPhase.PREFETCH,
+                token_ids=prefetch_key.token_ids,
+                prefetch_tokens=len(prefetch_key),
+                staging_tokens=prep.staging_tokens,
+                last_hash=last_hash,
+            )
+            if transfers:
+                comp_xfers[ct] = transfers
+        kv_xfer = PoolTransfer(name=PoolName.KV, host_indices=None)
+        sidecar_xfers = self._build_sidecar_transfers(
+            CacheTransferPhase.PREFETCH, kv_xfer, comp_xfers
+        )
+    
+        aux_xfers = [x for xfers in comp_xfers.values() for x in xfers]
+        aux_xfers.extend(sidecar_xfers)
+        submission = self.cache_controller.submit_prefetch(
+            request,
+            prefetch_key,
+            last_hash,
+            prefix_keys,
+            matched_prefix_tokens,
+            aux_xfers or None,
+            assume_stored=assume_stored,
+        )
+        operation = submission.operation
+        if operation is None:
+            assert submission.decision is not None
+            self.cache_controller.append_host_mem_release(extra_pools=aux_xfers or None)
+            return submission.decision
+    
+        stats["issued"] += 1
+        if operation.assume_stored:
+            stats["issued_assumed_stored"] += 1
+>       if self.decision_clock.agreed:
+           ^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+
+python/sglang/srt/mem_cache/unified_radix_cache.py:2503: AttributeError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x7179fd02a340>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x717aeb724540>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestReadOwnerHooks.test_joining_a_read_under_way_does_not_ask_the_gate
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 456, in test_joining_a_read_under_way_does_not_ask_the_gate
+    handle = self.prefetch(cache)
+             ^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 434, in prefetch
+    cache.prefetch_from_storage(
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 2503, in prefetch_from_storage
+    if self.decision_clock.agreed:
+       ^^^^^^^^^^^^^^^^^^^
+AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+_ TestReadOwnerHooks.test_the_gate_that_reads_the_prompt_gets_it_whole_from_the_match_on _
+
+self = <test_storage_read_dispatch.TestReadOwnerHooks testMethod=test_the_gate_that_reads_the_prompt_gets_it_whole_from_the_match_on>
+
+    def test_the_gate_that_reads_the_prompt_gets_it_whole_from_the_match_on(self):
+        """The prefetcher cuts a plan's key to what the prompt repeats of it. A retry that
+        knows where the last hit ended asks storage for that span only; handed the same
+        cut, the gate would take the prompt for one that leaves the key early. The gate
+        bound for the prompt is asked in place of the two-argument one."""
+        cache = self.gated_cache(allow=False)
+        asked = []
+    
+        def gate(handle, matched_tokens, prompt_tail):
+            asked.append((handle.rid, matched_tokens, list(prompt_tail)))
+            return True
+    
+        cache.prefetch_gate_prompt_fn = gate
+>       cache.prefetch_from_storage(
+            CacheRequestHandle("a", 0),
+            7,
+            array("q", range(2 * PAGE, 10 * PAGE)),
+            matched_prefix_tokens=list(range(2 * PAGE)),
+            storage_hit_end=6 * PAGE,
+        )
+
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:482: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <sglang.srt.mem_cache.unified_radix_cache.UnifiedRadixCache object at 0x7179fd0673b0>
+request = CacheRequestHandle(rid='a', attempt_id=0), last_host_node_id = 7
+new_input_tokens = array('q', [4, 5, 6, 7, 8, ...]), last_hash = None
+prefix_keys = None, matched_prefix_tokens = [0, 1, 2, 3], extra_key = None
+cache_salt = None, storage_hit_end = 12
+
+    @rank_consensus(same_params=["request.rid", "len(new_input_tokens)"])
+    def prefetch_from_storage(
+        self,
+        request: CacheRequestHandle,
+        last_host_node_id: NodeId,
+        new_input_tokens: list[int],
+        last_hash: Optional[str] = None,
+        prefix_keys: Optional[list[str]] = None,
+        matched_prefix_tokens: Optional[list[int]] = None,
+        extra_key: Optional[str] = None,
+        cache_salt: Optional[str] = None,
+        storage_hit_end: Optional[int] = None,
+    ) -> Optional[bool]:
+        if not self.enable_storage or self.cache_controller is None:
+            return
+    
+        req_id = request.rid
+        self.storage_prefetch_retries.cancel(req_id)
+        submission = self.cache_controller.get_prefetch_submission(req_id)
+        if submission is not None:
+            return submission.decision
+    
+        logger.info("HICACHE_EVT prefetch_start rid=%s tokens=%d", req_id, len(new_input_tokens))  # EVAL-PATCH
+        buffer_mode = self.host_memory_mode == "buffer_only"
+        if request in self.ongoing_prefetch or (
+            self.buffer_pipeline is not None
+            and self.buffer_pipeline.has_staged(request)
+        ):
+            return
+        # Prefix-covered writes justify extending a known hit to the left,
+        # never beyond its confirmed right endpoint (including the SWA window).
+        storage_start = len(matched_prefix_tokens or [])
+        # The gate reads the prompt whole, not cut to a known hit.
+        prompt_tail = new_input_tokens
+        boundary_tokens = int(self.tree_core.is_eagle)
+        assume_stored = (
+            storage_hit_end is not None
+            and storage_start
+            < storage_hit_end
+            <= storage_start + len(new_input_tokens) - boundary_tokens
+        )
+        if assume_stored:
+            new_input_tokens = new_input_tokens[
+                : storage_hit_end - storage_start + boundary_tokens
+            ]
+        # Key the span by the request's namespace, not the anchor's (a root
+        # anchor has none): a span published under the wrong namespace gets
+        # re-owned by the request's own insert (double free).
+        anchor_extra_key, anchor_cache_salt = self.tree_core.prefetch_anchor_info(
+            last_host_node_id
+        )
+        assert (anchor_extra_key is None or anchor_extra_key == extra_key) and (
+            anchor_cache_salt is None or anchor_cache_salt == cache_salt
+        ), (
+            f"prefetch anchor namespace {(anchor_extra_key, anchor_cache_salt)} "
+            f"!= request namespace {(extra_key, cache_salt)}"
+        )
+        prefetch_key = RadixKey(
+            new_input_tokens,
+            extra_key=extra_key,
+            is_bigram=self.tree_core.is_eagle,
+            cache_salt=cache_salt,
+        ).page_aligned(self.page_size)
+        assume_stored = (
+            assume_stored and storage_start + len(prefetch_key) == storage_hit_end
+        )
+        prefetch_length = len(prefetch_key)
+        stats = self._prefetch_outcome_stats
+        if prefetch_length > 0:
+            stats["attempts"] += 1
+        if prefetch_length < self.prefetch_threshold:
+            if prefetch_length > 0:
+                stats["declined_too_short"] += 1
+            # No lookup was issued, so no retry is armed: polling here would
+            # spend the re-issue budget the admission-time device-hit-loss
+            # re-query needs once the device match evicts while queued.
+            return
+        if not buffer_mode and self.cache_controller.prefetch_rate_limited():
+            stats["declined_rate_limited"] += 1
+            # Paced: the limiter clears as transfers finish, not on the next pass.
+            self.storage_prefetch_retries.poll_miss(req_id, storage_hit_end)
+            return
+        if not self._prefetch_gate_allows(
+            request, matched_tokens=storage_start, prompt_tail=prompt_tail
+        ):
+            stats["declined_gate"] += 1
+            return
+    
+        # Buffer mode holds no tree state during the fetch: buffers are
+        # operation-owned, so the anchor needs no pin.
+        anchor_lock_params = (
+            None
+            if buffer_mode
+            else self.inc_host_lock_ref(last_host_node_id).to_dec_params()
+        )
+        comp_xfers: dict[ComponentType, list[PoolTransfer]] = {}
+        for ct in self.tree_components:
+            if ct == BASE_COMPONENT_TYPE:
+                continue
+            # Size the component's staging now; it is allocated at hit time,
+            # next to the KV staging, so the query holds no host memory.
+            prep = self.components[ct].prepare_prefetch(
+                last_host_node_id, prefetch_tokens=len(prefetch_key)
+            )
+            if prep.staging_tokens == 0:
+                continue
+            transfers = self.tree_core.build_hicache_transfers(
+                ct,
+                last_host_node_id,
+                CacheTransferPhase.PREFETCH,
+                token_ids=prefetch_key.token_ids,
+                prefetch_tokens=len(prefetch_key),
+                staging_tokens=prep.staging_tokens,
+                last_hash=last_hash,
+            )
+            if transfers:
+                comp_xfers[ct] = transfers
+        kv_xfer = PoolTransfer(name=PoolName.KV, host_indices=None)
+        sidecar_xfers = self._build_sidecar_transfers(
+            CacheTransferPhase.PREFETCH, kv_xfer, comp_xfers
+        )
+    
+        aux_xfers = [x for xfers in comp_xfers.values() for x in xfers]
+        aux_xfers.extend(sidecar_xfers)
+        submission = self.cache_controller.submit_prefetch(
+            request,
+            prefetch_key,
+            last_hash,
+            prefix_keys,
+            matched_prefix_tokens,
+            aux_xfers or None,
+            assume_stored=assume_stored,
+        )
+        operation = submission.operation
+        if operation is None:
+            assert submission.decision is not None
+            self.cache_controller.append_host_mem_release(extra_pools=aux_xfers or None)
+            return submission.decision
+    
+        stats["issued"] += 1
+        if operation.assume_stored:
+            stats["issued_assumed_stored"] += 1
+>       if self.decision_clock.agreed:
+           ^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+
+python/sglang/srt/mem_cache/unified_radix_cache.py:2503: AttributeError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x7179fd02b880>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x717aeb724540>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestReadOwnerHooks.test_the_gate_that_reads_the_prompt_gets_it_whole_from_the_match_on
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 482, in test_the_gate_that_reads_the_prompt_gets_it_whole_from_the_match_on
+    cache.prefetch_from_storage(
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 2503, in prefetch_from_storage
+    if self.decision_clock.agreed:
+       ^^^^^^^^^^^^^^^^^^^
+AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+_ TestReadLine.test_only_a_parked_read_can_be_dropped_and_its_turn_is_then_free_to_admit _
+
+self = <test_storage_read_dispatch.TestReadLine testMethod=test_only_a_parked_read_can_be_dropped_and_its_turn_is_then_free_to_admit>
+
+    def test_only_a_parked_read_can_be_dropped_and_its_turn_is_then_free_to_admit(self):
+        """The starved-GPU rule gives a read up so its turn recomputes the span. A parked
+        read holds no host memory and nothing of it is in flight; one handed to the read
+        thread must be left to land. After the drop admission finds nothing to wait on."""
+        cache = cache_mode_fixture(window_pages=2)
+        cache.cache_controller.pp_prefetch_decisions = {}
+        dispatched, _ = hit(cache, "dispatched", 2 * PAGE)
+        parked, operation = hit(cache, "parked", 4 * PAGE)
+        operation.storage_start = 6 * PAGE
+        cache.deadlines[parked] = 60.0
+>       drain(cache, 2)
+
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:598: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:193: in drain
+    cache._drain_storage_control_queues_impl(
+python/sglang/srt/mem_cache/unified_radix_cache.py:3966: in _drain_storage_control_queues_impl
+    _drain_and_alloc_storage_hit()
+python/sglang/srt/mem_cache/unified_radix_cache.py:3861: in _drain_and_alloc_storage_hit
+    self._park_storage_hit(operation)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <sglang.srt.mem_cache.unified_radix_cache.UnifiedRadixCache object at 0x7179fd065d90>
+operation = namespace(request_id='dispatched', handle=CacheRequestHandle(rid='dispatched', attempt_id=0), storage_hit_count=4, has...quested_tokens=4, host_indices=None, start_time=-1.0, is_terminated=<function hit.<locals>.<lambda> at 0x7179fd02aac0>)
+
+    def _park_storage_hit(self, operation) -> None:
+        """Deadline order: hold the hit without host memory until dispatch."""
+        request = operation.handle
+        pages = operation.storage_hit_count // self.page_size
+>       now = self.decision_clock.perf()
+              ^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+
+python/sglang/srt/mem_cache/unified_radix_cache.py:3578: AttributeError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x7179fd02a700>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x717aeb724540>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestReadLine.test_only_a_parked_read_can_be_dropped_and_its_turn_is_then_free_to_admit
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 598, in test_only_a_parked_read_can_be_dropped_and_its_turn_is_then_free_to_admit
+    drain(cache, 2)
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 193, in drain
+    cache._drain_storage_control_queues_impl(
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3966, in _drain_storage_control_queues_impl
+    _drain_and_alloc_storage_hit()
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3861, in _drain_and_alloc_storage_hit
+    self._park_storage_hit(operation)
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3578, in _park_storage_hit
+    now = self.decision_clock.perf()
+          ^^^^^^^^^^^^^^^^^^^
+AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+_ TestReadLine.test_the_lags_are_taken_at_park_dispatch_and_landing_once_installed _
+
+self = <test_storage_read_dispatch.TestReadLine testMethod=test_the_lags_are_taken_at_park_dispatch_and_landing_once_installed>
+
+    def test_the_lags_are_taken_at_park_dispatch_and_landing_once_installed(self):
+        """Lookup lag: submit to park. Fixed lag: dispatch to insertion, less the pages
+        ahead at dispatch and its own at the read thread's rate, so a read behind another
+        is not charged that read's time. A cache nobody asked measures nothing."""
+        plain = cache_mode_fixture()
+        _, untouched = hit(plain, "a", 4 * PAGE)
+>       drain(plain, 1)
+
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:620: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:193: in drain
+    cache._drain_storage_control_queues_impl(
+python/sglang/srt/mem_cache/unified_radix_cache.py:3966: in _drain_storage_control_queues_impl
+    _drain_and_alloc_storage_hit()
+python/sglang/srt/mem_cache/unified_radix_cache.py:3861: in _drain_and_alloc_storage_hit
+    self._park_storage_hit(operation)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <sglang.srt.mem_cache.unified_radix_cache.UnifiedRadixCache object at 0x7179fd0fb200>
+operation = namespace(request_id='a', handle=CacheRequestHandle(rid='a', attempt_id=0), storage_hit_count=8, hash_value=['a-0', 'a...quested_tokens=8, host_indices=None, start_time=-1.0, is_terminated=<function hit.<locals>.<lambda> at 0x717e60febe20>)
+
+    def _park_storage_hit(self, operation) -> None:
+        """Deadline order: hold the hit without host memory until dispatch."""
+        request = operation.handle
+        pages = operation.storage_hit_count // self.page_size
+>       now = self.decision_clock.perf()
+              ^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+
+python/sglang/srt/mem_cache/unified_radix_cache.py:3578: AttributeError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x717a154707c0>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x717aeb724540>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestReadLine.test_the_lags_are_taken_at_park_dispatch_and_landing_once_installed
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 620, in test_the_lags_are_taken_at_park_dispatch_and_landing_once_installed
+    drain(plain, 1)
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 193, in drain
+    cache._drain_storage_control_queues_impl(
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3966, in _drain_storage_control_queues_impl
+    _drain_and_alloc_storage_hit()
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3861, in _drain_and_alloc_storage_hit
+    self._park_storage_hit(operation)
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3578, in _park_storage_hit
+    now = self.decision_clock.perf()
+          ^^^^^^^^^^^^^^^^^^^
+AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+_ TestReadLine.test_the_line_is_the_launched_reads_and_the_parked_ones_ordered_no_later _
+
+self = <test_storage_read_dispatch.TestReadLine testMethod=test_the_line_is_the_launched_reads_and_the_parked_ones_ordered_no_later>
+
+    def test_the_line_is_the_launched_reads_and_the_parked_ones_ordered_no_later(self):
+        """A read staged now is dispatched after the reads needed now and the timed ones
+        due before it, and waits behind what the read thread already holds; the reads due
+        later do not delay it."""
+        cache = cache_mode_fixture(window_pages=4)
+        urgent, _ = hit(cache, "urgent", 2 * PAGE)
+        early, _ = hit(cache, "early", 3 * PAGE)
+        late, _ = hit(cache, "late", 5 * PAGE)
+        cache.deadlines.update({early: 120.0, late: 300.0})
+>       drain(cache, 3)
+
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:576: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:193: in drain
+    cache._drain_storage_control_queues_impl(
+python/sglang/srt/mem_cache/unified_radix_cache.py:3966: in _drain_storage_control_queues_impl
+    _drain_and_alloc_storage_hit()
+python/sglang/srt/mem_cache/unified_radix_cache.py:3861: in _drain_and_alloc_storage_hit
+    self._park_storage_hit(operation)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <sglang.srt.mem_cache.unified_radix_cache.UnifiedRadixCache object at 0x7179fd0658e0>
+operation = namespace(request_id='urgent', handle=CacheRequestHandle(rid='urgent', attempt_id=0), storage_hit_count=4, hash_value=...quested_tokens=4, host_indices=None, start_time=-1.0, is_terminated=<function hit.<locals>.<lambda> at 0x7179fd029580>)
+
+    def _park_storage_hit(self, operation) -> None:
+        """Deadline order: hold the hit without host memory until dispatch."""
+        request = operation.handle
+        pages = operation.storage_hit_count // self.page_size
+>       now = self.decision_clock.perf()
+              ^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+
+python/sglang/srt/mem_cache/unified_radix_cache.py:3578: AttributeError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x7179fd028fe0>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x717aeb724540>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestReadLine.test_the_line_is_the_launched_reads_and_the_parked_ones_ordered_no_later
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 576, in test_the_line_is_the_launched_reads_and_the_parked_ones_ordered_no_later
+    drain(cache, 3)
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 193, in drain
+    cache._drain_storage_control_queues_impl(
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3966, in _drain_storage_control_queues_impl
+    _drain_and_alloc_storage_hit()
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3861, in _drain_and_alloc_storage_hit
+    self._park_storage_hit(operation)
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3578, in _park_storage_hit
+    now = self.decision_clock.perf()
+          ^^^^^^^^^^^^^^^^^^^
+AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+__________ TestPinnedStaging.test_pin_is_one_host_lock_released_once ___________
+
+self = <test_storage_read_dispatch.TestPinnedStaging testMethod=test_pin_is_one_host_lock_released_once>
+
+    def test_pin_is_one_host_lock_released_once(self):
+        cache = cache_mode_fixture(pin_fraction=0.5)
+        handle = CacheRequestHandle("a", 0)
+>       cache._pin_prefetch(handle, 3, 200)
+
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:686: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <sglang.srt.mem_cache.unified_radix_cache.UnifiedRadixCache object at 0x717e5a588140>
+request = CacheRequestHandle(rid='a', attempt_id=0), node_id = 3, tokens = 200
+
+    def _pin_prefetch(
+        self, request: CacheRequestHandle, node_id: NodeId, tokens: int
+    ) -> None:
+        """Hold a landed storage span until its request takes it (ORACLE_V2_PLAN.md 4.3)."""
+        if self.prefetch_pin_budget_tokens <= 0 or tokens <= 0:
+            return
+        self._unpin_prefetch(request, reason="replaced")
+        if self.pinned_prefetch_tokens + tokens > self.prefetch_pin_budget_tokens:
+            logger.info(
+                "HICACHE_EVT srs_pin_skipped rid=%s tokens=%d pinned=%d budget=%d",
+                request.rid,
+                tokens,
+                self.pinned_prefetch_tokens,
+                self.prefetch_pin_budget_tokens,
+            )
+            return
+        lock_params = self.inc_host_lock_ref(node_id).to_dec_params()
+        self.pinned_prefetch[request] = _PinnedPrefetch(
+            node_id=node_id,
+            lock_params=lock_params,
+            tokens=tokens,
+>           pinned_at=self.decision_clock.perf(),
+                      ^^^^^^^^^^^^^^^^^^^
+        )
+E       AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+
+python/sglang/srt/mem_cache/unified_radix_cache.py:3687: AttributeError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x717e5a53e840>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x717aeb724540>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestPinnedStaging.test_pin_is_one_host_lock_released_once
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 686, in test_pin_is_one_host_lock_released_once
+    cache._pin_prefetch(handle, 3, 200)
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3687, in _pin_prefetch
+    pinned_at=self.decision_clock.perf(),
+              ^^^^^^^^^^^^^^^^^^^
+AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+_____ TestPinnedStaging.test_repin_replaces_the_previous_pin_of_the_handle _____
+
+self = <test_storage_read_dispatch.TestPinnedStaging testMethod=test_repin_replaces_the_previous_pin_of_the_handle>
+
+    def test_repin_replaces_the_previous_pin_of_the_handle(self):
+        cache = cache_mode_fixture(pin_fraction=0.5)
+        handle = CacheRequestHandle("a", 0)
+>       cache._pin_prefetch(handle, 3, 200)
+
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:695: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <sglang.srt.mem_cache.unified_radix_cache.UnifiedRadixCache object at 0x717e5a5b0110>
+request = CacheRequestHandle(rid='a', attempt_id=0), node_id = 3, tokens = 200
+
+    def _pin_prefetch(
+        self, request: CacheRequestHandle, node_id: NodeId, tokens: int
+    ) -> None:
+        """Hold a landed storage span until its request takes it (ORACLE_V2_PLAN.md 4.3)."""
+        if self.prefetch_pin_budget_tokens <= 0 or tokens <= 0:
+            return
+        self._unpin_prefetch(request, reason="replaced")
+        if self.pinned_prefetch_tokens + tokens > self.prefetch_pin_budget_tokens:
+            logger.info(
+                "HICACHE_EVT srs_pin_skipped rid=%s tokens=%d pinned=%d budget=%d",
+                request.rid,
+                tokens,
+                self.pinned_prefetch_tokens,
+                self.prefetch_pin_budget_tokens,
+            )
+            return
+        lock_params = self.inc_host_lock_ref(node_id).to_dec_params()
+        self.pinned_prefetch[request] = _PinnedPrefetch(
+            node_id=node_id,
+            lock_params=lock_params,
+            tokens=tokens,
+>           pinned_at=self.decision_clock.perf(),
+                      ^^^^^^^^^^^^^^^^^^^
+        )
+E       AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+
+python/sglang/srt/mem_cache/unified_radix_cache.py:3687: AttributeError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x7179fd02a840>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x717aeb724540>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestPinnedStaging.test_repin_replaces_the_previous_pin_of_the_handle
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 695, in test_repin_replaces_the_previous_pin_of_the_handle
+    cache._pin_prefetch(handle, 3, 200)
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3687, in _pin_prefetch
+    pinned_at=self.decision_clock.perf(),
+              ^^^^^^^^^^^^^^^^^^^
+AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+_________ TestPinnedStaging.test_span_over_the_budget_is_left_unpinned _________
+
+self = <test_storage_read_dispatch.TestPinnedStaging testMethod=test_span_over_the_budget_is_left_unpinned>
+
+    def test_span_over_the_budget_is_left_unpinned(self):
+        cache = cache_mode_fixture(pin_fraction=0.5)
+>       cache._pin_prefetch(CacheRequestHandle("a", 0), 3, 300)
+
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:702: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <sglang.srt.mem_cache.unified_radix_cache.UnifiedRadixCache object at 0x717e5a58a930>
+request = CacheRequestHandle(rid='a', attempt_id=0), node_id = 3, tokens = 300
+
+    def _pin_prefetch(
+        self, request: CacheRequestHandle, node_id: NodeId, tokens: int
+    ) -> None:
+        """Hold a landed storage span until its request takes it (ORACLE_V2_PLAN.md 4.3)."""
+        if self.prefetch_pin_budget_tokens <= 0 or tokens <= 0:
+            return
+        self._unpin_prefetch(request, reason="replaced")
+        if self.pinned_prefetch_tokens + tokens > self.prefetch_pin_budget_tokens:
+            logger.info(
+                "HICACHE_EVT srs_pin_skipped rid=%s tokens=%d pinned=%d budget=%d",
+                request.rid,
+                tokens,
+                self.pinned_prefetch_tokens,
+                self.prefetch_pin_budget_tokens,
+            )
+            return
+        lock_params = self.inc_host_lock_ref(node_id).to_dec_params()
+        self.pinned_prefetch[request] = _PinnedPrefetch(
+            node_id=node_id,
+            lock_params=lock_params,
+            tokens=tokens,
+>           pinned_at=self.decision_clock.perf(),
+                      ^^^^^^^^^^^^^^^^^^^
+        )
+E       AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+
+python/sglang/srt/mem_cache/unified_radix_cache.py:3687: AttributeError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x7179fd02a700>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x717aeb724540>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestPinnedStaging.test_span_over_the_budget_is_left_unpinned
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 702, in test_span_over_the_budget_is_left_unpinned
+    cache._pin_prefetch(CacheRequestHandle("a", 0), 3, 300)
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3687, in _pin_prefetch
+    pinned_at=self.decision_clock.perf(),
+              ^^^^^^^^^^^^^^^^^^^
+AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+____________ TestPinnedStaging.test_stale_pin_is_released_as_a_leak ____________
+
+self = <test_storage_read_dispatch.TestPinnedStaging testMethod=test_stale_pin_is_released_as_a_leak>
+
+    def test_stale_pin_is_released_as_a_leak(self):
+        cache = cache_mode_fixture(pin_fraction=0.5)
+        handle = CacheRequestHandle("a", 0)
+>       cache._pin_prefetch(handle, 3, 200)
+
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:719: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <sglang.srt.mem_cache.unified_radix_cache.UnifiedRadixCache object at 0x7179fd065af0>
+request = CacheRequestHandle(rid='a', attempt_id=0), node_id = 3, tokens = 200
+
+    def _pin_prefetch(
+        self, request: CacheRequestHandle, node_id: NodeId, tokens: int
+    ) -> None:
+        """Hold a landed storage span until its request takes it (ORACLE_V2_PLAN.md 4.3)."""
+        if self.prefetch_pin_budget_tokens <= 0 or tokens <= 0:
+            return
+        self._unpin_prefetch(request, reason="replaced")
+        if self.pinned_prefetch_tokens + tokens > self.prefetch_pin_budget_tokens:
+            logger.info(
+                "HICACHE_EVT srs_pin_skipped rid=%s tokens=%d pinned=%d budget=%d",
+                request.rid,
+                tokens,
+                self.pinned_prefetch_tokens,
+                self.prefetch_pin_budget_tokens,
+            )
+            return
+        lock_params = self.inc_host_lock_ref(node_id).to_dec_params()
+        self.pinned_prefetch[request] = _PinnedPrefetch(
+            node_id=node_id,
+            lock_params=lock_params,
+            tokens=tokens,
+>           pinned_at=self.decision_clock.perf(),
+                      ^^^^^^^^^^^^^^^^^^^
+        )
+E       AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+
+python/sglang/srt/mem_cache/unified_radix_cache.py:3687: AttributeError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x7179fd028fe0>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x717aeb724540>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestPinnedStaging.test_stale_pin_is_released_as_a_leak
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 719, in test_stale_pin_is_released_as_a_leak
+    cache._pin_prefetch(handle, 3, 200)
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3687, in _pin_prefetch
+    pinned_at=self.decision_clock.perf(),
+              ^^^^^^^^^^^^^^^^^^^
+AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+_ TestWriteBacklogHold.test_a_write_acked_short_unlocks_its_pages_and_leaves_them_unstored _
+
+self = <test_storage_read_dispatch.TestWriteBacklogHold testMethod=test_a_write_acked_short_unlocks_its_pages_and_leaves_them_unstored>
+
+    def test_a_write_acked_short_unlocks_its_pages_and_leaves_them_unstored(self):
+        """Any ack returns the lock and the pending tokens (a store that fails every
+        write must not pin host memory); only one covering every page marks the node."""
+        cache = stored_tracking_cache({1: 4, 2: 6})
+        with self.assertLogs(LOGGER, level="INFO") as logs:
+            for node_id in (1, 2):
+                cache.write_backup_storage(node_id)
+            op = dict(cache.tree_core.queued)
+            finish_writes(cache, 4 * PAGE, 6 * PAGE - 1)
+>           drain(cache, 0, write_acks=2)
+
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:839: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:193: in drain
+    cache._drain_storage_control_queues_impl(
+python/sglang/srt/mem_cache/unified_radix_cache.py:3968: in _drain_storage_control_queues_impl
+    _drain_backup()
+python/sglang/srt/mem_cache/unified_radix_cache.py:3922: in _drain_backup
+    self._commit_storage_write(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <sglang.srt.mem_cache.unified_radix_cache.UnifiedRadixCache object at 0x717e5a507cb0>
+entry = _OngoingBackup(node_id=1, lock_params=('dec', 1), tokens=8)
+operation = <sglang.srt.mem_cache.hybrid_cache.hybrid_cache_controller.StorageOperation object at 0x717e5a55dac0>
+stored = True
+
+    def _commit_storage_write(
+        self, entry: _OngoingBackup, *, operation, stored: bool
+    ) -> None:
+        if not stored:
+            logger.info(
+                "HICACHE_EVT h2s_short op=%d node=%d tokens=%d completed=%d",
+                operation.id,
+                entry.node_id,
+                entry.tokens,
+                operation.completed_tokens,
+            )
+        # A split may have cut the node since the submit: each fragment is retired, or
+        # not, as the retire walk decided for it.
+        retired = self.tree_core.finish_storage_write(
+            entry.node_id,
+            op_id=operation.id,
+>           stored_at=self.decision_clock.mono() if stored else None,
+                      ^^^^^^^^^^^^^^^^^^^
+            retire=self._retire_at_ack,
+        )
+E       AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+
+python/sglang/srt/mem_cache/unified_radix_cache.py:3754: AttributeError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x7179fd029c60>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x717aeb724540>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestWriteBacklogHold.test_a_write_acked_short_unlocks_its_pages_and_leaves_them_unstored
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 839, in test_a_write_acked_short_unlocks_its_pages_and_leaves_them_unstored
+    drain(cache, 0, write_acks=2)
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 193, in drain
+    cache._drain_storage_control_queues_impl(
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3968, in _drain_storage_control_queues_impl
+    _drain_backup()
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3922, in _drain_backup
+    self._commit_storage_write(
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3754, in _commit_storage_write
+    stored_at=self.decision_clock.mono() if stored else None,
+              ^^^^^^^^^^^^^^^^^^^
+AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+_ TestWriteBacklogHold.test_a_write_short_on_any_rank_is_unstored_on_every_rank _
+
+self = <test_storage_read_dispatch.TestWriteBacklogHold testMethod=test_a_write_short_on_any_rank_is_unstored_on_every_rank>
+
+    def test_a_write_short_on_any_rank_is_unstored_on_every_rank(self):
+        """completed_tokens is a rank's own count: the verdict is the minimum over TP
+        ranks. A rank that writes nothing votes yes; the detach path asks no other."""
+        cache = stored_tracking_cache({1: 4, 2: 4})
+        cache.tp_world_size = 2
+        reduced_with = []
+    
+        def the_other_rank_cut_the_second_write(votes, op):
+            reduced_with.append(op)
+            votes.copy_(torch.minimum(votes, torch.tensor([1, 0], dtype=votes.dtype)))
+    
+        cache._all_reduce = the_other_rank_cut_the_second_write
+        for node_id in (1, 2):
+            cache.write_backup_storage(node_id)
+        finish_writes(cache, 4 * PAGE, 4 * PAGE)
+>       drain(cache, 0, write_acks=2)
+
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:878: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:193: in drain
+    cache._drain_storage_control_queues_impl(
+python/sglang/srt/mem_cache/unified_radix_cache.py:3968: in _drain_storage_control_queues_impl
+    _drain_backup()
+python/sglang/srt/mem_cache/unified_radix_cache.py:3922: in _drain_backup
+    self._commit_storage_write(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <sglang.srt.mem_cache.unified_radix_cache.UnifiedRadixCache object at 0x7179fd066840>
+entry = _OngoingBackup(node_id=1, lock_params=('dec', 1), tokens=8)
+operation = <sglang.srt.mem_cache.hybrid_cache.hybrid_cache_controller.StorageOperation object at 0x717e5a58a3c0>
+stored = True
+
+    def _commit_storage_write(
+        self, entry: _OngoingBackup, *, operation, stored: bool
+    ) -> None:
+        if not stored:
+            logger.info(
+                "HICACHE_EVT h2s_short op=%d node=%d tokens=%d completed=%d",
+                operation.id,
+                entry.node_id,
+                entry.tokens,
+                operation.completed_tokens,
+            )
+        # A split may have cut the node since the submit: each fragment is retired, or
+        # not, as the retire walk decided for it.
+        retired = self.tree_core.finish_storage_write(
+            entry.node_id,
+            op_id=operation.id,
+>           stored_at=self.decision_clock.mono() if stored else None,
+                      ^^^^^^^^^^^^^^^^^^^
+            retire=self._retire_at_ack,
+        )
+E       AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+
+python/sglang/srt/mem_cache/unified_radix_cache.py:3754: AttributeError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x7179fd02a7a0>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x717aeb724540>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestWriteBacklogHold.test_a_write_short_on_any_rank_is_unstored_on_every_rank
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 878, in test_a_write_short_on_any_rank_is_unstored_on_every_rank
+    drain(cache, 0, write_acks=2)
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 193, in drain
+    cache._drain_storage_control_queues_impl(
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3968, in _drain_storage_control_queues_impl
+    _drain_backup()
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3922, in _drain_backup
+    self._commit_storage_write(
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3754, in _commit_storage_write
+    stored_at=self.decision_clock.mono() if stored else None,
+              ^^^^^^^^^^^^^^^^^^^
+AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+_ TestWriteBacklogHold.test_timed_read_stays_parked_until_the_write_backlog_halves _
+
+self = <test_storage_read_dispatch.TestWriteBacklogHold testMethod=test_timed_read_stays_parked_until_the_write_backlog_halves>
+
+    def test_timed_read_stays_parked_until_the_write_backlog_halves(self):
+        """Fed the cache's pending write tokens, the hold parks a timed read from the
+        threshold down to half while a "now" read launches, logging one line coming on
+        and one going off."""
+        hold = 10 * PAGE
+        cache = cache_mode_fixture(write_hold_tokens=hold)
+        timed, _ = hit(cache, "timed", 2 * PAGE)
+        cache.deadlines[timed] = 60.0
+        hit(cache, "urgent", 2 * PAGE)
+>       drain(cache, 2)
+
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:928: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+test/registered/unit/mem_cache/test_storage_read_dispatch.py:193: in drain
+    cache._drain_storage_control_queues_impl(
+python/sglang/srt/mem_cache/unified_radix_cache.py:3966: in _drain_storage_control_queues_impl
+    _drain_and_alloc_storage_hit()
+python/sglang/srt/mem_cache/unified_radix_cache.py:3861: in _drain_and_alloc_storage_hit
+    self._park_storage_hit(operation)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <sglang.srt.mem_cache.unified_radix_cache.UnifiedRadixCache object at 0x717e5a55f6b0>
+operation = namespace(request_id='timed', handle=CacheRequestHandle(rid='timed', attempt_id=0), storage_hit_count=4, hash_value=['...quested_tokens=4, host_indices=None, start_time=-1.0, is_terminated=<function hit.<locals>.<lambda> at 0x7179fd040720>)
+
+    def _park_storage_hit(self, operation) -> None:
+        """Deadline order: hold the hit without host memory until dispatch."""
+        request = operation.handle
+        pages = operation.storage_hit_count // self.page_size
+>       now = self.decision_clock.perf()
+              ^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+
+python/sglang/srt/mem_cache/unified_radix_cache.py:3578: AttributeError
+
+During handling of the above exception, another exception occurred:
+python/sglang/test/test_utils.py:2400: in _callTestMethod
+    retry(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function CustomTestCase._callTestMethod.<locals>.<lambda> at 0x7179fd042700>
+max_retry = 0, initial_delay = 2.0, max_delay = 60.0
+should_retry = <function <lambda> at 0x717aeb724540>
+
+    def retry(
+        fn,
+        max_retry: int,
+        initial_delay: float = 2.0,
+        max_delay: float = 60.0,
+        should_retry: Callable[[Any], bool] = lambda e: True,
+    ):
+        for try_index in itertools.count():
+            try:
+                return fn()
+            except SkipTest:
+                # Do NOT retry skipped tests - used in CI and unittest
+                raise
+            except _ShouldStop:
+                # `unittest.case._ShouldStop` is raised by `subTest.__exit__`
+                # when a subtest fails/skips and `result.failfast` is True
+                # (CI invokes `python3 file.py -f`). It signals the outer
+                # `testPartExecutor` to stop the test method cleanly; do
+                # NOT retry, just propagate so unittest handles it.
+                raise
+            except Exception as e:
+                traceback.print_exc()
+    
+                if try_index >= max_retry:
+>                   raise Exception(f"retry() exceed maximum number of retries.")
+E                   Exception: retry() exceed maximum number of retries.
+
+python/sglang/srt/utils/common.py:3697: Exception
+----------------------------- Captured stdout call -----------------------------
+[CI Test Method] TestWriteBacklogHold.test_timed_read_stays_parked_until_the_write_backlog_halves
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/sgl-workspace/sglang/python/sglang/srt/utils/common.py", line 3682, in retry
+    return fn()
+           ^^^^
+  File "/sgl-workspace/sglang/python/sglang/test/test_utils.py", line 2401, in <lambda>
+    lambda: super(CustomTestCase, self)._callTestMethod(method),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/case.py", line 589, in _callTestMethod
+    if method() is not None:
+       ^^^^^^^^
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 928, in test_timed_read_stays_parked_until_the_write_backlog_halves
+    drain(cache, 2)
+  File "/sgl-workspace/sglang/test/registered/unit/mem_cache/test_storage_read_dispatch.py", line 193, in drain
+    cache._drain_storage_control_queues_impl(
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3966, in _drain_storage_control_queues_impl
+    _drain_and_alloc_storage_hit()
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3861, in _drain_and_alloc_storage_hit
+    self._park_storage_hit(operation)
+  File "/sgl-workspace/sglang/python/sglang/srt/mem_cache/unified_radix_cache.py", line 3578, in _park_storage_hit
+    now = self.decision_clock.perf()
+          ^^^^^^^^^^^^^^^^^^^
+AttributeError: 'UnifiedRadixCache' object has no attribute 'decision_clock'. Did you mean: 'make_decision_clock'?
+=============================== warnings summary ===============================
+../../opt/sglang/lib/python3.12/site-packages/_pytest/config/__init__.py:1464
+  /opt/sglang/lib/python3.12/site-packages/_pytest/config/__init__.py:1464: PytestConfigWarning: Unknown config option: asyncio_mode
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+../../opt/sglang/lib/python3.12/site-packages/torch/jit/_script.py:365: 14 warnings
+  /opt/sglang/lib/python3.12/site-packages/torch/jit/_script.py:365: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED test/registered/unit/mem_cache/test_storage_read_dispatch.py::TestParkAndDispatch::test_budget_counts_pinned_tokens_but_not_for_a_now_read
+FAILED test/registered/unit/mem_cache/test_storage_read_dispatch.py::TestParkAndDispatch::test_dispatch_is_by_deadline_within_the_window
+FAILED test/registered/unit/mem_cache/test_storage_read_dispatch.py::TestParkAndDispatch::test_parked_hit_holds_no_host_memory_until_dispatch
+FAILED test/registered/unit/mem_cache/test_storage_read_dispatch.py::TestParkAndDispatch::test_release_subtracts_exactly_the_dispatched_charge
+FAILED test/registered/unit/mem_cache/test_storage_read_dispatch.py::TestParkAndDispatch::test_revoked_or_aborted_parked_read_is_dropped_at_dispatch
+FAILED test/registered/unit/mem_cache/test_storage_read_dispatch.py::TestParkAndDispatch::test_room_refused_is_reported_once_whole_for_a_revoke_and_by_the_cut
+FAILED test/registered/unit/mem_cache/test_storage_read_dispatch.py::TestParkAndDispatch::test_soft_pins_free_a_staged_read_so_the_asking_read_launches_whole
+FAILED test/registered/unit/mem_cache/test_storage_read_dispatch.py::TestParkAndDispatch::test_timeout_policy_never_cuts_a_parked_read
+FAILED test/registered/unit/mem_cache/test_storage_read_dispatch.py::TestReadOwnerHooks::test_a_held_read_holds_no_memory_and_keeps_its_turn_waiting
+FAILED test/registered/unit/mem_cache/test_storage_read_dispatch.py::TestReadOwnerHooks::test_every_answered_lookup_is_reported_once_with_what_it_asked_and_found
+FAILED test/registered/unit/mem_cache/test_storage_read_dispatch.py::TestReadOwnerHooks::test_joining_a_read_under_way_does_not_ask_the_gate
+FAILED test/registered/unit/mem_cache/test_storage_read_dispatch.py::TestReadOwnerHooks::test_the_gate_that_reads_the_prompt_gets_it_whole_from_the_match_on
+FAILED test/registered/unit/mem_cache/test_storage_read_dispatch.py::TestReadLine::test_only_a_parked_read_can_be_dropped_and_its_turn_is_then_free_to_admit
+FAILED test/registered/unit/mem_cache/test_storage_read_dispatch.py::TestReadLine::test_the_lags_are_taken_at_park_dispatch_and_landing_once_installed
+FAILED test/registered/unit/mem_cache/test_storage_read_dispatch.py::TestReadLine::test_the_line_is_the_launched_reads_and_the_parked_ones_ordered_no_later
+FAILED test/registered/unit/mem_cache/test_storage_read_dispatch.py::TestPinnedStaging::test_pin_is_one_host_lock_released_once
+FAILED test/registered/unit/mem_cache/test_storage_read_dispatch.py::TestPinnedStaging::test_repin_replaces_the_previous_pin_of_the_handle
+FAILED test/registered/unit/mem_cache/test_storage_read_dispatch.py::TestPinnedStaging::test_span_over_the_budget_is_left_unpinned
+FAILED test/registered/unit/mem_cache/test_storage_read_dispatch.py::TestPinnedStaging::test_stale_pin_is_released_as_a_leak
+FAILED test/registered/unit/mem_cache/test_storage_read_dispatch.py::TestWriteBacklogHold::test_a_write_acked_short_unlocks_its_pages_and_leaves_them_unstored
+FAILED test/registered/unit/mem_cache/test_storage_read_dispatch.py::TestWriteBacklogHold::test_a_write_short_on_any_rank_is_unstored_on_every_rank
+FAILED test/registered/unit/mem_cache/test_storage_read_dispatch.py::TestWriteBacklogHold::test_timed_read_stays_parked_until_the_write_backlog_halves
+22 failed, 19 passed, 15 warnings, 11 subtests passed in 14.99s

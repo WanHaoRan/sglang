@@ -1,0 +1,103 @@
+FF.........                                                          [100%]
+=================================== FAILURES ===================================
+_ TestPPPrefetchTicket.test_allocation_error_preserves_ack_sequence_and_next_ticket _
+
+self = <test_pp_prefetch_ticket.TestPPPrefetchTicket testMethod=test_allocation_error_preserves_ack_sequence_and_next_ticket>
+
+    def test_allocation_error_preserves_ack_sequence_and_next_ticket(self):
+        c = self.c
+        self.submit(
+            pools=[
+                PoolTransfer(PoolName.SWA, host_indices=torch.arange(4), keys=["h1"])
+            ]
+        )
+        ticket = c.pp_prefetch_states.pop("hit").ticket
+        following = pickle.loads(pickle.dumps(ticket))
+        following.handle = CacheRequestHandle("next", 0)
+        c.pp_rank = 1
+        kv = torch.arange(8)
+        c.mem_pool_host.alloc.side_effect = [
+            kv,
+            KeyError(PoolName.SWA),
+            torch.arange(8),
+            torch.arange(4),
+        ]
+        with self.assertLogs(level="ERROR"):
+            self.run_commands(ticket, following)
+        failed = c.pp_prefetch_states["hit"].operation
+        self.assertTrue(failed.is_terminated())
+        c.mem_pool_host.free.assert_called_once_with(kv, pool=PoolName.KV)
+        c.page_get_func = Mock(return_value=1)
+        c.storage_backend = Mock()
+        c.storage_backend.batch_get_v2.return_value = {"swa": [True]}
+        with (
+            patch("sglang.srt.managers.cache_controller.STORAGE_BATCH_SIZE", 1),
+            patch.object(
+                c.storage_stop_event, "is_set", side_effect=[False, False, True]
+            ),
+        ):
+>           c.prefetch_io_aux_func()
+
+test/registered/unit/mem_cache/test_pp_prefetch_ticket.py:241: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+python/sglang/srt/managers/cache_controller.py:1202: in prefetch_io_aux_func
+    self._observe_storage_read(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <sglang.srt.mem_cache.hybrid_cache.hybrid_cache_controller.HybridCacheController object at 0x76d6256efaa0>
+pages = 2, seconds = 3.781399936997332e-05
+
+    def _observe_storage_read(self, *, pages: int, seconds: float) -> None:
+        """Fold one completed read into the ms-per-page EWMA (I/O thread)."""
+        if pages <= 0 or seconds <= 0:
+            return
+        ms_per_page = seconds * 1000.0 / pages
+>       ewma = self._storage_read_ms_ewma
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'HybridCacheController' object has no attribute '_storage_read_ms_ewma'
+
+python/sglang/srt/managers/cache_controller.py:1221: AttributeError
+__ TestPPPrefetchTicket.test_cancel_before_ticket_defers_free_until_final_ack __
+
+self = <test_pp_prefetch_ticket.TestPPPrefetchTicket testMethod=test_cancel_before_ticket_defers_free_until_final_ack>
+
+    def test_cancel_before_ticket_defers_free_until_final_ack(self):
+        c, cache = self.c, self.cache
+        self.submit(pools=[PoolTransfer(PoolName.SWA, host_indices=torch.arange(4))])
+        ticket = c.pp_prefetch_states.pop("hit").ticket
+        c.pp_rank = 1
+        cache.bind_prefetch_ticket("hit")
+>       cache.finish(ticket.handle, CacheRequestOutcome.ABORT)
+
+test/registered/unit/mem_cache/test_pp_prefetch_ticket.py:262: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+python/sglang/srt/mem_cache/base_prefix_cache.py:384: in finish
+    self.release_aborted_request(handle)
+python/sglang/srt/mem_cache/unified_radix_cache.py:3025: in release_aborted_request
+    self._unpin_prefetch(request, reason="abort")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <sglang.srt.mem_cache.unified_radix_cache.UnifiedRadixCache object at 0x76d62548c6b0>
+request = CacheRequestHandle(rid='hit', attempt_id=0), reason = 'abort'
+
+    def _unpin_prefetch(self, request: CacheRequestHandle, *, reason: str) -> None:
+>       pin = self.pinned_prefetch.pop(request, None)
+              ^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'UnifiedRadixCache' object has no attribute 'pinned_prefetch'. Did you mean: '_pin_prefetch'?
+
+python/sglang/srt/mem_cache/unified_radix_cache.py:3638: AttributeError
+=============================== warnings summary ===============================
+../../opt/sglang/lib/python3.12/site-packages/_pytest/config/__init__.py:1464
+  /opt/sglang/lib/python3.12/site-packages/_pytest/config/__init__.py:1464: PytestConfigWarning: Unknown config option: asyncio_mode
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+../../opt/sglang/lib/python3.12/site-packages/torch/jit/_script.py:365: 14 warnings
+  /opt/sglang/lib/python3.12/site-packages/torch/jit/_script.py:365: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED test/registered/unit/mem_cache/test_pp_prefetch_ticket.py::TestPPPrefetchTicket::test_allocation_error_preserves_ack_sequence_and_next_ticket
+FAILED test/registered/unit/mem_cache/test_pp_prefetch_ticket.py::TestPPPrefetchTicket::test_cancel_before_ticket_defers_free_until_final_ack
+2 failed, 9 passed, 15 warnings, 4 subtests passed in 11.49s

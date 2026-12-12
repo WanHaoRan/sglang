@@ -129,8 +129,11 @@ for a in "${COMMON[@]}"; do
 done
 
 l3_prep() {
-  [ "$(findmnt -n -o SOURCE -T /mnt/ssd/hicache_l3 2>/dev/null)" = /dev/vdc ] \
-    || { echo "STOP: /mnt/ssd/hicache_l3 is not on /dev/vdc: the SSD is not mounted (RUNBOOK 2.2); every L3 write would land on the root disk"; exit 1; }
+  # L3_DEVICE (env): the device /mnt/ssd must be mounted from. /dev/vdc is the H200 box's volume; another box sets it
+  # on its container (docker run -e L3_DEVICE=...), so every docker exec sees it.
+  local dev=${L3_DEVICE:-/dev/vdc}
+  [ "$(findmnt -n -o SOURCE -T /mnt/ssd/hicache_l3 2>/dev/null)" = "$dev" ] \
+    || { echo "STOP: /mnt/ssd/hicache_l3 is not on $dev: the SSD is not mounted (RUNBOOK 2.2); every L3 write would land on the root disk"; exit 1; }
   # cleaner watermarks are a % of the FILESYSTEM: the 80/70 default is 1.82/1.59 TiB on this 2.27 TiB disk (RUNBOOK 5.3)
   if [ -n "$L3_CLEANER_PCT" ]; then
     printf '{"prefetch_threshold": 256, "prefetch_timeout_base": 1.0, "prefetch_timeout_per_ki_token": 0.25, "l3_cleaner_high_watermark": %s, "l3_cleaner_low_watermark": %s}\n' \

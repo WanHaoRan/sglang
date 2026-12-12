@@ -1,0 +1,58 @@
+..F.                                                                     [100%]
+=================================== FAILURES ===================================
+_ TestUnifiedPPSyncBatching.test_buffer_mode_follower_drains_rank_local_completions _
+
+self = <test_hicache_pp_sync_drain.TestUnifiedPPSyncBatching testMethod=test_buffer_mode_follower_drains_rank_local_completions>
+
+    def test_buffer_mode_follower_drains_rank_local_completions(self):
+        cache = self._make_cache(1, [True, False], [True, True])
+        cache.host_memory_mode = "buffer_only"
+        cache.tree_core.enable_storage = True
+        cache._all_reduce_attn_groups = MagicMock()
+        cache._drain_storage_control_queues_impl = MagicMock()
+        cc = cache.cache_controller
+        for size, name in enumerate(
+            (
+                "prefetch_hit_queue",
+                "ack_prefetch_queue",
+                "ack_backup_queue",
+                "host_mem_release_queue",
+            ),
+            start=1,
+        ):
+            queue = Queue()
+            for _ in range(size):
+                queue.put(object())
+            setattr(cc, name, queue)
+    
+>       cache.check_hicache_events()
+
+test/registered/unit/mem_cache/test_hicache_pp_sync_drain.py:130: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+python/sglang/srt/mem_cache/unified_radix_cache.py:4377: in check_hicache_events
+    self._dispatch_storage_reads()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <sglang.srt.mem_cache.unified_radix_cache.UnifiedRadixCache object at 0x72da4e3f3290>
+
+    def _dispatch_storage_reads(self) -> None:
+        """Hand parked storage hits to the read thread, earliest deadline first."""
+>       srs = self.read_scheduler
+              ^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'UnifiedRadixCache' object has no attribute 'read_scheduler'
+
+python/sglang/srt/mem_cache/unified_radix_cache.py:3605: AttributeError
+=============================== warnings summary ===============================
+../../opt/sglang/lib/python3.12/site-packages/_pytest/config/__init__.py:1464
+  /opt/sglang/lib/python3.12/site-packages/_pytest/config/__init__.py:1464: PytestConfigWarning: Unknown config option: asyncio_mode
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+../../opt/sglang/lib/python3.12/site-packages/torch/jit/_script.py:365: 14 warnings
+  /opt/sglang/lib/python3.12/site-packages/torch/jit/_script.py:365: DeprecationWarning: `torch.jit.script_method` is deprecated. Please switch to `torch.compile` or `torch.export`.
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED test/registered/unit/mem_cache/test_hicache_pp_sync_drain.py::TestUnifiedPPSyncBatching::test_buffer_mode_follower_drains_rank_local_completions
+1 failed, 3 passed, 15 warnings in 9.22s

@@ -25,6 +25,7 @@ from sglang.srt.managers.scheduler_components.prefill_load_hold import (
     MIN_LOAD_TOKENS,
     PrefillLoadHold,
 )
+from sglang.srt.mem_cache.decision_clock import DecisionClock
 
 register_cpu_ci(est_time=11, suite="base-a-test-cpu")
 
@@ -40,6 +41,7 @@ class TestSchedulerHiCacheEvents(unittest.TestCase):
         s.tree_cache = SimpleNamespace(check_hicache_events=self.calls.drain)
         s._process_storage_prefetch_retries = self.calls.retry
         s.next_turn_prefetch = None
+        s.decision_clock = DecisionClock()
         s.process_pending_chunked_abort = Mock()
         s.process_prefill_chunk = Mock()
         s.dp_attn_adapter = Mock()
@@ -205,7 +207,7 @@ def _hold_scheduler(*, prefill_batch, load_done):
     s.ngram_embedding_manager.prepare_for_forward.side_effect = lambda b, **_: b
     s.update_running_batch = MagicMock(side_effect=lambda batch: batch)
     s.tree_cache = MagicMock()
-    s.tree_cache.is_load_back_event_done.side_effect = lambda i: load_done[0]
+    s.tree_cache.is_load_back_landed.side_effect = lambda i: load_done[0]
     s.prefill_load_hold = PrefillLoadHold(max_steps=4)
     return s
 
@@ -236,7 +238,7 @@ class TestLoadHoldWiring(unittest.TestCase):
         self.assertEqual(s.get_new_batch_prefill.call_count, 1)
         load_done[0] = True
         self.assertIs(_next_batch(s), batch)
-        s.tree_cache.is_load_back_event_done.assert_called_with(1)
+        s.tree_cache.is_load_back_landed.assert_called_with(1)
         self.assertIsNone(s.prefill_load_hold.held)
 
     def test_a_batch_that_starts_a_chunked_prefill_is_not_held(self):
@@ -333,6 +335,7 @@ def _walk(lookahead, script, *, hierarchical=True, ongoing=()):
     s.dllm_config = s.model_config = s.token_to_kv_pool_allocator = None
     s.truncation_align_size = None
     s.disaggregation_mode = DisaggregationMode.NULL
+    s.decision_clock = DecisionClock()
     s.get_num_allocatable_reqs = MagicMock(return_value=100)
     s.policy = MagicMock()
     s.processed_tokens_counter = MagicMock()

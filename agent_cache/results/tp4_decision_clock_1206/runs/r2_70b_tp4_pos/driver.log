@@ -1,0 +1,62 @@
+arm: three_tier_wc_oracle_v2_nu_owned  level: custom_L1100000_H12 (L1=100000 tokens, host=12 GB)  model: meta-llama/Llama-3.3-70B-Instruct  ctx: 65536  run dir: /sgl-workspace/sglang/agent_cache/results/tp4_decision_clock_1206/runs/r2_70b_tp4_pos  extra: --attention-backend fa3 --max-total-tokens 100000 --host 127.0.0.1 --hicache-storage-next-turn-read-timing expected_cost --hicache-storage-next-turn-memory-price 5e-5 --hicache-storage-next-turn-price-learning off --hicache-storage-next-turn-soft-pins on --radix-eviction-policy return_chance --radix-eviction-policy-config {"horizon_s":30,"queued_order":"farthest"}  --tp-size 4 --attention-backend flashinfer
+engine: /sgl-workspace/sglang/python/sglang
+launched three_tier_wc_oracle_v2_nu_owned: pid 91474   (watch: tail -f /sgl-workspace/sglang/agent_cache/results/tp4_decision_clock_1206/runs/r2_70b_tp4_pos/server.log)
+READY: three_tier_wc_oracle_v2_nu_owned after 113s
+template loaded:  0   (want 0: stock template)
+device pool:      max_total_num_tokens=99968   (want 100000)
+weight kernel:    mem usage=32.92 GB   marlin lines: 0 (want 0 on SM90)
+profiled warning: 0   (want 0)
+host pool:        host pool: 146496 tokens, 12.00 GB   (want 12 GB)
+nixl backend:     4   (want 1)
+prefetch policy:  'hicache_storage_prefetch_policy': 'wait_complete'   (want wait_complete)
+L3 cleaner dir:   HiCacheL3Cleaner started: dirs=['/mnt/ssd/hicache_l3']   (want /mnt/ssd/hicache_l3)
+L3 cleaner marks: high=90.0% low=80.0%   (want 90,80)
+re-query cap:     'hicache_storage_prefetch_retry_max_attempts': 8   (want 8)
+next-turn mode:   'hicache_storage_next_turn_prefetch': 'on', prefetcher banner 4   (want on, banner 1)
+retry interval:   'hicache_storage_prefetch_retry_poll_interval': 0   (want 0)
+read order:       'hicache_storage_read_order': 'deadline', 'hicache_storage_prefetch_pin_fraction': 0.3, srs banner 4 retry_poll_interval=0   (want deadline, pin 0.3, banner 1 retry_poll_interval=0)
+write policy:     'hicache_write_policy': 'write_through'   (want write_through)
+eviction policy:  'radix_eviction_policy': 'return_chance'   (want next_use)
+[60 s] live 10, in flight 9, requests 54 (+0 warmup), errors 0, idle skipped 0 s
+[120 s] live 18, in flight 17, requests 117 (+0 warmup), errors 0, idle skipped 0 s
+[180 s] live 24, in flight 22, requests 192 (+0 warmup), errors 0, idle skipped 0 s
+[240 s] live 24, in flight 22, requests 262 (+0 warmup), errors 0, idle skipped 0 s
+[300 s] live 24, in flight 19, requests 326 (+0 warmup), errors 0, idle skipped 0 s
+[360 s] live 24, in flight 24, requests 390 (+0 warmup), errors 0, idle skipped 0 s
+[420 s] live 24, in flight 21, requests 449 (+0 warmup), errors 0, idle skipped 0 s
+[480 s] live 24, in flight 23, requests 488 (+0 warmup), errors 0, idle skipped 0 s
+[540 s] live 24, in flight 22, requests 521 (+0 warmup), errors 0, idle skipped 0 s
+[600 s] live 24, in flight 24, requests 552 (+0 warmup), errors 0, idle skipped 0 s
+[660 s] live 24, in flight 21, requests 591 (+0 warmup), errors 0, idle skipped 0 s
+[720 s] live 24, in flight 24, requests 631 (+0 warmup), errors 0, idle skipped 0 s
+[780 s] live 24, in flight 24, requests 659 (+0 warmup), errors 0, idle skipped 0 s
+[840 s] live 24, in flight 22, requests 696 (+0 warmup), errors 0, idle skipped 0 s
+[900 s] live 24, in flight 21, requests 734 (+0 warmup), errors 0, idle skipped 0 s
+[960 s] live 24, in flight 23, requests 766 (+0 warmup), errors 0, idle skipped 0 s
+[1020 s] live 24, in flight 21, requests 789 (+0 warmup), errors 0, idle skipped 0 s
+[1080 s] live 24, in flight 23, requests 819 (+0 warmup), errors 0, idle skipped 0 s
+[1140 s] live 24, in flight 22, requests 845 (+0 warmup), errors 0, idle skipped 0 s
+[1200 s] live 24, in flight 23, requests 872 (+0 warmup), errors 0, idle skipped 0 s
+[1260 s] live 24, in flight 23, requests 900 (+0 warmup), errors 0, idle skipped 0 s
+[1320 s] live 24, in flight 23, requests 931 (+0 warmup), errors 0, idle skipped 0 s
+[1380 s] live 24, in flight 23, requests 960 (+0 warmup), errors 0, idle skipped 0 s
+[1440 s] live 24, in flight 24, requests 982 (+0 warmup), errors 0, idle skipped 0 s
+[1500 s] live 23, in flight 23, requests 1012 (+0 warmup), errors 0, idle skipped 0 s
+summary: {"kind": "summary", "tag": "r2_70b_tp4_pos", "elapsed_s": 1530.0, "wall_s": 1530.0, "profile": 1022, "warmup": 0, "errors": 0, "skipped": 294, "plays": 45, "releases": 0, "mean_ttft_s": 22.6636, "idle_jumps": 0, "idle_skipped_s": 0.0}
+run | requests | errors | TTFT mean | p50 | p90 | p99 | out tok/s | req/min | device | host | storage | recomp | ideal | deliv/ideal
+/sgl-workspace/sglang/agent_cache/results/tp4_decision_clock_1206/runs/r2_70b_tp4_pos/programs_012150_r2_70b_tp4_pos/client.jsonl | 1022 | 0 | 22.6636 | 21.1845 | 47.4323 | 60.0441 | 87.5 | 40.08 | 0.1437 | 0.2504 | 0.3239 | 0.282 | 0.946 | 0.7589
+
+/sgl-workspace/sglang/agent_cache/results/tp4_decision_clock_1206/runs/r2_70b_tp4_pos/programs_012150_r2_70b_tp4_pos/client.jsonl: TTFT by wait {"0-1s": 20.5628, "1-10s": 26.4573, "10-60s": 31.1221, "60-300s": null, "300-1800s": null, "1800s+": null}
+client rc=0
+run: /home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/runs/r2_70b_tp4_pos
+tp_size: 'tp_size': 4; attention: 'attention_backend': 'flashinfer'; pools:  1 max_total_num_tokens=99968;
+decision clock agreed: 4 lines (want 4, one a rank)
+consensus checker on: 4 lines (want 4)
+negative control loaded: 0 processes
+rank divergence: 0 lines
+server alive at the end: yes
+tracebacks: 0
+ntp_plan=990 ntp_arrive=979 ntp_stage=96 ntp_refetch=2687 ntp_admit=971 ntp_end=45 srs_park=2908 srs_dispatch=2904 srs_pin=894 srs_unpin=893 load_hold=277 load_back_init=740 evict_device=1187 evict_host=915 pass_over=0 prefetch_start=3600 
+rank 1: 31482 decision lines, 1366 differ from rank 0's 31482
+rank 2: 31482 decision lines, 1258 differ from rank 0's 31482
+rank 3: 31482 decision lines, 1290 differ from rank 0's 31482

@@ -1,0 +1,739 @@
+/home/wanhr/sglang/agent_cache/baselines/continuum/.venv/lib/python3.12/site-packages/torch/cuda/__init__.py:63: FutureWarning: The pynvml package is deprecated. Please install nvidia-ml-py instead. If you did not install pynvml directly, please report this to the maintainers of the package that installed pynvml for you.
+  import pynvml  # type: ignore[import]
+INFO 12-08 05:52:10 [__init__.py:216] Automatically detected platform cuda.
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:52:11 [api_server.py:1896] vLLM API server version 0.10.2
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:52:11 [utils.py:328] non-default args: {'model_tag': 'meta-llama/Llama-3.3-70B-Instruct', 'host': '127.0.0.1', 'port': 30000, 'enable_prompt_tokens_details': True, 'model': 'meta-llama/Llama-3.3-70B-Instruct', 'max_model_len': 131072, 'generation_config': 'vllm', 'tensor_parallel_size': 4, 'kv_cache_memory_bytes': 50446991360, 'max_num_batched_tokens': 8192, 'max_num_seqs': 64, 'scheduling_policy': 'continuum'}
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:52:11 [arg_utils.py:486] HF_HUB_OFFLINE is True, replace model_id [meta-llama/Llama-3.3-70B-Instruct] to model_path [/home/wanhr/.cache/huggingface/hub/models--meta-llama--Llama-3.3-70B-Instruct/snapshots/6f6073b423013f6a7d4d9f39144961bfbfbc386b]
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:52:17 [__init__.py:742] Resolved architecture: LlamaForCausalLM
+[1;36m(APIServer pid=141099)[0;0m `torch_dtype` is deprecated! Use `dtype` instead!
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:52:17 [__init__.py:1815] Using max model len 131072
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:52:18 [scheduler.py:222] Chunked prefill is enabled with max_num_batched_tokens=8192.
+/home/wanhr/sglang/agent_cache/baselines/continuum/.venv/lib/python3.12/site-packages/torch/cuda/__init__.py:63: FutureWarning: The pynvml package is deprecated. Please install nvidia-ml-py instead. If you did not install pynvml directly, please report this to the maintainers of the package that installed pynvml for you.
+  import pynvml  # type: ignore[import]
+INFO 12-08 05:52:21 [__init__.py:216] Automatically detected platform cuda.
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:52:22 [core.py:654] Waiting for init message from front-end.
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:52:22 [core.py:76] Initializing a V1 LLM engine (v0.10.2) with config: model='/home/wanhr/.cache/huggingface/hub/models--meta-llama--Llama-3.3-70B-Instruct/snapshots/6f6073b423013f6a7d4d9f39144961bfbfbc386b', speculative_config=None, tokenizer='/home/wanhr/.cache/huggingface/hub/models--meta-llama--Llama-3.3-70B-Instruct/snapshots/6f6073b423013f6a7d4d9f39144961bfbfbc386b', skip_tokenizer_init=False, tokenizer_mode=auto, revision=None, tokenizer_revision=None, trust_remote_code=False, dtype=torch.bfloat16, max_seq_len=131072, download_dir=None, load_format=auto, tensor_parallel_size=4, pipeline_parallel_size=1, data_parallel_size=1, disable_custom_all_reduce=False, quantization=None, enforce_eager=False, kv_cache_dtype=auto, device_config=cuda, decoding_config=DecodingConfig(backend='auto', disable_fallback=False, disable_any_whitespace=False, disable_additional_properties=False, reasoning_backend=''), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None), seed=0, served_model_name=/home/wanhr/.cache/huggingface/hub/models--meta-llama--Llama-3.3-70B-Instruct/snapshots/6f6073b423013f6a7d4d9f39144961bfbfbc386b, enable_prefix_caching=True, chunked_prefill_enabled=True, use_async_output_proc=True, pooler_config=None, compilation_config={"level":3,"debug_dump_path":"","cache_dir":"","backend":"","custom_ops":[],"splitting_ops":["vllm.unified_attention","vllm.unified_attention_with_output","vllm.mamba_mixer2","vllm.mamba_mixer","vllm.short_conv","vllm.linear_attention","vllm.plamo2_mamba_mixer","vllm.gdn_attention"],"use_inductor":true,"compile_sizes":[],"inductor_compile_config":{"enable_auto_functionalized_v2":false},"inductor_passes":{},"cudagraph_mode":1,"use_cudagraph":true,"cudagraph_num_of_warmups":1,"cudagraph_capture_sizes":[128,120,112,104,96,88,80,72,64,56,48,40,32,24,16,8,4,2,1],"cudagraph_copy_inputs":false,"full_cuda_graph":false,"pass_config":{},"max_capture_size":128,"local_cache_dir":null}
+[1;36m(EngineCore_DP0 pid=141408)[0;0m WARNING 12-08 05:52:22 [multiproc_worker_utils.py:273] Reducing Torch parallelism from 96 threads to 1 to avoid unnecessary CPU contention. Set OMP_NUM_THREADS in the external environment to tune this value as needed.
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:52:22 [shm_broadcast.py:289] vLLM message queue communication handle: Handle(local_reader_ranks=[0, 1, 2, 3], buffer_handle=(4, 16777216, 10, 'psm_f1520b9a'), local_subscribe_addr='ipc:///tmp/9b18de25-590e-4ad5-bf24-b81a0328e97e', remote_subscribe_addr=None, remote_addr_ipv6=False)
+/home/wanhr/sglang/agent_cache/baselines/continuum/.venv/lib/python3.12/site-packages/torch/cuda/__init__.py:63: FutureWarning: The pynvml package is deprecated. Please install nvidia-ml-py instead. If you did not install pynvml directly, please report this to the maintainers of the package that installed pynvml for you.
+  import pynvml  # type: ignore[import]
+/home/wanhr/sglang/agent_cache/baselines/continuum/.venv/lib/python3.12/site-packages/torch/cuda/__init__.py:63: FutureWarning: The pynvml package is deprecated. Please install nvidia-ml-py instead. If you did not install pynvml directly, please report this to the maintainers of the package that installed pynvml for you.
+  import pynvml  # type: ignore[import]
+/home/wanhr/sglang/agent_cache/baselines/continuum/.venv/lib/python3.12/site-packages/torch/cuda/__init__.py:63: FutureWarning: The pynvml package is deprecated. Please install nvidia-ml-py instead. If you did not install pynvml directly, please report this to the maintainers of the package that installed pynvml for you.
+  import pynvml  # type: ignore[import]
+/home/wanhr/sglang/agent_cache/baselines/continuum/.venv/lib/python3.12/site-packages/torch/cuda/__init__.py:63: FutureWarning: The pynvml package is deprecated. Please install nvidia-ml-py instead. If you did not install pynvml directly, please report this to the maintainers of the package that installed pynvml for you.
+  import pynvml  # type: ignore[import]
+INFO 12-08 05:52:25 [__init__.py:216] Automatically detected platform cuda.
+INFO 12-08 05:52:26 [__init__.py:216] Automatically detected platform cuda.
+INFO 12-08 05:52:26 [__init__.py:216] Automatically detected platform cuda.
+INFO 12-08 05:52:26 [__init__.py:216] Automatically detected platform cuda.
+W1208 05:52:27.708000 141554 torch/utils/cpp_extension.py:2425] TORCH_CUDA_ARCH_LIST is not set, all archs for visible cards are included for compilation. 
+W1208 05:52:27.708000 141554 torch/utils/cpp_extension.py:2425] If this is not desired, please set os.environ['TORCH_CUDA_ARCH_LIST'] to specific architectures.
+W1208 05:52:28.226000 141552 torch/utils/cpp_extension.py:2425] TORCH_CUDA_ARCH_LIST is not set, all archs for visible cards are included for compilation. 
+W1208 05:52:28.226000 141552 torch/utils/cpp_extension.py:2425] If this is not desired, please set os.environ['TORCH_CUDA_ARCH_LIST'] to specific architectures.
+W1208 05:52:28.344000 141553 torch/utils/cpp_extension.py:2425] TORCH_CUDA_ARCH_LIST is not set, all archs for visible cards are included for compilation. 
+W1208 05:52:28.344000 141553 torch/utils/cpp_extension.py:2425] If this is not desired, please set os.environ['TORCH_CUDA_ARCH_LIST'] to specific architectures.
+W1208 05:52:28.625000 141551 torch/utils/cpp_extension.py:2425] TORCH_CUDA_ARCH_LIST is not set, all archs for visible cards are included for compilation. 
+W1208 05:52:28.625000 141551 torch/utils/cpp_extension.py:2425] If this is not desired, please set os.environ['TORCH_CUDA_ARCH_LIST'] to specific architectures.
+INFO 12-08 05:52:29 [shm_broadcast.py:289] vLLM message queue communication handle: Handle(local_reader_ranks=[0], buffer_handle=(1, 10485760, 10, 'psm_4e14a880'), local_subscribe_addr='ipc:///tmp/f6353eff-bcc0-473d-8b70-f1a01142ee14', remote_subscribe_addr=None, remote_addr_ipv6=False)
+INFO 12-08 05:52:29 [shm_broadcast.py:289] vLLM message queue communication handle: Handle(local_reader_ranks=[0], buffer_handle=(1, 10485760, 10, 'psm_6f9006a6'), local_subscribe_addr='ipc:///tmp/264ede95-28dc-4366-baf5-c56bdad7a3c5', remote_subscribe_addr=None, remote_addr_ipv6=False)
+INFO 12-08 05:52:30 [shm_broadcast.py:289] vLLM message queue communication handle: Handle(local_reader_ranks=[0], buffer_handle=(1, 10485760, 10, 'psm_f345e536'), local_subscribe_addr='ipc:///tmp/6f56f695-237b-4180-8074-8dc8f71dc086', remote_subscribe_addr=None, remote_addr_ipv6=False)
+INFO 12-08 05:52:30 [shm_broadcast.py:289] vLLM message queue communication handle: Handle(local_reader_ranks=[0], buffer_handle=(1, 10485760, 10, 'psm_bcfaca0f'), local_subscribe_addr='ipc:///tmp/1d7b8df6-5f1f-4aa9-be19-02df8edbbe9c', remote_subscribe_addr=None, remote_addr_ipv6=False)
+[W1208 05:52:30.547432367 ProcessGroupNCCL.cpp:981] Warning: TORCH_NCCL_AVOID_RECORD_STREAMS is the default now, this environment variable is thus deprecated. (function operator())
+[W1208 05:52:31.751298355 ProcessGroupNCCL.cpp:981] Warning: TORCH_NCCL_AVOID_RECORD_STREAMS is the default now, this environment variable is thus deprecated. (function operator())
+[W1208 05:52:31.055412705 ProcessGroupNCCL.cpp:981] Warning: TORCH_NCCL_AVOID_RECORD_STREAMS is the default now, this environment variable is thus deprecated. (function operator())
+[W1208 05:52:31.063207403 ProcessGroupNCCL.cpp:981] Warning: TORCH_NCCL_AVOID_RECORD_STREAMS is the default now, this environment variable is thus deprecated. (function operator())
+[Gloo] Rank 1 is connected to 3 peer ranks. Expected number of connected peer ranks is : 3
+[Gloo] Rank 0 is connected to 3 peer ranks. Expected number of connected peer ranks is : 3
+[Gloo] Rank 2 is connected to 3 peer ranks. Expected number of connected peer ranks is : 3
+[Gloo] Rank 3 is connected to 3 peer ranks. Expected number of connected peer ranks is : 3
+[Gloo] Rank 0 is connected to 3 peer ranks. Expected number of connected peer ranks is : 3
+[Gloo] Rank 1 is connected to 3 peer ranks. Expected number of connected peer ranks is : 3
+[Gloo] Rank 3 is connected to 3 peer ranks. Expected number of connected peer ranks is : 3
+[Gloo] Rank 2 is connected to 3 peer ranks. Expected number of connected peer ranks is : 3
+INFO 12-08 05:52:31 [__init__.py:1433] Found nccl from library libnccl.so.2
+INFO 12-08 05:52:31 [__init__.py:1433] Found nccl from library libnccl.so.2
+INFO 12-08 05:52:31 [__init__.py:1433] Found nccl from library libnccl.so.2
+INFO 12-08 05:52:31 [pynccl.py:70] vLLM is using nccl==2.27.3
+INFO 12-08 05:52:31 [pynccl.py:70] vLLM is using nccl==2.27.3
+INFO 12-08 05:52:31 [pynccl.py:70] vLLM is using nccl==2.27.3
+INFO 12-08 05:52:31 [__init__.py:1433] Found nccl from library libnccl.so.2
+INFO 12-08 05:52:31 [pynccl.py:70] vLLM is using nccl==2.27.3
+WARNING 12-08 05:52:31 [custom_all_reduce.py:144] Custom allreduce is disabled because it's not supported on more than two PCIe-only GPUs. To silence this warning, specify disable_custom_all_reduce=True explicitly.
+WARNING 12-08 05:52:31 [custom_all_reduce.py:144] Custom allreduce is disabled because it's not supported on more than two PCIe-only GPUs. To silence this warning, specify disable_custom_all_reduce=True explicitly.
+WARNING 12-08 05:52:31 [custom_all_reduce.py:144] Custom allreduce is disabled because it's not supported on more than two PCIe-only GPUs. To silence this warning, specify disable_custom_all_reduce=True explicitly.
+WARNING 12-08 05:52:31 [custom_all_reduce.py:144] Custom allreduce is disabled because it's not supported on more than two PCIe-only GPUs. To silence this warning, specify disable_custom_all_reduce=True explicitly.
+INFO 12-08 05:52:31 [shm_broadcast.py:289] vLLM message queue communication handle: Handle(local_reader_ranks=[1, 2, 3], buffer_handle=(3, 4194304, 6, 'psm_dfbc412f'), local_subscribe_addr='ipc:///tmp/a033d2e2-a3de-4592-a95f-a796bea40474', remote_subscribe_addr=None, remote_addr_ipv6=False)
+[Gloo] Rank 0 is connected to 0 peer ranks. Expected number of connected peer ranks is : 0
+[Gloo] Rank 0 is connected to 0 peer ranks. Expected number of connected peer ranks is : 0
+[Gloo] Rank 0 is connected to 0 peer ranks. Expected number of connected peer ranks is : 0
+[Gloo] Rank 0 is connected to 0 peer ranks. Expected number of connected peer ranks is : 0
+[Gloo] Rank 0 is connected to 0 peer ranks. Expected number of connected peer ranks is : 0
+[Gloo] Rank 0 is connected to 0 peer ranks. Expected number of connected peer ranks is : 0
+[Gloo] Rank 0 is connected to 0 peer ranks. Expected number of connected peer ranks is : 0
+[Gloo] Rank 0 is connected to 0 peer ranks. Expected number of connected peer ranks is : 0
+[Gloo] Rank 0 is connected to 0 peer ranks. Expected number of connected peer ranks is : 0
+[Gloo] Rank 0 is connected to 0 peer ranks. Expected number of connected peer ranks is : 0
+[Gloo] Rank 0 is connected to 0 peer ranks. Expected number of connected peer ranks is : 0
+[Gloo] Rank 0 is connected to 0 peer ranks. Expected number of connected peer ranks is : 0
+[Gloo] Rank 3 is connected to 3 peer ranks. Expected number of connected peer ranks is : 3
+[Gloo] Rank 1 is connected to 3 peer ranks. Expected number of connected peer ranks is : 3
+[Gloo] Rank 0 is connected to 3 peer ranks. Expected number of connected peer ranks is : 3
+[Gloo] Rank 2 is connected to 3 peer ranks. Expected number of connected peer ranks is : 3
+INFO 12-08 05:52:31 [parallel_state.py:1165] rank 3 in world size 4 is assigned as DP rank 0, PP rank 0, TP rank 3, EP rank 3
+INFO 12-08 05:52:31 [parallel_state.py:1165] rank 1 in world size 4 is assigned as DP rank 0, PP rank 0, TP rank 1, EP rank 1
+INFO 12-08 05:52:31 [parallel_state.py:1165] rank 2 in world size 4 is assigned as DP rank 0, PP rank 0, TP rank 2, EP rank 2
+INFO 12-08 05:52:31 [parallel_state.py:1165] rank 0 in world size 4 is assigned as DP rank 0, PP rank 0, TP rank 0, EP rank 0
+WARNING 12-08 05:52:31 [topk_topp_sampler.py:62] FlashInfer is available, but it is not enabled. Falling back to the PyTorch-native implementation of top-p & top-k sampling. For the best performance, please set VLLM_USE_FLASHINFER_SAMPLER=1.
+WARNING 12-08 05:52:31 [topk_topp_sampler.py:62] FlashInfer is available, but it is not enabled. Falling back to the PyTorch-native implementation of top-p & top-k sampling. For the best performance, please set VLLM_USE_FLASHINFER_SAMPLER=1.
+WARNING 12-08 05:52:31 [topk_topp_sampler.py:62] FlashInfer is available, but it is not enabled. Falling back to the PyTorch-native implementation of top-p & top-k sampling. For the best performance, please set VLLM_USE_FLASHINFER_SAMPLER=1.
+WARNING 12-08 05:52:32 [topk_topp_sampler.py:62] FlashInfer is available, but it is not enabled. Falling back to the PyTorch-native implementation of top-p & top-k sampling. For the best performance, please set VLLM_USE_FLASHINFER_SAMPLER=1.
+[1;36m(Worker_TP0 pid=141551)[0;0m INFO 12-08 05:52:32 [gpu_model_runner.py:2338] Starting to load model /home/wanhr/.cache/huggingface/hub/models--meta-llama--Llama-3.3-70B-Instruct/snapshots/6f6073b423013f6a7d4d9f39144961bfbfbc386b...
+[1;36m(Worker_TP1 pid=141552)[0;0m INFO 12-08 05:52:32 [gpu_model_runner.py:2338] Starting to load model /home/wanhr/.cache/huggingface/hub/models--meta-llama--Llama-3.3-70B-Instruct/snapshots/6f6073b423013f6a7d4d9f39144961bfbfbc386b...
+[1;36m(Worker_TP2 pid=141553)[0;0m INFO 12-08 05:52:32 [gpu_model_runner.py:2338] Starting to load model /home/wanhr/.cache/huggingface/hub/models--meta-llama--Llama-3.3-70B-Instruct/snapshots/6f6073b423013f6a7d4d9f39144961bfbfbc386b...
+[1;36m(Worker_TP3 pid=141554)[0;0m INFO 12-08 05:52:32 [gpu_model_runner.py:2338] Starting to load model /home/wanhr/.cache/huggingface/hub/models--meta-llama--Llama-3.3-70B-Instruct/snapshots/6f6073b423013f6a7d4d9f39144961bfbfbc386b...
+[1;36m(Worker_TP3 pid=141554)[0;0m INFO 12-08 05:52:32 [gpu_model_runner.py:2370] Loading model from scratch...
+[1;36m(Worker_TP1 pid=141552)[0;0m INFO 12-08 05:52:32 [gpu_model_runner.py:2370] Loading model from scratch...
+[1;36m(Worker_TP2 pid=141553)[0;0m INFO 12-08 05:52:32 [gpu_model_runner.py:2370] Loading model from scratch...
+[1;36m(Worker_TP0 pid=141551)[0;0m INFO 12-08 05:52:32 [gpu_model_runner.py:2370] Loading model from scratch...
+[1;36m(Worker_TP3 pid=141554)[0;0m INFO 12-08 05:52:32 [cuda.py:309] Using FlashInfer backend on V1 engine.
+[1;36m(Worker_TP1 pid=141552)[0;0m INFO 12-08 05:52:32 [cuda.py:309] Using FlashInfer backend on V1 engine.
+[1;36m(Worker_TP2 pid=141553)[0;0m INFO 12-08 05:52:32 [cuda.py:309] Using FlashInfer backend on V1 engine.
+[1;36m(Worker_TP0 pid=141551)[0;0m INFO 12-08 05:52:32 [cuda.py:309] Using FlashInfer backend on V1 engine.
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:   0% Completed | 0/30 [00:00<?, ?it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:   3% Completed | 1/30 [00:00<00:13,  2.21it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:   7% Completed | 2/30 [00:00<00:11,  2.34it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:  10% Completed | 3/30 [00:01<00:11,  2.34it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:  13% Completed | 4/30 [00:01<00:11,  2.32it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:  17% Completed | 5/30 [00:02<00:10,  2.30it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:  20% Completed | 6/30 [00:02<00:10,  2.39it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:  23% Completed | 7/30 [00:02<00:09,  2.46it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:  27% Completed | 8/30 [00:03<00:09,  2.41it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:  30% Completed | 9/30 [00:03<00:08,  2.37it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:  33% Completed | 10/30 [00:04<00:08,  2.35it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:  37% Completed | 11/30 [00:04<00:08,  2.36it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:  40% Completed | 12/30 [00:05<00:07,  2.37it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:  43% Completed | 13/30 [00:05<00:07,  2.41it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:  47% Completed | 14/30 [00:05<00:06,  2.41it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:  50% Completed | 15/30 [00:06<00:06,  2.39it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:  53% Completed | 16/30 [00:06<00:05,  2.42it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:  57% Completed | 17/30 [00:07<00:05,  2.41it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:  60% Completed | 18/30 [00:07<00:05,  2.40it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:  63% Completed | 19/30 [00:07<00:04,  2.39it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:  67% Completed | 20/30 [00:08<00:04,  2.39it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:  70% Completed | 21/30 [00:08<00:03,  2.39it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:  73% Completed | 22/30 [00:09<00:03,  2.39it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:  77% Completed | 23/30 [00:09<00:02,  2.47it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:  80% Completed | 24/30 [00:10<00:02,  2.45it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:  83% Completed | 25/30 [00:10<00:02,  2.44it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:  87% Completed | 26/30 [00:10<00:01,  2.42it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:  93% Completed | 28/30 [00:11<00:00,  3.12it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards:  97% Completed | 29/30 [00:11<00:00,  2.94it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards: 100% Completed | 30/30 [00:11<00:00,  3.11it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m Loading safetensors checkpoint shards: 100% Completed | 30/30 [00:11<00:00,  2.51it/s]
+[1;36m(Worker_TP0 pid=141551)[0;0m 
+[1;36m(Worker_TP0 pid=141551)[0;0m INFO 12-08 05:52:44 [default_loader.py:268] Loading weights took 11.97 seconds
+[1;36m(Worker_TP3 pid=141554)[0;0m INFO 12-08 05:52:45 [default_loader.py:268] Loading weights took 12.30 seconds
+[1;36m(Worker_TP0 pid=141551)[0;0m INFO 12-08 05:52:45 [gpu_model_runner.py:2392] Model loading took 32.8894 GiB and 12.443233 seconds
+[1;36m(Worker_TP1 pid=141552)[0;0m INFO 12-08 05:52:45 [default_loader.py:268] Loading weights took 12.65 seconds
+[1;36m(Worker_TP3 pid=141554)[0;0m INFO 12-08 05:52:45 [gpu_model_runner.py:2392] Model loading took 32.8894 GiB and 12.740864 seconds
+[1;36m(Worker_TP2 pid=141553)[0;0m INFO 12-08 05:52:45 [default_loader.py:268] Loading weights took 12.90 seconds
+[1;36m(Worker_TP1 pid=141552)[0;0m INFO 12-08 05:52:45 [gpu_model_runner.py:2392] Model loading took 32.8894 GiB and 13.102570 seconds
+[1;36m(Worker_TP2 pid=141553)[0;0m INFO 12-08 05:52:46 [gpu_model_runner.py:2392] Model loading took 32.8894 GiB and 13.351635 seconds
+[1;36m(Worker_TP1 pid=141552)[0;0m INFO 12-08 05:52:56 [backends.py:539] Using cache directory: /home/wanhr/.cache/vllm/torch_compile_cache/433a4f699a/rank_1_0/backbone for vLLM's torch.compile
+[1;36m(Worker_TP1 pid=141552)[0;0m INFO 12-08 05:52:56 [backends.py:550] Dynamo bytecode transform time: 10.41 s
+[1;36m(Worker_TP0 pid=141551)[0;0m INFO 12-08 05:52:56 [backends.py:539] Using cache directory: /home/wanhr/.cache/vllm/torch_compile_cache/433a4f699a/rank_0_0/backbone for vLLM's torch.compile
+[1;36m(Worker_TP0 pid=141551)[0;0m INFO 12-08 05:52:56 [backends.py:550] Dynamo bytecode transform time: 10.60 s
+[1;36m(Worker_TP2 pid=141553)[0;0m INFO 12-08 05:52:57 [backends.py:539] Using cache directory: /home/wanhr/.cache/vllm/torch_compile_cache/433a4f699a/rank_2_0/backbone for vLLM's torch.compile
+[1;36m(Worker_TP2 pid=141553)[0;0m INFO 12-08 05:52:57 [backends.py:550] Dynamo bytecode transform time: 10.89 s
+[1;36m(Worker_TP3 pid=141554)[0;0m INFO 12-08 05:52:57 [backends.py:539] Using cache directory: /home/wanhr/.cache/vllm/torch_compile_cache/433a4f699a/rank_3_0/backbone for vLLM's torch.compile
+[1;36m(Worker_TP3 pid=141554)[0;0m INFO 12-08 05:52:57 [backends.py:550] Dynamo bytecode transform time: 10.94 s
+[1;36m(Worker_TP1 pid=141552)[0;0m INFO 12-08 05:53:00 [backends.py:161] Directly load the compiled graph(s) for dynamic shape from the cache, took 3.696 s
+[1;36m(Worker_TP0 pid=141551)[0;0m INFO 12-08 05:53:00 [backends.py:161] Directly load the compiled graph(s) for dynamic shape from the cache, took 3.666 s
+[1;36m(Worker_TP2 pid=141553)[0;0m INFO 12-08 05:53:01 [backends.py:161] Directly load the compiled graph(s) for dynamic shape from the cache, took 3.723 s
+[1;36m(Worker_TP3 pid=141554)[0;0m INFO 12-08 05:53:01 [backends.py:161] Directly load the compiled graph(s) for dynamic shape from the cache, took 3.704 s
+[1;36m(Worker_TP0 pid=141551)[0;0m INFO 12-08 05:53:02 [monitor.py:34] torch.compile takes 10.60 s in total
+[1;36m(Worker_TP1 pid=141552)[0;0m INFO 12-08 05:53:02 [monitor.py:34] torch.compile takes 10.41 s in total
+[1;36m(Worker_TP2 pid=141553)[0;0m INFO 12-08 05:53:02 [monitor.py:34] torch.compile takes 10.89 s in total
+[1;36m(Worker_TP3 pid=141554)[0;0m INFO 12-08 05:53:02 [monitor.py:34] torch.compile takes 10.94 s in total
+[1;36m(Worker_TP0 pid=141551)[0;0m INFO 12-08 05:53:04 [gpu_worker.py:251] Initial free memory 94.31805419921875 GiB, reserved 46.98GiB memory for KV Cache as specified by kv_cache_memory_bytes config and skipped memory profiling. This does does not respect the gpu_memory_utilization config. Only use kv_cache_memory_bytes config when you want manual control of KV cache memory size. If OOM'ed, check the difference of initial free memory between the current run and the previous run where kv_cache_memory_bytes is suggested and update it correspondingly.
+[1;36m(Worker_TP1 pid=141552)[0;0m INFO 12-08 05:53:04 [gpu_worker.py:251] Initial free memory 94.31805419921875 GiB, reserved 46.98GiB memory for KV Cache as specified by kv_cache_memory_bytes config and skipped memory profiling. This does does not respect the gpu_memory_utilization config. Only use kv_cache_memory_bytes config when you want manual control of KV cache memory size. If OOM'ed, check the difference of initial free memory between the current run and the previous run where kv_cache_memory_bytes is suggested and update it correspondingly.
+[1;36m(Worker_TP3 pid=141554)[0;0m INFO 12-08 05:53:04 [gpu_worker.py:251] Initial free memory 94.31805419921875 GiB, reserved 46.98GiB memory for KV Cache as specified by kv_cache_memory_bytes config and skipped memory profiling. This does does not respect the gpu_memory_utilization config. Only use kv_cache_memory_bytes config when you want manual control of KV cache memory size. If OOM'ed, check the difference of initial free memory between the current run and the previous run where kv_cache_memory_bytes is suggested and update it correspondingly.
+[1;36m(Worker_TP2 pid=141553)[0;0m INFO 12-08 05:53:04 [gpu_worker.py:251] Initial free memory 94.31805419921875 GiB, reserved 46.98GiB memory for KV Cache as specified by kv_cache_memory_bytes config and skipped memory profiling. This does does not respect the gpu_memory_utilization config. Only use kv_cache_memory_bytes config when you want manual control of KV cache memory size. If OOM'ed, check the difference of initial free memory between the current run and the previous run where kv_cache_memory_bytes is suggested and update it correspondingly.
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:04 [kv_cache_utils.py:864] GPU KV cache size: 615,808 tokens
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:04 [kv_cache_utils.py:868] Maximum concurrency for 131,072 tokens per request: 4.70x
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:04 [kv_cache_utils.py:864] GPU KV cache size: 615,808 tokens
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:04 [kv_cache_utils.py:868] Maximum concurrency for 131,072 tokens per request: 4.70x
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:04 [kv_cache_utils.py:864] GPU KV cache size: 615,808 tokens
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:04 [kv_cache_utils.py:868] Maximum concurrency for 131,072 tokens per request: 4.70x
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:04 [kv_cache_utils.py:864] GPU KV cache size: 615,808 tokens
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:04 [kv_cache_utils.py:868] Maximum concurrency for 131,072 tokens per request: 4.70x
+[1;36m(Worker_TP0 pid=141551)[0;0m INFO 12-08 05:53:04 [utils.py:289] `_KV_CACHE_LAYOUT_OVERRIDE` variable detected. Setting KV cache layout to HND.
+[1;36m(Worker_TP2 pid=141553)[0;0m INFO 12-08 05:53:04 [utils.py:289] `_KV_CACHE_LAYOUT_OVERRIDE` variable detected. Setting KV cache layout to HND.
+[1;36m(Worker_TP1 pid=141552)[0;0m INFO 12-08 05:53:04 [utils.py:289] `_KV_CACHE_LAYOUT_OVERRIDE` variable detected. Setting KV cache layout to HND.
+[1;36m(Worker_TP3 pid=141554)[0;0m INFO 12-08 05:53:04 [utils.py:289] `_KV_CACHE_LAYOUT_OVERRIDE` variable detected. Setting KV cache layout to HND.
+[1;36m(Worker_TP0 pid=141551)[0;0m 2026-12-08 05:53:04,975 - INFO - autotuner.py:256 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+[1;36m(Worker_TP3 pid=141554)[0;0m 2026-12-08 05:53:04,976 - INFO - autotuner.py:256 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+[1;36m(Worker_TP2 pid=141553)[0;0m 2026-12-08 05:53:04,976 - INFO - autotuner.py:256 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+[1;36m(Worker_TP1 pid=141552)[0;0m 2026-12-08 05:53:04,976 - INFO - autotuner.py:256 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+[1;36m(Worker_TP0 pid=141551)[0;0m 2026-12-08 05:53:06,673 - INFO - autotuner.py:262 - flashinfer.jit: [Autotuner]: Autotuning process ends
+[1;36m(Worker_TP3 pid=141554)[0;0m 2026-12-08 05:53:06,673 - INFO - autotuner.py:262 - flashinfer.jit: [Autotuner]: Autotuning process ends
+[1;36m(Worker_TP0 pid=141551)[0;0m INFO 12-08 05:53:06 [kernel_warmup.py:52] Warming up FlashInfer attention.
+[1;36m(Worker_TP1 pid=141552)[0;0m 2026-12-08 05:53:06,673 - INFO - autotuner.py:262 - flashinfer.jit: [Autotuner]: Autotuning process ends
+[1;36m(Worker_TP3 pid=141554)[0;0m INFO 12-08 05:53:06 [kernel_warmup.py:52] Warming up FlashInfer attention.
+[1;36m(Worker_TP2 pid=141553)[0;0m 2026-12-08 05:53:06,673 - INFO - autotuner.py:262 - flashinfer.jit: [Autotuner]: Autotuning process ends
+[1;36m(Worker_TP1 pid=141552)[0;0m INFO 12-08 05:53:06 [kernel_warmup.py:52] Warming up FlashInfer attention.
+[1;36m(Worker_TP2 pid=141553)[0;0m INFO 12-08 05:53:06 [kernel_warmup.py:52] Warming up FlashInfer attention.
+[1;36m(Worker_TP0 pid=141551)[0;0m [rank0]:W1208 05:53:06.700000 141551 torch/utils/cpp_extension.py:2425] TORCH_CUDA_ARCH_LIST is not set, all archs for visible cards are included for compilation. 
+[1;36m(Worker_TP0 pid=141551)[0;0m [rank0]:W1208 05:53:06.700000 141551 torch/utils/cpp_extension.py:2425] If this is not desired, please set os.environ['TORCH_CUDA_ARCH_LIST'] to specific architectures.
+[1;36m(Worker_TP3 pid=141554)[0;0m [rank3]:W1208 05:53:06.703000 141554 torch/utils/cpp_extension.py:2425] TORCH_CUDA_ARCH_LIST is not set, all archs for visible cards are included for compilation. 
+[1;36m(Worker_TP3 pid=141554)[0;0m [rank3]:W1208 05:53:06.703000 141554 torch/utils/cpp_extension.py:2425] If this is not desired, please set os.environ['TORCH_CUDA_ARCH_LIST'] to specific architectures.
+[1;36m(Worker_TP1 pid=141552)[0;0m [rank1]:W1208 05:53:06.703000 141552 torch/utils/cpp_extension.py:2425] TORCH_CUDA_ARCH_LIST is not set, all archs for visible cards are included for compilation. 
+[1;36m(Worker_TP1 pid=141552)[0;0m [rank1]:W1208 05:53:06.703000 141552 torch/utils/cpp_extension.py:2425] If this is not desired, please set os.environ['TORCH_CUDA_ARCH_LIST'] to specific architectures.
+[1;36m(Worker_TP2 pid=141553)[0;0m [rank2]:W1208 05:53:06.703000 141553 torch/utils/cpp_extension.py:2425] TORCH_CUDA_ARCH_LIST is not set, all archs for visible cards are included for compilation. 
+[1;36m(Worker_TP2 pid=141553)[0;0m [rank2]:W1208 05:53:06.703000 141553 torch/utils/cpp_extension.py:2425] If this is not desired, please set os.environ['TORCH_CUDA_ARCH_LIST'] to specific architectures.
+[1;36m(Worker_TP0 pid=141551)[0;0m [rank0]:W1208 05:53:06.704000 141551 torch/utils/cpp_extension.py:2425] TORCH_CUDA_ARCH_LIST is not set, all archs for visible cards are included for compilation. 
+[1;36m(Worker_TP0 pid=141551)[0;0m [rank0]:W1208 05:53:06.704000 141551 torch/utils/cpp_extension.py:2425] If this is not desired, please set os.environ['TORCH_CUDA_ARCH_LIST'] to specific architectures.
+[1;36m(Worker_TP3 pid=141554)[0;0m [rank3]:W1208 05:53:06.707000 141554 torch/utils/cpp_extension.py:2425] TORCH_CUDA_ARCH_LIST is not set, all archs for visible cards are included for compilation. 
+[1;36m(Worker_TP3 pid=141554)[0;0m [rank3]:W1208 05:53:06.707000 141554 torch/utils/cpp_extension.py:2425] If this is not desired, please set os.environ['TORCH_CUDA_ARCH_LIST'] to specific architectures.
+[1;36m(Worker_TP1 pid=141552)[0;0m [rank1]:W1208 05:53:06.707000 141552 torch/utils/cpp_extension.py:2425] TORCH_CUDA_ARCH_LIST is not set, all archs for visible cards are included for compilation. 
+[1;36m(Worker_TP1 pid=141552)[0;0m [rank1]:W1208 05:53:06.707000 141552 torch/utils/cpp_extension.py:2425] If this is not desired, please set os.environ['TORCH_CUDA_ARCH_LIST'] to specific architectures.
+[1;36m(Worker_TP2 pid=141553)[0;0m [rank2]:W1208 05:53:06.707000 141553 torch/utils/cpp_extension.py:2425] TORCH_CUDA_ARCH_LIST is not set, all archs for visible cards are included for compilation. 
+[1;36m(Worker_TP2 pid=141553)[0;0m [rank2]:W1208 05:53:06.707000 141553 torch/utils/cpp_extension.py:2425] If this is not desired, please set os.environ['TORCH_CUDA_ARCH_LIST'] to specific architectures.
+[1;36m(Worker_TP0 pid=141551)[0;0m Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):   0%|          | 0/19 [00:00<?, ?it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):   5%|▌         | 1/19 [00:00<00:03,  5.76it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  11%|█         | 2/19 [00:00<00:02,  6.21it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  16%|█▌        | 3/19 [00:00<00:02,  6.42it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  21%|██        | 4/19 [00:00<00:02,  6.42it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  26%|██▋       | 5/19 [00:00<00:02,  6.44it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  32%|███▏      | 6/19 [00:00<00:02,  5.93it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  37%|███▋      | 7/19 [00:01<00:02,  5.90it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  42%|████▏     | 8/19 [00:01<00:01,  5.74it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  47%|████▋     | 9/19 [00:01<00:01,  5.67it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  53%|█████▎    | 10/19 [00:01<00:01,  5.49it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  58%|█████▊    | 11/19 [00:01<00:01,  5.37it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  63%|██████▎   | 12/19 [00:02<00:01,  5.51it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  68%|██████▊   | 13/19 [00:02<00:01,  5.72it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  74%|███████▎  | 14/19 [00:02<00:00,  6.04it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  79%|███████▉  | 15/19 [00:02<00:00,  5.84it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  84%|████████▍ | 16/19 [00:02<00:00,  5.95it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  89%|████████▉ | 17/19 [00:02<00:00,  6.03it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  95%|█████████▍| 18/19 [00:03<00:00,  6.03it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE): 100%|██████████| 19/19 [00:03<00:00,  5.74it/s]Capturing CUDA graphs (mixed prefill-decode, PIECEWISE): 100%|██████████| 19/19 [00:03<00:00,  5.85it/s]
+[1;36m(Worker_TP3 pid=141554)[0;0m INFO 12-08 05:53:10 [gpu_model_runner.py:3118] Graph capturing finished in 4 secs, took -0.53 GiB
+[1;36m(Worker_TP2 pid=141553)[0;0m INFO 12-08 05:53:10 [gpu_model_runner.py:3118] Graph capturing finished in 4 secs, took -0.53 GiB
+[1;36m(Worker_TP0 pid=141551)[0;0m INFO 12-08 05:53:10 [gpu_model_runner.py:3118] Graph capturing finished in 4 secs, took -0.53 GiB
+[1;36m(Worker_TP1 pid=141552)[0;0m INFO 12-08 05:53:10 [gpu_model_runner.py:3118] Graph capturing finished in 4 secs, took -0.53 GiB
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:10 [core.py:218] init engine (profile, create kv cache, warmup model) took 24.82 seconds
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:12 [estimate_with_func.py:120] Initialized tokenizer for model: /home/wanhr/.cache/huggingface/hub/models--meta-llama--Llama-3.3-70B-Instruct/snapshots/6f6073b423013f6a7d4d9f39144961bfbfbc386b
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [loggers.py:142] Engine 000: vllm cache_config_info with initialization after num_gpu_blocks is: 38488
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [async_llm.py:180] Torch profiler disabled. AsyncLLM CPU traces will not be collected.
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [api_server.py:1692] Supported_tasks: ['generate']
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [api_server.py:1971] Starting vLLM API server 0 on http://127.0.0.1:30000
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:36] Available routes are:
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /openapi.json, Methods: GET, HEAD
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /docs, Methods: GET, HEAD
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /docs/oauth2-redirect, Methods: GET, HEAD
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /redoc, Methods: GET, HEAD
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /health, Methods: GET
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /load, Methods: GET
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /ping, Methods: POST
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /ping, Methods: GET
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /tokenize, Methods: POST
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /detokenize, Methods: POST
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /v1/models, Methods: GET
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /version, Methods: GET
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /v1/responses, Methods: POST
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /v1/responses/{response_id}, Methods: GET
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /v1/responses/{response_id}/cancel, Methods: POST
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /v1/chat/completions, Methods: POST
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /v1/completions, Methods: POST
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /v1/embeddings, Methods: POST
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /pooling, Methods: POST
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /classify, Methods: POST
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /score, Methods: POST
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /v1/score, Methods: POST
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /v1/audio/transcriptions, Methods: POST
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /v1/audio/translations, Methods: POST
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /rerank, Methods: POST
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /v1/rerank, Methods: POST
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /v2/rerank, Methods: POST
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /scale_elastic_ep, Methods: POST
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /is_scaling_elastic_ep, Methods: POST
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /invocations, Methods: POST
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:12 [launcher.py:44] Route: /metrics, Methods: GET
+[1;36m(APIServer pid=141099)[0;0m INFO:     Started server process [141099]
+[1;36m(APIServer pid=141099)[0;0m INFO:     Waiting for application startup.
+[1;36m(APIServer pid=141099)[0;0m INFO:     Application startup complete.
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:53852 - "GET /health HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:53864 - "GET /v1/models HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:53880 - "GET /metrics HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:53880 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:53884 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:13 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-2x8000-0, time is 1796709193.0647244
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:13 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-2x8000-1, time is 1796709193.0649407
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:22 [loggers.py:123] Engine 000: Avg prompt throughput: 1539.3 tokens/s, Avg generation throughput: 37.2 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 2.7%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52410 - "GET /metrics HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:27 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-2x8000-0, time is 1796709207.854323
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:27 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-2x8000-1, time is 1796709207.8557882
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52410 - "GET /metrics HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52410 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-0, time is 1796709208.8512309
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52418 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52420 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52434 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52448 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52462 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52470 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52486 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52500 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52508 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52524 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52534 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52548 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52562 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52568 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52574 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52586 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52598 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52608 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52622 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52624 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52626 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52636 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52642 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52646 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52658 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52666 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52674 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52680 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52694 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52698 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52714 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52730 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52734 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52750 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52754 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52768 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52784 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52796 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52802 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52812 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52818 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52830 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52834 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52836 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52846 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52860 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:52872 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-1, time is 1796709208.99657
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-2, time is 1796709208.9966664
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-3, time is 1796709208.9966972
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-4, time is 1796709208.9967222
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-5, time is 1796709208.9967456
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-6, time is 1796709208.9968402
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-7, time is 1796709208.9968646
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-8, time is 1796709208.9968865
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-9, time is 1796709208.9969084
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-10, time is 1796709208.996929
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-11, time is 1796709208.996947
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-12, time is 1796709208.996999
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-13, time is 1796709208.997021
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-14, time is 1796709208.9970376
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-15, time is 1796709208.997054
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-16, time is 1796709208.9970734
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-17, time is 1796709208.9970903
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-18, time is 1796709208.9971068
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-19, time is 1796709208.9971235
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-20, time is 1796709208.997147
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-21, time is 1796709208.9971642
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-22, time is 1796709208.997183
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-23, time is 1796709208.9971993
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-24, time is 1796709208.9972162
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-25, time is 1796709208.9972312
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-26, time is 1796709208.9972477
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-27, time is 1796709208.9972634
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-28, time is 1796709208.997279
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-29, time is 1796709208.997295
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-30, time is 1796709208.9973094
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-31, time is 1796709208.9973247
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-32, time is 1796709208.9973423
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-33, time is 1796709208.9973578
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-34, time is 1796709208.9973745
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-35, time is 1796709208.9974086
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-36, time is 1796709208.9974275
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-37, time is 1796709208.997445
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-38, time is 1796709208.9974618
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-39, time is 1796709208.9974792
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-40, time is 1796709208.9974968
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-41, time is 1796709208.9975166
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-42, time is 1796709208.9975348
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-43, time is 1796709208.9975512
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-44, time is 1796709208.997569
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-45, time is 1796709208.9975839
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-46, time is 1796709208.9975998
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:28 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x512-47, time is 1796709208.9976137
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:32 [loggers.py:123] Engine 000: Avg prompt throughput: 1638.2 tokens/s, Avg generation throughput: 37.7 tokens/s, Running: 33 reqs, Waiting: 15 reqs, GPU KV cache usage: 2.8%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:42 [loggers.py:123] Engine 000: Avg prompt throughput: 819.1 tokens/s, Avg generation throughput: 806.3 tokens/s, Running: 48 reqs, Waiting: 0 reqs, GPU KV cache usage: 5.4%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:45652 - "GET /metrics HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-0, time is 1796709225.36372
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-1, time is 1796709225.3645327
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-2, time is 1796709225.3647788
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-3, time is 1796709225.3649719
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-4, time is 1796709225.3652258
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-5, time is 1796709225.3654244
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-6, time is 1796709225.3655815
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-7, time is 1796709225.3657525
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-8, time is 1796709225.366125
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-9, time is 1796709225.3664327
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-10, time is 1796709225.3665786
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-11, time is 1796709225.3668408
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-12, time is 1796709225.3669803
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-13, time is 1796709225.3671143
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-14, time is 1796709225.3672388
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-15, time is 1796709225.367351
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-16, time is 1796709225.36755
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-17, time is 1796709225.3677926
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-18, time is 1796709225.367961
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-19, time is 1796709225.3681703
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-20, time is 1796709225.3683019
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-21, time is 1796709225.3685005
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-22, time is 1796709225.3687246
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-23, time is 1796709225.3688502
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-24, time is 1796709225.3690474
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-25, time is 1796709225.369157
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-26, time is 1796709225.369271
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-27, time is 1796709225.36939
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-28, time is 1796709225.3695514
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-29, time is 1796709225.369695
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-30, time is 1796709225.3698123
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-31, time is 1796709225.369929
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-32, time is 1796709225.3701072
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-33, time is 1796709225.3702638
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-34, time is 1796709225.3704865
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-35, time is 1796709225.3706498
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-36, time is 1796709225.3707623
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-37, time is 1796709225.3708632
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-38, time is 1796709225.3709755
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-39, time is 1796709225.3710809
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-40, time is 1796709225.371212
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-41, time is 1796709225.3713334
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-42, time is 1796709225.3714437
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-43, time is 1796709225.3716102
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-44, time is 1796709225.371756
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-45, time is 1796709225.3718755
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-46, time is 1796709225.3719847
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:45 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x512-47, time is 1796709225.3720887
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:45652 - "GET /metrics HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:45652 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:53:46 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-1x20000-0, time is 1796709226.359656
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:53:52 [loggers.py:123] Engine 000: Avg prompt throughput: 1999.9 tokens/s, Avg generation throughput: 255.0 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 3.3%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:44218 - "GET /metrics HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:02 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-1x20000-0, time is 1796709242.2534475
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:54:02 [loggers.py:123] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 30.5 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:44218 - "GET /metrics HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:44218 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:03 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-8x20000-0, time is 1796709243.28078
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:36540 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:36556 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:36568 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:36580 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:36588 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:36592 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:36604 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:05 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-8x20000-1, time is 1796709245.0713048
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:05 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-8x20000-2, time is 1796709245.0715656
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:05 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-8x20000-3, time is 1796709245.0716014
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:05 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-8x20000-4, time is 1796709245.071631
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:05 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-8x20000-5, time is 1796709245.0716531
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:05 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-8x20000-6, time is 1796709245.0716722
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:05 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-8x20000-7, time is 1796709245.0716898
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:54:12 [loggers.py:123] Engine 000: Avg prompt throughput: 3999.5 tokens/s, Avg generation throughput: 0.4 tokens/s, Running: 3 reqs, Waiting: 5 reqs, GPU KV cache usage: 6.7%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:54:22 [loggers.py:123] Engine 000: Avg prompt throughput: 3999.4 tokens/s, Avg generation throughput: 1.4 tokens/s, Running: 5 reqs, Waiting: 3 reqs, GPU KV cache usage: 13.3%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:54:32 [loggers.py:123] Engine 000: Avg prompt throughput: 3999.5 tokens/s, Avg generation throughput: 2.4 tokens/s, Running: 7 reqs, Waiting: 1 reqs, GPU KV cache usage: 20.0%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:54:42 [loggers.py:123] Engine 000: Avg prompt throughput: 3999.8 tokens/s, Avg generation throughput: 53.0 tokens/s, Running: 8 reqs, Waiting: 0 reqs, GPU KV cache usage: 26.1%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:56970 - "GET /metrics HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:51 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-8x20000-0, time is 1796709291.3502305
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:51 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-8x20000-1, time is 1796709291.35151
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:51 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-8x20000-2, time is 1796709291.3520787
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:51 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-8x20000-3, time is 1796709291.3525348
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:51 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-8x20000-4, time is 1796709291.3529608
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:51 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-8x20000-5, time is 1796709291.353296
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:51 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-8x20000-6, time is 1796709291.353674
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:51 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-8x20000-7, time is 1796709291.354139
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:56970 - "GET /metrics HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:56970 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:52 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-24x20000-0, time is 1796709292.4028401
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:58566 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:58574 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:58590 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:58602 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:58616 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:58626 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:58642 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:58656 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:58666 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:58668 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:58676 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:58692 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:58700 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:58714 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:58716 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:58732 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:58742 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:58752 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:58764 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:58768 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:58772 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:58786 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:58792 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:54:52 [loggers.py:123] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 165.6 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 0.0%
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:54 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-24x20000-1, time is 1796709294.199787
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:54 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-24x20000-2, time is 1796709294.2000926
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:54 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-24x20000-3, time is 1796709294.2001314
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:54 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-24x20000-4, time is 1796709294.200154
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:54 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-24x20000-5, time is 1796709294.2001765
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:54 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-24x20000-6, time is 1796709294.200195
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:54 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-24x20000-7, time is 1796709294.2002122
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:54 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-24x20000-8, time is 1796709294.2002463
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:54 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-24x20000-9, time is 1796709294.2002647
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:54 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-24x20000-10, time is 1796709294.2002814
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:54 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-24x20000-11, time is 1796709294.2003002
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:54 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-24x20000-12, time is 1796709294.200316
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:54 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-24x20000-13, time is 1796709294.2003374
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:54 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-24x20000-14, time is 1796709294.200353
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:54 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-24x20000-15, time is 1796709294.2003686
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:54 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-24x20000-16, time is 1796709294.200399
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:54 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-24x20000-17, time is 1796709294.2004173
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:54 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-24x20000-18, time is 1796709294.2004337
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:54 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-24x20000-19, time is 1796709294.2004492
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:54 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-24x20000-20, time is 1796709294.2004652
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:54 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-24x20000-21, time is 1796709294.2004795
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:54 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-24x20000-22, time is 1796709294.2004948
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:54:54 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-24x20000-23, time is 1796709294.2005117
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:55:02 [loggers.py:123] Engine 000: Avg prompt throughput: 3999.8 tokens/s, Avg generation throughput: 0.4 tokens/s, Running: 3 reqs, Waiting: 21 reqs, GPU KV cache usage: 6.7%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:55:12 [loggers.py:123] Engine 000: Avg prompt throughput: 3999.7 tokens/s, Avg generation throughput: 1.4 tokens/s, Running: 5 reqs, Waiting: 19 reqs, GPU KV cache usage: 13.3%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:55:22 [loggers.py:123] Engine 000: Avg prompt throughput: 4000.0 tokens/s, Avg generation throughput: 3.0 tokens/s, Running: 7 reqs, Waiting: 17 reqs, GPU KV cache usage: 21.3%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:55:32 [loggers.py:123] Engine 000: Avg prompt throughput: 3999.4 tokens/s, Avg generation throughput: 3.6 tokens/s, Running: 9 reqs, Waiting: 15 reqs, GPU KV cache usage: 27.9%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:55:42 [loggers.py:123] Engine 000: Avg prompt throughput: 3999.5 tokens/s, Avg generation throughput: 4.7 tokens/s, Running: 11 reqs, Waiting: 13 reqs, GPU KV cache usage: 34.6%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:55:52 [loggers.py:123] Engine 000: Avg prompt throughput: 3999.4 tokens/s, Avg generation throughput: 5.7 tokens/s, Running: 13 reqs, Waiting: 11 reqs, GPU KV cache usage: 41.3%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:56:02 [loggers.py:123] Engine 000: Avg prompt throughput: 5999.3 tokens/s, Avg generation throughput: 8.2 tokens/s, Running: 16 reqs, Waiting: 8 reqs, GPU KV cache usage: 49.2%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:56:12 [loggers.py:123] Engine 000: Avg prompt throughput: 3999.6 tokens/s, Avg generation throughput: 7.9 tokens/s, Running: 18 reqs, Waiting: 6 reqs, GPU KV cache usage: 55.9%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:56:22 [loggers.py:123] Engine 000: Avg prompt throughput: 3999.6 tokens/s, Avg generation throughput: 9.0 tokens/s, Running: 20 reqs, Waiting: 4 reqs, GPU KV cache usage: 62.5%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:56:32 [loggers.py:123] Engine 000: Avg prompt throughput: 3999.9 tokens/s, Avg generation throughput: 12.1 tokens/s, Running: 22 reqs, Waiting: 2 reqs, GPU KV cache usage: 70.5%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:56:42 [loggers.py:123] Engine 000: Avg prompt throughput: 3999.7 tokens/s, Avg generation throughput: 11.2 tokens/s, Running: 24 reqs, Waiting: 0 reqs, GPU KV cache usage: 77.2%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:56:52 [loggers.py:123] Engine 000: Avg prompt throughput: 1999.8 tokens/s, Avg generation throughput: 352.8 tokens/s, Running: 24 reqs, Waiting: 0 reqs, GPU KV cache usage: 78.7%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:47844 - "GET /metrics HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:54 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-24x20000-0, time is 1796709414.615181
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:54 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-24x20000-1, time is 1796709414.615822
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:54 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-24x20000-2, time is 1796709414.6161904
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:54 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-24x20000-3, time is 1796709414.6165864
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:54 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-24x20000-4, time is 1796709414.6168919
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:54 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-24x20000-5, time is 1796709414.6172059
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:54 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-24x20000-6, time is 1796709414.6175642
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:54 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-24x20000-7, time is 1796709414.6179254
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:54 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-24x20000-8, time is 1796709414.618251
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:54 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-24x20000-9, time is 1796709414.6185775
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:54 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-24x20000-10, time is 1796709414.6189024
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:54 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-24x20000-11, time is 1796709414.6192346
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:54 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-24x20000-12, time is 1796709414.6195345
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:54 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-24x20000-13, time is 1796709414.6198564
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:54 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-24x20000-14, time is 1796709414.620138
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:54 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-24x20000-15, time is 1796709414.620472
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:54 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-24x20000-16, time is 1796709414.620793
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:54 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-24x20000-17, time is 1796709414.621072
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:54 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-24x20000-18, time is 1796709414.621364
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:54 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-24x20000-19, time is 1796709414.6216834
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:54 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-24x20000-20, time is 1796709414.6219783
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:54 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-24x20000-21, time is 1796709414.6222625
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:54 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-24x20000-22, time is 1796709414.6225555
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:54 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-24x20000-23, time is 1796709414.622836
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:47844 - "GET /metrics HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:47844 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:55 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-0, time is 1796709415.666198
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:47856 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:47872 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:47888 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:47900 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:47914 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:47922 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:47924 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:47926 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:47938 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:47954 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:47956 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:47968 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:47980 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:47994 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48000 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48006 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48014 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48030 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48036 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48038 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48052 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48064 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48070 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48072 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48080 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48088 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48092 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48102 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48114 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48116 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48118 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48126 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48132 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48148 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48164 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48174 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48182 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48184 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48194 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48204 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48210 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48212 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48222 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48238 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48244 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48254 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:48256 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-1, time is 1796709417.4549487
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-2, time is 1796709417.4550636
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-3, time is 1796709417.4552233
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-4, time is 1796709417.4552524
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-5, time is 1796709417.4552732
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-6, time is 1796709417.4552977
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-7, time is 1796709417.455315
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-8, time is 1796709417.455346
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-9, time is 1796709417.4553683
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-10, time is 1796709417.4553988
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-11, time is 1796709417.4554183
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-12, time is 1796709417.455436
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-13, time is 1796709417.4554584
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-14, time is 1796709417.4554803
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-15, time is 1796709417.4554982
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-16, time is 1796709417.4555159
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-17, time is 1796709417.455535
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-18, time is 1796709417.45555
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-19, time is 1796709417.4555678
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-20, time is 1796709417.4555852
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-21, time is 1796709417.4556022
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-22, time is 1796709417.455628
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-23, time is 1796709417.4556475
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-24, time is 1796709417.4556658
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-25, time is 1796709417.4556825
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-26, time is 1796709417.4556997
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-27, time is 1796709417.455716
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-28, time is 1796709417.455732
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-29, time is 1796709417.4557486
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-30, time is 1796709417.455765
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-31, time is 1796709417.4557805
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-32, time is 1796709417.4558005
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-33, time is 1796709417.455819
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-34, time is 1796709417.4558356
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-35, time is 1796709417.4558516
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-36, time is 1796709417.455866
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-37, time is 1796709417.4558825
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-38, time is 1796709417.4558964
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-39, time is 1796709417.4559112
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-40, time is 1796709417.4559255
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-41, time is 1796709417.4559386
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-42, time is 1796709417.4559503
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-43, time is 1796709417.455966
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-44, time is 1796709417.4559803
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-45, time is 1796709417.4559946
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-46, time is 1796709417.4560094
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:56:57 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-48x10000-47, time is 1796709417.456022
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:57:02 [loggers.py:123] Engine 000: Avg prompt throughput: 1999.9 tokens/s, Avg generation throughput: 72.3 tokens/s, Running: 3 reqs, Waiting: 45 reqs, GPU KV cache usage: 4.0%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:57:12 [loggers.py:123] Engine 000: Avg prompt throughput: 4999.9 tokens/s, Avg generation throughput: 2.9 tokens/s, Running: 8 reqs, Waiting: 40 reqs, GPU KV cache usage: 12.0%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:57:22 [loggers.py:123] Engine 000: Avg prompt throughput: 4998.9 tokens/s, Avg generation throughput: 5.9 tokens/s, Running: 13 reqs, Waiting: 35 reqs, GPU KV cache usage: 20.0%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:57:32 [loggers.py:123] Engine 000: Avg prompt throughput: 3999.7 tokens/s, Avg generation throughput: 7.1 tokens/s, Running: 17 reqs, Waiting: 31 reqs, GPU KV cache usage: 26.6%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:57:42 [loggers.py:123] Engine 000: Avg prompt throughput: 4999.8 tokens/s, Avg generation throughput: 11.3 tokens/s, Running: 22 reqs, Waiting: 26 reqs, GPU KV cache usage: 34.6%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:57:52 [loggers.py:123] Engine 000: Avg prompt throughput: 3999.6 tokens/s, Avg generation throughput: 11.6 tokens/s, Running: 26 reqs, Waiting: 22 reqs, GPU KV cache usage: 41.3%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:58:02 [loggers.py:123] Engine 000: Avg prompt throughput: 4999.6 tokens/s, Avg generation throughput: 16.6 tokens/s, Running: 31 reqs, Waiting: 17 reqs, GPU KV cache usage: 49.3%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:58:12 [loggers.py:123] Engine 000: Avg prompt throughput: 3999.5 tokens/s, Avg generation throughput: 16.1 tokens/s, Running: 35 reqs, Waiting: 13 reqs, GPU KV cache usage: 55.9%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:58:22 [loggers.py:123] Engine 000: Avg prompt throughput: 4999.4 tokens/s, Avg generation throughput: 22.0 tokens/s, Running: 40 reqs, Waiting: 8 reqs, GPU KV cache usage: 63.9%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:58:32 [loggers.py:123] Engine 000: Avg prompt throughput: 3999.6 tokens/s, Avg generation throughput: 20.6 tokens/s, Running: 44 reqs, Waiting: 4 reqs, GPU KV cache usage: 70.6%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:58:42 [loggers.py:123] Engine 000: Avg prompt throughput: 4999.0 tokens/s, Avg generation throughput: 61.0 tokens/s, Running: 48 reqs, Waiting: 0 reqs, GPU KV cache usage: 78.3%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:58:52 [loggers.py:123] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 633.4 tokens/s, Running: 48 reqs, Waiting: 0 reqs, GPU KV cache usage: 79.3%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:53712 - "GET /metrics HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-0, time is 1796709533.43384
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-1, time is 1796709533.4349196
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-2, time is 1796709533.4353592
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-3, time is 1796709533.435683
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-4, time is 1796709533.4360585
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-5, time is 1796709533.4364293
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-6, time is 1796709533.4367445
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-7, time is 1796709533.437028
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-8, time is 1796709533.437313
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-9, time is 1796709533.4376442
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-10, time is 1796709533.437974
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-11, time is 1796709533.438243
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-12, time is 1796709533.4385104
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-13, time is 1796709533.4387913
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-14, time is 1796709533.4390354
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-15, time is 1796709533.4392717
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-16, time is 1796709533.4395585
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-17, time is 1796709533.4398103
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-18, time is 1796709533.440059
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-19, time is 1796709533.4402719
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-20, time is 1796709533.440527
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-21, time is 1796709533.4407647
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-22, time is 1796709533.4409804
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-23, time is 1796709533.441245
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-24, time is 1796709533.441482
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-25, time is 1796709533.4417043
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-26, time is 1796709533.4419274
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-27, time is 1796709533.4421582
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-28, time is 1796709533.44237
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-29, time is 1796709533.4426
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-30, time is 1796709533.4428387
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-31, time is 1796709533.443049
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-32, time is 1796709533.4432561
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-33, time is 1796709533.4434652
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-34, time is 1796709533.4436805
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-35, time is 1796709533.4438791
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-36, time is 1796709533.4441319
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-37, time is 1796709533.4443264
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-38, time is 1796709533.444557
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-39, time is 1796709533.4447997
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-40, time is 1796709533.4449978
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-41, time is 1796709533.4452612
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-42, time is 1796709533.4454637
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-43, time is 1796709533.445657
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-44, time is 1796709533.4458463
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-45, time is 1796709533.446008
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-46, time is 1796709533.446188
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:53 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-48x10000-47, time is 1796709533.4463637
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:53712 - "GET /metrics HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:53712 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:54 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-8x56000-0, time is 1796709534.537529
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:53720 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:53736 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:53750 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:53752 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:53762 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:53778 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:53782 - "POST /v1/completions HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:56 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-8x56000-1, time is 1796709536.3317206
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:56 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-8x56000-2, time is 1796709536.3318553
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:56 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-8x56000-3, time is 1796709536.3319006
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:56 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-8x56000-4, time is 1796709536.332053
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:56 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-8x56000-5, time is 1796709536.332078
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:56 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-8x56000-6, time is 1796709536.332098
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 05:58:56 [estimate_with_func.py:162] Request job id arriving: dec-FLASHINFER-8x56000-7, time is 1796709536.3321226
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:59:02 [loggers.py:123] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 43.2 tokens/s, Running: 1 reqs, Waiting: 7 reqs, GPU KV cache usage: 5.3%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:59:12 [loggers.py:123] Engine 000: Avg prompt throughput: 5600.0 tokens/s, Avg generation throughput: 0.2 tokens/s, Running: 2 reqs, Waiting: 6 reqs, GPU KV cache usage: 10.6%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:59:22 [loggers.py:123] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 0.5 tokens/s, Running: 2 reqs, Waiting: 6 reqs, GPU KV cache usage: 17.3%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:59:32 [loggers.py:123] Engine 000: Avg prompt throughput: 5599.9 tokens/s, Avg generation throughput: 0.8 tokens/s, Running: 3 reqs, Waiting: 5 reqs, GPU KV cache usage: 22.6%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:59:42 [loggers.py:123] Engine 000: Avg prompt throughput: 5599.4 tokens/s, Avg generation throughput: 1.2 tokens/s, Running: 4 reqs, Waiting: 4 reqs, GPU KV cache usage: 29.3%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 05:59:52 [loggers.py:123] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 1.2 tokens/s, Running: 4 reqs, Waiting: 4 reqs, GPU KV cache usage: 34.6%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 06:00:02 [loggers.py:123] Engine 000: Avg prompt throughput: 5599.4 tokens/s, Avg generation throughput: 1.9 tokens/s, Running: 5 reqs, Waiting: 3 reqs, GPU KV cache usage: 41.2%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 06:00:12 [loggers.py:123] Engine 000: Avg prompt throughput: 5599.3 tokens/s, Avg generation throughput: 2.2 tokens/s, Running: 6 reqs, Waiting: 2 reqs, GPU KV cache usage: 47.9%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 06:00:22 [loggers.py:123] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 2.0 tokens/s, Running: 6 reqs, Waiting: 2 reqs, GPU KV cache usage: 53.2%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 06:00:32 [loggers.py:123] Engine 000: Avg prompt throughput: 5599.3 tokens/s, Avg generation throughput: 2.9 tokens/s, Running: 7 reqs, Waiting: 1 reqs, GPU KV cache usage: 59.9%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 06:00:42 [loggers.py:123] Engine 000: Avg prompt throughput: 5599.2 tokens/s, Avg generation throughput: 3.3 tokens/s, Running: 8 reqs, Waiting: 0 reqs, GPU KV cache usage: 66.5%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 06:00:52 [loggers.py:123] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 2.8 tokens/s, Running: 8 reqs, Waiting: 0 reqs, GPU KV cache usage: 71.8%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 06:01:02 [loggers.py:123] Engine 000: Avg prompt throughput: 5599.5 tokens/s, Avg generation throughput: 131.2 tokens/s, Running: 8 reqs, Waiting: 0 reqs, GPU KV cache usage: 73.0%, Prefix cache hit rate: 0.0%
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:53832 - "GET /metrics HTTP/1.1" 200 OK
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 06:01:04 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-8x56000-0, time is 1796709664.6393335
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 06:01:04 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-8x56000-1, time is 1796709664.640758
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 06:01:04 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-8x56000-2, time is 1796709664.6415548
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 06:01:04 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-8x56000-3, time is 1796709664.6425395
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 06:01:04 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-8x56000-4, time is 1796709664.643356
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 06:01:04 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-8x56000-5, time is 1796709664.6442766
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 06:01:04 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-8x56000-6, time is 1796709664.644971
+[1;36m(EngineCore_DP0 pid=141408)[0;0m INFO 12-08 06:01:04 [estimate_with_func.py:178] Request job id finishing: dec-FLASHINFER-8x56000-7, time is 1796709664.6456094
+[1;36m(APIServer pid=141099)[0;0m INFO:     127.0.0.1:53832 - "GET /metrics HTTP/1.1" 200 OK
+[1;36m(Worker_TP0 pid=141551)[0;0m INFO 12-08 06:01:05 [multiproc_executor.py:546] Parent process exited, terminating worker
+[1;36m(Worker_TP1 pid=141552)[0;0m INFO 12-08 06:01:05 [multiproc_executor.py:546] Parent process exited, terminating worker
+[1;36m(Worker_TP2 pid=141553)[0;0m INFO 12-08 06:01:05 [multiproc_executor.py:546] Parent process exited, terminating worker
+[1;36m(Worker_TP3 pid=141554)[0;0m INFO 12-08 06:01:05 [multiproc_executor.py:546] Parent process exited, terminating worker
+[1;36m(APIServer pid=141099)[0;0m WARNING 12-08 06:01:05 [launcher.py:98] port 30000 is used by process psutil.Process(pid=141099, name='vllm', status='running', started='05:52:06') launched with command:
+[1;36m(APIServer pid=141099)[0;0m WARNING 12-08 06:01:05 [launcher.py:98] /home/wanhr/sglang/agent_cache/baselines/continuum/.venv/bin/python /home/wanhr/sglang/agent_cache/baselines/continuum/.venv/bin/vllm serve meta-llama/Llama-3.3-70B-Instruct --host 0.0.0.0 --port 30000 --max-model-len 131072 --kv-cache-memory-bytes 50446991360 --max-num-batched-tokens 8192 --max-num-seqs 64 --enable-prompt-tokens-details --generation-config vllm --scheduling-policy continuum --host=127.0.0.1 --tensor-parallel-size 4
+[1;36m(APIServer pid=141099)[0;0m INFO 12-08 06:01:05 [launcher.py:101] Shutting down FastAPI HTTP server.
+[1;36m(APIServer pid=141099)[0;0m INFO:     Shutting down
+[1;36m(APIServer pid=141099)[0;0m INFO:     Waiting for application shutdown.
+[1;36m(APIServer pid=141099)[0;0m INFO:     Application shutdown complete.

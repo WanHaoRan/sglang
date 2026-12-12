@@ -1,0 +1,55 @@
+arm: three_tier_wc_oracle_v2_nu_owned  level: custom_L1100000_H12 (L1=100000 tokens, host=12 GB)  model: meta-llama/Llama-3.3-70B-Instruct  ctx: 65536  run dir: /sgl-workspace/sglang/agent_cache/results/tp4_decision_clock_1206/runs/r1_70b_tp4_pos  extra: --attention-backend fa3 --max-total-tokens 100000 --host 127.0.0.1 --hicache-storage-next-turn-read-timing expected_cost --hicache-storage-next-turn-memory-price 5e-5 --hicache-storage-next-turn-price-learning off --hicache-storage-next-turn-soft-pins on --radix-eviction-policy return_chance --radix-eviction-policy-config {"horizon_s":30,"queued_order":"farthest"}  --tp-size 4 --attention-backend flashinfer
+engine: /sgl-workspace/sglang/python/sglang
+launched three_tier_wc_oracle_v2_nu_owned: pid 88987   (watch: tail -f /sgl-workspace/sglang/agent_cache/results/tp4_decision_clock_1206/runs/r1_70b_tp4_pos/server.log)
+STOP: three_tier_wc_oracle_v2_nu_owned died during startup; last lines:
+[2026-12-06 01:12:34] Registered linear attn model: config=GigaChat35Config, backend=GDNAttnBackend, archs=['GigaChat35ForCausalLM', 'GigaChat35ForCausalLMNextN']
+[2026-12-06 01:12:37] kill_process_tree called: parent_pid=88987, include_parent=False, pid=88987
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/sgl-workspace/sglang/python/sglang/launch_server.py", line 84, in <module>
+    run_server(server_args)
+  File "/sgl-workspace/sglang/python/sglang/launch_server.py", line 29, in run_server
+    server_args.resolve_once()
+  File "/sgl-workspace/sglang/python/sglang/srt/server_args.py", line 246, in resolve_once
+    run_resolution_pipeline(self)
+  File "/sgl-workspace/sglang/python/sglang/srt/arg_groups/pipeline.py", line 257, in run_resolution_pipeline
+    run_hook(handle_hicache, server_args)
+  File "/sgl-workspace/sglang/python/sglang/srt/arg_groups/resolution_hooks.py", line 134, in run_hook
+    step(server_args)
+  File "/sgl-workspace/sglang/python/sglang/srt/arg_groups/hicache_hook.py", line 57, in handle_hicache
+    resolve_storage_read_order(server_args)
+  File "/sgl-workspace/sglang/python/sglang/srt/arg_groups/hicache_hook.py", line 267, in resolve_storage_read_order
+    raise ValueError(
+ValueError: --hicache-storage-read-order deadline is validated for TP = PP = 1 only.
+STOP: the server of /sgl-workspace/sglang/agent_cache/results/tp4_decision_clock_1206/runs/r1_70b_tp4_pos is not running (start_server.sh first)
+client rc=1
+tee: /home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/runs/r1_70b_tp4_pos/verdict.txt: Permission denied
+run: /home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/runs/r1_70b_tp4_pos
+tp_size: ; attention: ; pools: 
+decision clock agreed: 0 lines (want 4, one a rank)
+consensus checker on: 0 lines (want 4)
+negative control loaded: 0 processes
+rank divergence: 0 lines
+server alive at the end: no
+tracebacks: 1
+ntp_plan=0 ntp_arrive=0 ntp_stage=0 ntp_refetch=0 ntp_admit=0 ntp_end=0 srs_park=0 srs_dispatch=0 srs_pin=0 srs_unpin=0 load_hold=0 load_back_init=0 evict_device=0 evict_host=0 pass_over=0 prefetch_start=0 
+/home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/verdict.sh: line 24: /home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/runs/r1_70b_tp4_pos/decisions_tp0.txt: Permission denied
+/home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/verdict.sh: line 26: /home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/runs/r1_70b_tp4_pos/decisions_tp1.txt: Permission denied
+/home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/verdict.sh: line 27: /home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/runs/r1_70b_tp4_pos/decisions_tp1.txt: No such file or directory
+diff: /home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/runs/r1_70b_tp4_pos/decisions_tp0.txt: No such file or directory
+diff: /home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/runs/r1_70b_tp4_pos/decisions_tp1.txt: No such file or directory
+/home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/verdict.sh: line 27: /home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/runs/r1_70b_tp4_pos/decisions_tp0.txt: No such file or directory
+rank 1:  decision lines, 0 differ from rank 0's 
+/home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/verdict.sh: line 26: /home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/runs/r1_70b_tp4_pos/decisions_tp2.txt: Permission denied
+/home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/verdict.sh: line 27: /home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/runs/r1_70b_tp4_pos/decisions_tp2.txt: No such file or directory
+diff: /home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/runs/r1_70b_tp4_pos/decisions_tp0.txt: No such file or directory
+diff: /home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/runs/r1_70b_tp4_pos/decisions_tp2.txt: No such file or directory
+/home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/verdict.sh: line 27: /home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/runs/r1_70b_tp4_pos/decisions_tp0.txt: No such file or directory
+rank 2:  decision lines, 0 differ from rank 0's 
+/home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/verdict.sh: line 26: /home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/runs/r1_70b_tp4_pos/decisions_tp3.txt: Permission denied
+/home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/verdict.sh: line 27: /home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/runs/r1_70b_tp4_pos/decisions_tp3.txt: No such file or directory
+diff: /home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/runs/r1_70b_tp4_pos/decisions_tp0.txt: No such file or directory
+diff: /home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/runs/r1_70b_tp4_pos/decisions_tp3.txt: No such file or directory
+/home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/verdict.sh: line 27: /home/wanhr/sglang/agent_cache/results/tp4_decision_clock_1206/runs/r1_70b_tp4_pos/decisions_tp0.txt: No such file or directory
+rank 3:  decision lines, 0 differ from rank 0's 

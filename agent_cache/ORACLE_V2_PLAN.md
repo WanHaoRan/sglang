@@ -165,7 +165,9 @@ byte-for-byte the default.
 | **mirror reclaim / write-back**                    | existing`--hicache-write-policy write_back` arm only                                                       | Not built in v2. Measured as an ablation arm (§5) because it is one flag; the write-through mirror reclaim is a v3 item.                                                                                                                                                                                                                                                                   | §1.4                                                                                                  |
 
 Everything runs on the scheduler thread at the existing lockstep points (the storage-event drain), so TP determinism
-is untouched; v2 is validated for TP = PP = 1 only, like v1, because deadlines come from a rank-local clock.
+is untouched. The deadlines come from the cache's decision clock (`python/sglang/srt/mem_cache/decision_clock.py`):
+one rank reads its own clock; under tensor parallelism the ranks agree on the time and the read rate at each pass
+(2026-12-06, `results/tp4_decision_clock_1206/README.md`). PP > 1 and DP attention, which agree no clock, are refused.
 
 ### 3.1 Paced storage retries are off when the oracle runs under the deadline order
 
@@ -246,7 +248,7 @@ resolution so a bad combination fails at boot, not mid-campaign.
 - `--hicache-storage-prefetch-pin-fraction F` (default 0.0 = no pin): share of the host pool that landed, unadmitted
   prefetch spans may hold.
 - `--radix-eviction-policy next_use` with `--radix-eviction-policy-config '{"horizon_s": 300}'`.
-- Validation: `deadline` needs `--hicache-host-memory-mode cache`, a storage backend and TP = PP = 1; `next_use` needs
+- Validation: `deadline` needs `--hicache-host-memory-mode cache`, a storage backend, PP = 1 and no DP attention; `next_use` needs
   `--hicache-storage-next-turn-prefetch` not `off` and non-negative `horizon_s` / `overdue_grace_s`; F in [0, 0.5]
   (the prefetch cap is half the host pool, and pinned tokens count against it); the pin needs `deadline`.
 - Resolution: `deadline` with `--hicache-storage-next-turn-prefetch on` sets the paced-retry poll interval to 0; the

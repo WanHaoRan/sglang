@@ -84,7 +84,7 @@ and what the plan leaves out; then what is known about the box (nothing yet).
 | 2 | SGLang's `--hicache-size` is per rank: 160 would pin 640 GB and hold 1.95 M tokens a rank | `python/sglang/srt/mem_cache/pool_host/base.py:199-203` (the per-rank bytes a token); `sync_fixed_hicache_size` syncs pipeline ranks only | `--hicache-size 40` on the two SGLang lines (§5.1, §5.2) |
 | 3 | The vLLMs' pool flag is per GPU, and the scripts pass tokens x bytes a token | `baselines/*/start_server.sh` (`KV_BYTES`) | The profile's `KV_BYTES_PER_TOKEN` is one GPU's share, 81,920 |
 | 4 | Continuum's in-process LMCache builds one engine per worker, each with the full CPU and disk size | LMCache 0.3.6, `lmcache/integration/vllm/vllm_v1_adapter.py:569-581` | `HOST_GB=40 SSD_CAP_GB=450` on its line (§5.2) |
-| 5 | The attention kernel of the three vLLMs cannot be set from the profile: Continuum's is a variable inside its script, and one shared flag string would give vLLM 0.10.2 a flag it does not have | `baselines/continuum/start_server.sh:41`; `run_baselines.sh:188-194` | `evaluations/rtx70b/launcher.patch`: an `ATTN_BACKEND` knob (default: FA3, as frozen) |
+| 5 | The attention kernel of the three vLLMs cannot be set from the profile: Continuum's is a variable inside its script, and one shared flag string would give vLLM 0.10.2 a flag it does not have | `baselines/continuum/start_server.sh:41`; `run_baselines.sh:188-194` | `evaluations/rtx70b/launcher.patch`: an `ATTN_BACKEND` knob (default: FA3, as frozen), and `CONTINUUM_ATTN_BACKEND` for Continuum alone (FA2 in the 70B's profile: the author's choice of 2026-12-08, `LOG.md`) |
 | 6 | Our start script accepts `/dev/vdc` only; the launcher gives the baseline store to uid 1001 | `scripts/start_server.sh:132`; `run_baselines.sh:167` | The patch: `L3_DEVICE`, and the launching user's ids |
 | 7 | TokenCake's script needs no edit for TP 4: the profile's `--tensor-parallel-size 4` comes after its `1`, and the last one wins | the stub boot's command line, 2026-12-05; not yet booted on a GPU | The profile |
 | 8 | The check boots' 30 GB host tier holds 91,000 tokens of the 70B, under the `l1_cpu` stage's 170,000, for the one system whose size is a total (vLLM + LMCache) | derived: 30e9 / 327,680 | The patch: `CHECK_LMCACHE_L1_GB`, 60 in the profile |
@@ -617,10 +617,11 @@ all seven lines. The level check is the `gpu_evicted` time of `sglang_vanilla`, 
 
 ```bash
 # host: TokenCake's preservation at TP 4: a session's prefix saved to CPU memory on a stall, found by its next turn
+# (--wait-s 60: this box's fill takes about 30 s, and at 10 TokenCake never saves; the author's choice of 2026-12-08)
 cd /home/wanhr/sglang/agent_cache && ( set -a; . evaluations/models/llama3_3_70b.env; set +a
   bash baselines/common/run_check.sh tokencake session70b GPU_KV_TOKENS=100000 CTX=65536 HOST_GB=30 \
     "SERVER_EXTRA=--host=127.0.0.1 $VLLM_MODEL_FLAGS" -- check_session.py --backend tokencake --prompt-tokens 20000 \
-    --fill 8x16000 --wait-s 10 --metrics http://127.0.0.1:30000/metrics ) 2>&1 | tail -8
+    --fill 8x16000 --wait-s 60 --metrics http://127.0.0.1:30000/metrics ) 2>&1 | tail -8
 ```
 -> prints `turn 1: <n> of <m> prompt tokens cached, TTFT ... s` and the moved series. Pass: about 20,000 of about
 20,500 cached, with `cpu_hit_tokens` or `external_prefix_cache_hits_total` up by about 20,000 (on the H200 box at TP 1:
@@ -629,11 +630,11 @@ cd /home/wanhr/sglang/agent_cache && ( set -a; . evaluations/models/llama3_3_70b
 **Expected result:** four recompute times within about 1.3x of each other (estimate; on the H200 box under FA3 they
 were 0.561 to 0.568 s, `baselines/FROZEN.md` §5), and TokenCake's turn 1 served from CPU memory.
 **If it differs:** the recompute times differ by more than 1.3x: record them and stop for the author before Part 2;
-the row is then not level under the FlashInfer pin, and the paper must say so or the row moves to another kernel
+the row is then not level under its kernels (FlashInfer; FlashAttention 2 for Continuum), and the paper must say so or the row moves to another kernel
 (`EVAL_PLAN.md` §5.8, step 6). TokenCake's turn 1 finds 0 cached: its preservation does not work at TP 4 in this
 release (upstream validated TP 1 only, `EVAL_PLAN.md` §3.7); stop for the author.
-**Expected lessons:** each engine runs its own FlashInfer release (0.6.18, 0.7.2.post1, 0.6.11.post2, 0.3.0), so "the
-same kernel" is a family, not one binary; this table is the evidence for or against calling the row level.
+**Expected lessons:** each engine runs its own kernel build (FlashInfer 0.6.18, 0.7.2.post1 and 0.6.11.post2; for
+Continuum, vLLM 0.10.2's FlashAttention 2 since 2026-12-08), so "the same kernel" is a level, not one binary; this table is the evidence for or against calling the row level.
 
 ## 4. The gate before Part 2: our arm at TP 4
 
@@ -720,15 +721,14 @@ done
 <ENGINE_TP>`. Pass: each cap once, the rate 0.125, never 0.65.
 
 ```bash
-# host: before any launch: no runner, GPUs 0 to 3 idle and the same units as §3.1, the SSD mounted, the container up
+# host: before any launch: no runner, GPUs 0 to 3 idle, the SSD mounted, the container up (no GPU id check: the
+# author, 2026-12-08, uses the same four GPUs without naming their ids)
 echo "runner: $(pgrep -af '[r]un_baselines.sh|[c]heck_model.sh' || echo none)"
 echo "gpu memory used MiB: $(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits | tr '\n' ' ')"
-echo "gpu units 0-3: $(nvidia-smi --query-gpu=uuid --format=csv,noheader -i 0,1,2,3 | tr '\n' ' ')"
 echo "ssd source: $(findmnt -n -o SOURCE -T /mnt/ssd); root source: $(findmnt -n -o SOURCE -T /)"
 echo "container: $(docker ps --format '{{.Names}} {{.Status}}' | grep sglang_hicache || echo 'NOT RUNNING: docker start sglang_hicache')"
 ```
--> pass: `runner: none`; every GPU under 2,000 MiB; the four ids of §3.1; the SSD source differs from the root's; the
-container `Up`.
+-> pass: `runner: none`; every GPU under 2,000 MiB; the SSD source differs from the root's; the container `Up`.
 
 ```bash
 # host: launch the three calibration runs, cap 24 first (about 3.5 h; GPUs busy)

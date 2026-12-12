@@ -1245,13 +1245,15 @@ def set_time_batch(
     set_func: str,
     trace_only: bool = False,
     attrs: Optional[Dict[str, Any]] = None,
+    ts: Optional[float] = None,
 ):
     if reqs is None or len(reqs) == 0:
         return
     if trace_only and not get_global_tracing_enabled():
         return
 
-    ts = time.perf_counter()
+    if ts is None:
+        ts = time.perf_counter()
     for req in reqs:
         method = getattr(req.time_stats, set_func)
         if attrs is None:

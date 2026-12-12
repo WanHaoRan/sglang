@@ -39,7 +39,6 @@ class PrefillLoadHold(msgspec.Struct):
         *,
         requested_steps: int,
         hierarchical_cache: bool,
-        tp_size: int,
         pp_size: int,
         dp_attention: bool,
         disaggregation_mode: DisaggregationMode,
@@ -52,10 +51,9 @@ class PrefillLoadHold(msgspec.Struct):
             for name, unmet in (
                 ("the hierarchical cache", not hierarchical_cache),
                 # Whether a copy has landed is local to a rank; ranks must run one batch.
-                (
-                    "one rank (TP = PP = 1, no DP attention)",
-                    tp_size != 1 or pp_size != 1 or dp_attention,
-                ),
+                # The TP ranks agree on it (is_load_back_landed); PP stages and DP groups
+                # do not.
+                ("one stage (PP = 1, no DP attention)", pp_size != 1 or dp_attention),
                 # Their batch hand-over between passes is not modelled by the hold.
                 (
                     "no disaggregation",

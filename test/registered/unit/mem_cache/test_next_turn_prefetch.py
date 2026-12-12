@@ -176,6 +176,10 @@ class ActingCache(ReadOnlyCache):
             host_hit_length=0,
         )
 
+    def storage_read_ms_per_page(self):
+        # One rank: the read thread's own rate.
+        return self.cache_controller.storage_read_ms_per_page
+
     def is_backuped(self, node):
         return self.backed_up
 
@@ -245,14 +249,13 @@ def cpu_unified_cache():
 
 class TestCreate(CustomTestCase):
     def test_refuses_setups_where_its_decisions_would_be_wrong(self):
-        """Wall-clock triggers are rank-local and the probe exists only in the
-        python tree core: every other setup is refused at startup."""
+        """Only TP ranks agree on the decision clock and the probe exists only in
+        the python tree core: every other setup is refused at startup."""
         ok = dict(
             mode="observe",
             tree_cache=cpu_unified_cache(),
             page_size=2,
             enable_hicache_storage=True,
-            tp_size=1,
             pp_size=1,
             enable_dp_attention=False,
             disaggregation_mode=DisaggregationMode.NULL,
@@ -260,7 +263,6 @@ class TestCreate(CustomTestCase):
         self.assertIsInstance(NextTurnPrefetcher.create(**ok), NextTurnPrefetcher)
         for change in (
             {"enable_hicache_storage": False},
-            {"tp_size": 2},
             {"pp_size": 2},
             {"enable_dp_attention": True},
             {"disaggregation_mode": DisaggregationMode.PREFILL},
@@ -279,7 +281,6 @@ class TestCreate(CustomTestCase):
             tree_cache=cache,
             page_size=2,
             enable_hicache_storage=True,
-            tp_size=1,
             pp_size=1,
             enable_dp_attention=False,
             disaggregation_mode=DisaggregationMode.NULL,
