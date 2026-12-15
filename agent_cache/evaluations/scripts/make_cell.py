@@ -48,7 +48,9 @@ COLUMNS = {
     # 128K: 192 / 124.3 s and 192 / 429.8 s. A rate-sweep point sets its own RATE after this generator (section 4.16.4).
     "gaia": {"name": "GAIA", "trace": "data/eval/openhands_gaia.programs.jsonl.gz", "rate": 1.5,
              "max_context": 131072},
-    "terminal-bench": {"name": "TerminalBench", "trace": "data/eval/terminal_bench.programs.jsonl.gz", "rate": 0.45,
+    # v2 since 2026-12-14: terminal_bench.programs.jsonl.gz played each command's run time one request early
+    # (rate/README.md, "The Terminal-Bench trace fix"); it stays only as the record of the 50 runs made with it.
+    "terminal-bench": {"name": "TerminalBench", "trace": "data/eval/terminal_bench_v2.programs.jsonl.gz", "rate": 0.45,
                        "max_context": 131072},
 }
 # Folder names of the paper's three models (D3), by model profile (evaluations/models/<profile>.env).

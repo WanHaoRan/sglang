@@ -1,0 +1,46 @@
+# The image and the container sglang_hicache behind unified, sglang_hicache, every method's replay client and every
+# figure of evaluations/. Read 2026-12-14 on the H200 box. Each value is printed by the host command above its group.
+
+# docker image inspect lmsysorg/sglang:nightly-dev-20260907-30705c00 --format '{{index .RepoDigests 0}} {{.Id}} {{.Created}} {{.Architecture}} {{.Size}}'
+image_tag: lmsysorg/sglang:nightly-dev-20260907-30705c00
+repo_digest: lmsysorg/sglang@sha256:19b8fa1223cc339c1eae7a5b703f1a8c2543b5b119155bf3d7efaef18f77f007
+image_id: sha256:be0a84d5e00e5235bd65414817c4ec1b78e9b1938ff929ac010df8d7bd4d0e88
+image_created: 2026-09-07T01:35:14.51840543Z
+image_arch: amd64
+image_size_bytes: 36469580322
+
+# docker image inspect lmsysorg/sglang:nightly-dev-20260907-30705c00 --format '{{index .Config.Labels "ai.sglang.build.commit"}} {{index .Config.Labels "ai.sglang.build.url"}}'
+# (the image's environment carries the same two values as SGLANG_BUILD_COMMIT and SGLANG_BUILD_URL)
+SGLANG_BUILD_COMMIT: 30705c004ca4bbfc92216dfaf845da14d84c4c4d
+SGLANG_BUILD_URL: https://github.com/sgl-project/sglang/actions/runs/34069859043
+
+# docker image inspect lmsysorg/sglang:nightly-dev-20260907-30705c00 --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -E '^(CUDA_VERSION|NV_CUDNN_VERSION|NCCL_VERSION)='
+CUDA_VERSION: 13.0.3
+NV_CUDNN_VERSION: 9.14.0.64-1
+NCCL_VERSION: 2.28.3-1
+
+# docker exec sglang_hicache bash -c 'python3 --version; command -v python3; nvcc --version | tail -2 | head -1'
+python: Python 3.12.3, /opt/sglang/bin/python3 (the image's venv /opt/sglang)
+nvcc: Cuda compilation tools, release 13.0, V13.0.88
+
+# docker exec sglang_hicache pip list --format=freeze
+# 361 lines in sglang_container_freeze.txt. This form prints name==version whatever the install source, so a container
+# rebuilt from the digest plus sglang_kernel.lock prints the same file. Figures: matplotlib 3.11.1, numpy 2.3.5, the
+# Agg backend and matplotlib's bundled DejaVu Sans.
+packages: sglang_container_freeze.txt
+
+# The two changes made after the image. The kernel wheel also replaces the image's triton_kernels files (90 in its
+# RECORD), which no dist-info names, so its hash, not the freeze, pins them.
+# docker diff sglang_hicache | grep -E '^[AD] /opt/sglang/lib/python3.12/site-packages/[^/]+\.dist-info$'
+after_image_pip: sglang-kernel 0.4.6.post1 -> 0.4.7, 2026-10-01 01:16 UTC, PyPI's wheel by hash (sglang_kernel.lock)
+# docker exec sglang_hicache bash -c 'grep -h Commandline: /var/log/apt/history.log | tail -1; dpkg-query -W sysstat'
+after_image_apt: sysstat 12.6.1-2, 2026-09-22 (iostat and sar; no launch script calls them)
+
+# docker inspect sglang_hicache --format '{{.Created}} {{.Config.Image}} {{json .HostConfig.Binds}} {{json .HostConfig.Ulimits}}'
+# The environment equals the image's: no variable was added at docker run.
+container_created: 2026-09-21T19:48:46.848078351Z, from lmsysorg/sglang:nightly-dev-20260907-30705c00
+container_binds: /home/wanhr/sglang:/sgl-workspace/sglang /home/wanhr/.cache/huggingface:/root/.cache/huggingface /mnt/ssd:/mnt/ssd:rshared
+container_options: --gpus all --ipc=host --network=host --privileged --ulimit memlock=-1:-1 --ulimit nofile=1048576:1048576, cmd /bin/zsh, restart policy no (RUNBOOK.md 2.3)
+
+# docker exec sglang_hicache date +'%Z %z'
+time_zone: UTC +0000

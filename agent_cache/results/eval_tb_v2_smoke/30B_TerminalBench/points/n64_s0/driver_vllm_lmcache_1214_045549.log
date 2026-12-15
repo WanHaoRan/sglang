@@ -1,0 +1,38 @@
+nothing to stop here: n64_s0 is not a host-side baseline boot
+already stopped: n64_s0 (pid 39282)
+SSD stores wiped: 0 files left
+system: vllm_lmcache  model: Qwen/Qwen3-30B-A3B-Instruct-2507  GPU KV: 668096 tokens  L1: 160 GB (149.01 GiB)  L2: 1800 GB on /mnt/ssd/baselines/lmcache (O_DIRECT true)  run dir: /home/wanhr/sglang/agent_cache/results/../results/eval_tb_v2_smoke/30B_TerminalBench/vllm_lmcache/n64_s0
+port 6555 open after 11s
+launched: vLLM pid 1563629, LMCache server 1563202 lmcache_server   (watch: tail -f /home/wanhr/sglang/agent_cache/results/../results/eval_tb_v2_smoke/30B_TerminalBench/vllm_lmcache/n64_s0/server.log /home/wanhr/sglang/agent_cache/results/../results/eval_tb_v2_smoke/30B_TerminalBench/vllm_lmcache/n64_s0/lmcache_server.log)
+READY after 57s
+versions:         vllm=0.33.0 lmcache=0.5.7.post1 
+GPU KV cache:     GPU KV cache size: 668,096 tokens   (want 668096 tokens)
+attention:        Using AttentionBackendEnum.FLASH_ATTN backend,Using FlashAttention version 3   (want FLASH_ATTN, version 3)
+MoE kernel:       Using TRITON Unquantized MoE backend   (want TRITON unless MOE_BACKEND=auto)
+connector:       kv_connector_module_path='lmcache.integration.vllm.lmcache_mp_connector'   (want lmcache.integration.vllm.lmcache_mp_connector unless CONNECTOR=bundled)
+LMCache L1:       now total is 152640 MB / 152640 MB   (want / 152586 MB: L1 pins memory as it grows)
+LMCache L2:       Created FS native L2 adapter: /mnt/ssd/baselines/lmcache (workers=4, odirect=True
+server nice: 5 (pid 1563629)
+client: --backend vllm --trace /sgl-workspace/sglang/agent_cache/data/eval/terminal_bench_v2.programs.jsonl.gz --recipe none --hints none --max-context 131072 --seed 0 --tag vllm_lmcache --arrival-rate 0.125 --max-active 64 --duration 600 --gap-scale 1 --gap-cap 1200 --trees 461 --read-timeout 14400 -> /sgl-workspace/sglang/agent_cache/results/../results/eval_tb_v2_smoke/30B_TerminalBench/vllm_lmcache/n64_s0/programs_045904_vllm_lmcache
+461 trees from /sgl-workspace/sglang/agent_cache/data/eval/terminal_bench_v2.programs.jsonl.gz (terminal-bench, blocks); dropped over --max-context: 0; backend vllm ; arrivals 0.125/s, max active 64, duration 600.0
+[60 s] live 5, in flight 4, requests 24 (+0 warmup), errors 0, idle skipped 0 s
+[120 s] live 11, in flight 4, requests 90 (+0 warmup), errors 0, idle skipped 0 s
+[180 s] live 16, in flight 9, requests 162 (+0 warmup), errors 0, idle skipped 0 s
+[240 s] live 16, in flight 11, requests 240 (+0 warmup), errors 0, idle skipped 0 s
+[300 s] live 21, in flight 13, requests 349 (+0 warmup), errors 0, idle skipped 0 s
+[360 s] live 36, in flight 18, requests 475 (+0 warmup), errors 0, idle skipped 0 s
+[420 s] live 37, in flight 23, requests 628 (+0 warmup), errors 0, idle skipped 0 s
+[480 s] live 38, in flight 24, requests 768 (+0 warmup), errors 0, idle skipped 0 s
+[540 s] live 41, in flight 29, requests 899 (+0 warmup), errors 0, idle skipped 0 s
+[600 s] live 27, in flight 27, requests 1022 (+0 warmup), errors 0, idle skipped 0 s
+summary: {"kind": "summary", "tag": "vllm_lmcache", "elapsed_s": 630.0, "wall_s": 630.0, "profile": 1048, "warmup": 0, "errors": 0, "skipped": 1077, "plays": 72, "releases": 0, "mean_ttft_s": 0.1383, "idle_jumps": 0, "idle_skipped_s": 0.0}
+run | requests | errors | TTFT mean | p50 | p90 | p99 | out tok/s | req/min | device | host | storage | recomp | ideal | deliv/ideal
+/sgl-workspace/sglang/agent_cache/results/../results/eval_tb_v2_smoke/30B_TerminalBench/vllm_lmcache/n64_s0/programs_045904_vllm_lmcache/client.jsonl | 1048 | 0 | 0.1383 | 0.1143 | 0.2406 | 0.4399 | 944.3 | 100.64 | 0.9123 | 0.0 | 0.0 | 0.0877 | 0.9128 | 0.9995
+
+/sgl-workspace/sglang/agent_cache/results/../results/eval_tb_v2_smoke/30B_TerminalBench/vllm_lmcache/n64_s0/programs_045904_vllm_lmcache/client.jsonl: TTFT by wait {"0-1s": 0.1182, "1-10s": 0.1493, "10-60s": 0.1576, "60-300s": 0.1816, "300-1800s": null, "1800s+": null}
+client rc=0
+ssd used: 5%; baseline store: 109G
+saved /home/wanhr/sglang/agent_cache/results/../results/eval_tb_v2_smoke/30B_TerminalBench/vllm_lmcache/n64_s0/metrics_end_vllm.txt (686 lines)
+saved /home/wanhr/sglang/agent_cache/results/../results/eval_tb_v2_smoke/30B_TerminalBench/vllm_lmcache/n64_s0/metrics_end_lmcache.txt (324 lines)
+stopped: n64_s0 (pid 1563629); port 30000 free; GPU used 0 MiB
+already stopped: n64_s0 (pid 1563629)

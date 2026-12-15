@@ -1,0 +1,9 @@
+run 20261201_222109_tokencake_offload-agent/programs_222310_tokencake
+system=tokencake; mode=offload-agent; fork_commit=1901ebf; vllm=0.22.0+precompiled; torch=2.11.0+cu130; transformers=4.57.6; model=Qwen/Qwen3-30B-A3B-Instruct-2507; gpu_kv_tokens=668096; gpu_kv_bytes=65676509184; batch_tokens=8192; max_seqs=64; host_gb=160 (120.00 GiB); ssd=none; attention=FLASH_ATTN fa3; moe_backend=triton; mem_cap_gb=none; started_utc=2026-12-01T22:21:09Z; server_extra=--host=127.0.0.1
+prompt tokens 197.2 M: local_compute 97.5 M (49.4%), local_cache_hit 32.2 M (16.3%), external_kv_transfer 67.6 M (34.3%)
+written to the CPU tier 4.68 TB (36.3 times its 120 GiB), read back 6.64 TB
+tokencake_decision_total: snapshot_external 6,975,718, backoff 76,096, no_waiting_demand 73,721, prefix_gap 19,410, stale_snapshot 19,410, selected 5,531, fence_wait 2,589, low_pressure 2,195, unprofitable 1,567, empty 54, not_eligible 0, cpu_capacity 0, transfer_failure 0
+tokencake_lifecycle_total: associated 8,665, completed 8,582, started 8,311, finished 7,855, expired 696, unknown 235, late_finish 176, aborted 83, error 0, reset 0, duplicate 0, conflict 0
+saved {'outcome': 'completed'}: 2,977,108
+server: POST /v1/tokencake/events by status: 200 16,342, 400 1, 404 235
+client: notify_error lines 235: RuntimeError: HTTP 404 235

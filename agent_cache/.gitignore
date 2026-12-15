@@ -7,7 +7,41 @@
 !*.jsonl
 # raw datasets stay outside the repo (/home/wanhr/data); never commit them
 *.parquet
+# data/ is ignored but for the evaluated traces and their stats, which every point pins by path (a `!` line beside
+# `data/` alone does nothing: git cannot re-include a file under an excluded directory). `data/` stays first so other
+# data/ folders stay ignored. terminal_bench.programs.jsonl.gz is the v1 trace of 50 superseded runs (evaluations/
+# rate/README.md, "The Terminal-Bench trace fix and rerun"); the v2 trace replaced it on 2026-12-14.
 data/
+!/data/
+/data/*
+!/data/eval/
+/data/eval/*
+!/data/eval/freeinference_swebench.programs.jsonl.gz
+!/data/eval/freeinference_swebench.programs.jsonl.gz.stats.json
+!/data/eval/openhands_gaia.programs.jsonl.gz
+!/data/eval/openhands_gaia.programs.jsonl.gz.stats.json
+!/data/eval/terminal_bench.programs.jsonl.gz
+!/data/eval/terminal_bench.programs.jsonl.gz.stats.json
+!/data/eval/terminal_bench_v2.programs.jsonl.gz
+!/data/eval/terminal_bench_v2.programs.jsonl.gz.stats.json
+!/data/eval/convert_openhands_gaia.log
+!/data/eval/convert_terminal_bench.log
+!/data/eval/convert_terminal_bench_v2.log
+# Engine copies are rebuilt from git by evaluations/ENGINES.txt's commits (evaluations/REPRODUCE.md)
+frozen/
+# The evaluation's environment records; the repo root's .gitignore (env/) ignores every env/ folder
+!/evaluations/env/
+# Earlier campaigns' check outputs that evaluations/EVAL_PLAN.md cites as evidence (the repo root ignores *.out)
+!/results/campaign46/**/*.out
+!/results/compare_unified/*/compare_arms.out
+!/results/campaign34/checks/gpu_unit.out
+!/results/campaign30/checks/gpu_unit_vllm.out
+!/results/campaign30/checks/tokencake_facts.out
+# Run-state files the launchers rewrite at every run. They are still tracked until the author untracks them
+# (git rm --cached, evaluations/REPRODUCE.md §7); from then on a clone starts without them
+/results/.current_run
+/results/.run_baselines.pid
+/results/.run_campaigns.pid
 
 # Over 25 MB: stored xz-compressed. The .xz copy is tracked and the original is
 # ignored; scripts/restore_large_files.sh restores the originals and checks them.
@@ -38,6 +72,9 @@ data/
 /results/compare_c42_designs/runs/unified_load/server.log
 /results/compare_c44_designs/runs/unified_load_po/server.log
 /results/compare_c45_designs/runs/unified_load_fixedprice/server.log
+/results/eval_tb_v1_20261214/rate/r075/30B_TerminalBench/continuum_lmcache/n64_s0/server.log
+/results/eval_tb_v1_20261214/rate/r100/30B_TerminalBench/continuum_lmcache/n64_s0/server.log
+/results/eval_tb_v1_20261214/rate/r125/30B_TerminalBench/continuum_lmcache/n64_s0/server.log
 /results/design_unified_1126/agents/critic/ext/c32_ec_full.pkl
 /results/design_unified_1126/agents/critic/ext/c34_ec_exact.pkl
 /results/design_unified_1126/agents/critic/ext/c34_ec_full.pkl

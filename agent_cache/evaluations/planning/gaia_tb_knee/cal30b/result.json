@@ -1,0 +1,1754 @@
+{
+ "model": "Qwen/Qwen3-30B-A3B-Instruct-2507 on one H200 (FA3, bf16 KV, page 64, overlap scheduler on, mixed chunks off, chunk 8192, 64 running max, GPU pool 668,096 tokens, host 160 GB); 16 SWE-bench runs, seed 0",
+ "status": "complete 2026-12-08 (resumed after the reboot; parse re-run, previous fits reproduced exactly, operating points, t_tok, recipe, window-mix and step simulation added)",
+ "facts": {
+  "source": "server.log + server_args.txt of all 16 runs (knee pilot caps 24-128 unified; rate sweep r025-r125 unified and sglang_hicache), identical in every run unless noted; parsed by parse_logs.py, facts.py",
+  "gpu_pool_tokens": {
+   "value": 668096,
+   "tag": "measured",
+   "line": "KV Cache is allocated. dtype: torch.bfloat16, #tokens: 668096, K size: 30.59 GB, V size: 30.59 GB; max_total_num_tokens=668096"
+  },
+  "gpu_pool_size": {
+   "value": "61.18 GiB (K 30.59 + V 30.59; SGLang's 'GB' here is 2^30 bytes) = 65.7 GB",
+   "tag": "measured"
+  },
+  "host_pool_tokens": {
+   "value": 1627648,
+   "tag": "measured"
+  },
+  "host_pool_GB": {
+   "value": 160.0,
+   "tag": "measured",
+   "note": "decimal GB: 1,627,648 x 98,304 B = 160.0e9 B (149.0 GiB); hicache_ratio 2.0, hicache_size 160"
+  },
+  "weights_GiB": {
+   "value": 57.02,
+   "tag": "measured",
+   "note": "'Load weight end ... mem usage=57.02 GB' (2^30 units) = 61.2 GB decimal; avail 82.05 after weights, 19.00 after graphs"
+  },
+  "kv_bytes_per_token": {
+   "value": 98304,
+   "tag": "derived",
+   "note": "48 layers x 4 KV heads x 128 x 2 (K,V) x 2 B; log check: (30.59+30.59) GiB / 668,096 = 98,326 B (rounding of the GiB figures); host 160.00e9 / 1,627,648 = 98,301 B"
+  },
+  "max_running_requests": {
+   "value": 64,
+   "tag": "measured"
+  },
+  "chunked_prefill_size": {
+   "value": 8192,
+   "tag": "measured"
+  },
+  "max_prefill_tokens": {
+   "value": 16384,
+   "tag": "measured"
+  },
+  "decode_log_interval": {
+   "value": 40,
+   "tag": "measured",
+   "note": "server_args; a Decode line every 40 decode steps, gen throughput = tokens since the previous Decode line / wall time since it (metrics_reporter.py report_decode_stats), so B = gen x dt / 40"
+  },
+  "decode_line_token_field": "#token = max_total_num_tokens - (available + evictable) (pool_stats_observer._get_token_info): KV held by running requests plus locked/in-flight entries; at saturation K/B is 1.1-2.5% above the client's KV per decoding request (rK, measured)",
+  "other_args": {
+   "value": {
+    "attention_backend": "fa3",
+    "page_size": 64,
+    "context_length": 262144,
+    "mem_fraction_static": 0.85,
+    "enable_mixed_chunk": false,
+    "disable_overlap_schedule": false,
+    "schedule_policy": "fcfs",
+    "hicache_write_policy": "write_through",
+    "hicache_mem_layout": "page_first",
+    "hicache_storage_backend": "nixl",
+    "num_continuous_decode_steps": 1,
+    "moe_runner_backend": "auto"
+   },
+   "tag": "measured"
+  },
+  "decode_cuda_graph_bs": {
+   "value": "[1, 2, 4, 8, 12, 16, 24, 32, 40, 48, 56, 64]",
+   "tag": "measured"
+  },
+  "retractions": {
+   "value": 0,
+   "tag": "measured",
+   "note": "no 'KV cache pool is full. Retract requests.' line in any of the 16 logs"
+  },
+  "engines": {
+   "value": {
+    "unified": "frozen/engine_main1f68_20261201 (arm three_tier_wc_oracle_v2_nu_owned, radix eviction return_chance, next-turn prefetch on)",
+    "sglang_hicache": "frozen/engine_fa3fix_20261122 (arm three_tier_wc, radix eviction lru, next-turn prefetch off)"
+   },
+   "tag": "measured",
+   "note": "run.txt engine= and server_args; sglang_hicache is NOT the same engine copy as unified"
+  },
+  "device": {
+   "value": "NVIDIA_H200",
+   "tag": "measured",
+   "note": "MoE config lookup names NVIDIA_H200; the GPU UUID is not in the run logs (evaluations/rate/README.md states GPU-dfe98332)"
+  }
+ },
+ "decode_model": {
+  "form": "T(B,K) = d0 + d1*B + d2*K + de*(1 - (1-q)^B), q = 0.15; B running requests, K KV tokens read (#token)",
+  "fit": "OLS over decode-line intervals (40 decode steps + the prefill lines inside), jointly with the prefill terms and an engine-specific h2d term; 'high-load' set: knee caps 24-128 + rate 0.075-0.125, both engines; fit_final.py",
+  "coef": {
+   "d0_ms": 2.976870872016007,
+   "d1_ms": 0.0059653850180215375,
+   "d2_ns_per_token": 25.36752689504609,
+   "de_ms": 4.328424075466514,
+   "q": 0.15,
+   "tag": "derived"
+  },
+  "bootstrap95_5min_blocks": {
+   "d0_ms": [
+    2.91504193501813,
+    3.0244324050275413
+   ],
+   "d1_ms": [
+    -0.005276899903865846,
+    0.01484532318722477
+   ],
+   "d2_ns": [
+    25.014163618833113,
+    25.76912313269897
+   ],
+   "de_ms": [
+    4.180317379113615,
+    4.578137778007657
+   ]
+  },
+  "fit_quality": {
+   "intervals": 38950,
+   "R2": 0.9960385557411927,
+   "resid_sd_ms": 29.400821819321248,
+   "mean_interval_ms": 871.2792811742644,
+   "rel_resid_p5_p50_p95": [
+    -0.0574293968034298,
+    -0.0008977315207449824,
+    0.05738695360569579
+   ],
+   "per_run_measured_over_model": "0.995-1.005 on all 16 runs (fit_final_out.txt)",
+   "pure_decode_only_fit": "27,423 intervals without prefill: d0 2.986 d1 0.030 d2 24.3 ns de 4.40 ms, R2 0.9928; T at the reference points within 0.5% of the model"
+  },
+  "T_ms_at": {
+   "B2.5_K77k": 6.39029238644549,
+   "B6.6_K196k": 10.835907529295026,
+   "B19.1_K603k": 22.52166054115415,
+   "B22.8_K646k": 23.722293873111035
+  },
+  "T_ms_at_95": {
+   "B2.5_K77k": [
+    6.363852929024309,
+    6.3898082914859975,
+    6.410614318114374
+   ],
+   "B6.6_K196k": [
+    10.797604738020306,
+    10.834576959642552,
+    10.886142780004334
+   ],
+   "B19.1_K603k": [
+    22.46621130630634,
+    22.519127979891856,
+    22.58064986822942
+   ],
+   "B22.8_K646k": [
+    23.66719154460584,
+    23.720770334801532,
+    23.775077134644093
+   ]
+  },
+  "agreement": {
+   "model (high-load, both engines)": {
+    "n": 38950,
+    "T_ms": [
+     6.39029238644549,
+     10.835907529295026,
+     22.52166054115415,
+     23.722293873111035
+    ]
+   },
+   "all runs": {
+    "n": 73315,
+    "T_ms": [
+     6.402354116987148,
+     10.85677232268651,
+     22.49526344678813,
+     23.709722345929954
+    ]
+   },
+   "unified, high load": {
+    "n": 27703,
+    "T_ms": [
+     6.377889884925476,
+     10.806173691691857,
+     22.538808301546553,
+     23.75322589944749
+    ]
+   },
+   "sglang_hicache, high load": {
+    "n": 11247,
+    "T_ms": [
+     6.411388739059503,
+     10.921138784559389,
+     22.515170946793923,
+     23.635796127363474
+    ]
+   },
+   "unified, all": {
+    "n": 44840,
+    "T_ms": [
+     6.400927536251669,
+     10.840841562687567,
+     22.521627851319533,
+     23.74254617724035
+    ]
+   },
+   "sglang_hicache, all": {
+    "n": 28475,
+    "T_ms": [
+     6.40398708988594,
+     10.88229856116751,
+     22.427661832761924,
+     23.620283355016532
+    ]
+   },
+   "knee caps 24-128": {
+    "n": 15480,
+    "T_ms": [
+     6.359617471835896,
+     10.807227034489253,
+     22.62362391439726,
+     23.84853909821655
+    ]
+   },
+   "rate runs, all": {
+    "n": 57835,
+    "T_ms": [
+     6.40565038547661,
+     10.858090183032225,
+     22.407056614992555,
+     23.63133004932705
+    ]
+   },
+   "rate 0.025+0.050": {
+    "n": 34365,
+    "T_ms": [
+     6.39647045056995,
+     10.817048099461719,
+     22.43189748851529,
+     23.87703829821768
+    ]
+   },
+   "rate 0.075-0.125": {
+    "n": 23470,
+    "T_ms": [
+     6.405178806991774,
+     10.860658414052738,
+     22.473416061119167,
+     23.647579539029557
+    ]
+   },
+   "pure-decode intervals, all runs": {
+    "n": 27423,
+    "T_ms": [
+     6.398852297734902,
+     10.836807015656026,
+     22.404992773013,
+     23.650215657964445
+    ]
+   },
+   "pure-decode, high load": {
+    "n": 8594,
+    "T_ms": [
+     6.389373332062321,
+     10.835725105843169,
+     22.443301377305442,
+     23.63074566294174
+    ]
+   },
+   "pure-decode, unified": {
+    "n": 15966,
+    "T_ms": [
+     6.406262056717078,
+     10.853783576307116,
+     22.39938196882394,
+     23.611277212959305
+    ]
+   },
+   "pure-decode, sglang_hicache": {
+    "n": 11457,
+    "T_ms": [
+     6.384242731943528,
+     10.807756014947133,
+     22.40608602286903,
+     23.73254720280296
+    ]
+   }
+  },
+  "agreement_summary": "T(B,K) at (2.5,77k), (6.6,196k), (19.1,603k), (22.8,646k): every separate fit (unified, sglang_hicache, knee caps, rate runs, low rates, high rates, pure-decode intervals) within -1.2%..+0.7% of the model; raw d1/de vary between fits (collinear), predictions do not",
+  "q_profile": "R2 flat for q 0.12-0.18 (0.99602-0.99604); uniform routing's 8/128 = 0.0625 fits slightly worse (0.99586) with d0 3.42, d1 -0.09, de 8.29 ms (previous attempt's fit_q, reproduced coefficients at q 0.15)",
+  "per_token_decode_cost_ms_at_saturation": "T/B = 23.72/22.8 = 1.04 ms of GPU a decoded token on SWE-bench (pool-bound B)"
+ },
+ "prefill_model": {
+  "form": "per prefill batch: p0 + sum over its chunks [p1*n + p2*(n*prefix + n^2/2)], chunks of <= 8,192 tokens; one batch blocks all decoding (mixed chunks off)",
+  "coef": {
+   "p0_ms_per_batch": 16.716914432140737,
+   "p1_us_per_token": 11.869535217856791,
+   "p2_ns_per_pair": 1.3469690929106761,
+   "tag": "derived (same joint fit)"
+  },
+  "bootstrap95": {
+   "p0_ms": [
+    16.019375351393126,
+    17.419415414621906
+   ],
+   "p1_us": [
+    11.615210461666521,
+    12.105556189188611
+   ],
+   "p2_ns": [
+    1.3390998742499292,
+    1.35580635603487
+   ]
+  },
+  "h2d": {
+   "unified_us_per_token": 0.10404223399963561,
+   "sglang_hicache_us_per_token": 0.8562422727327574,
+   "tag": "derived",
+   "note": "exposed GPU time per host->GPU token completed in the interval (h2d_done events)"
+  },
+  "per_token_view": "a token prefilled on a prefix c costs p1 + p2*(c + n/2): 11.9 + 1.347e-3*c us, e.g. 42.9 us at c = 23k; plus p0 a batch (16.7 ms)",
+  "anchors": {
+   "cold_20000_tokens": {
+    "measured_client_ttft_s": 0.637,
+    "model_s": 0.5569352662356932,
+    "model_chunks_s": [
+     0.15914892977099654,
+     0.24954249543934245,
+     0.14824384102535426
+    ],
+    "server_forward_s": 0.67601,
+    "note": "results/20261122_012501_three_tier_wc_custom_L1100000_H30 (engine_ec_20261111d, isolated, pool 99,968): Prefill lines 0.230/0.227/0.145 s apart (0.602 s) against the model's 0.159/0.250/0.148; the first chunk was the server's first large prefill; client TTFT adds about 35 ms. Model -12.6% vs 0.637"
+   },
+   "cold_16384_tokens_x33": {
+    "measured_forward_p50_s": 0.40138,
+    "range_s": [
+     0.3896,
+     0.4093
+    ],
+    "model_s": 0.40869142521033897,
+    "chunk_spacing_p50_s": [
+     0.17299985885620117,
+     0.24399995803833008
+    ],
+    "note": "same check run, its 33 filler requests (1 output token): model +2% (0.409 vs 0.401 s)"
+   },
+   "engine_online_fit_30B": {
+    "knee_n24": {
+     "a_us": 33.735,
+     "b_ns_per_t2c2": 0.678,
+     "per_pair_ns": 1.356
+    },
+    "knee_n32": {
+     "a_us": 45.49,
+     "b_ns_per_t2c2": 0.6675,
+     "per_pair_ns": 1.335
+    },
+    "knee_n48": {
+     "a_us": 55.38,
+     "b_ns_per_t2c2": 0.276,
+     "per_pair_ns": 0.552
+    },
+    "knee_n64": {
+     "a_us": 55.01,
+     "b_ns_per_t2c2": 0.0,
+     "per_pair_ns": 0.0
+    },
+    "knee_n96": {
+     "a_us": 49.2,
+     "b_ns_per_t2c2": 0.124,
+     "per_pair_ns": 0.248
+    },
+    "knee_n128": {
+     "a_us": 58.6,
+     "b_ns_per_t2c2": 0.0,
+     "per_pair_ns": 0.0
+    },
+    "r025_unified": {
+     "a_us": 21.479999999999997,
+     "b_ns_per_t2c2": 0.719,
+     "per_pair_ns": 1.438
+    },
+    "r050_unified": {
+     "a_us": 23.994999999999997,
+     "b_ns_per_t2c2": 0.7075,
+     "per_pair_ns": 1.415
+    },
+    "r075_unified": {
+     "a_us": 54.14,
+     "b_ns_per_t2c2": 1.028,
+     "per_pair_ns": 2.056
+    },
+    "r100_unified": {
+     "a_us": 51.05,
+     "b_ns_per_t2c2": 1.428,
+     "per_pair_ns": 2.856
+    },
+    "r125_unified": {
+     "a_us": 58.37,
+     "b_ns_per_t2c2": 0.875,
+     "per_pair_ns": 1.75
+    }
+   },
+   "engine_online_fit_note": "HICACHE_EVT prices rec_a_us/rec_b_ns (PrefillCostModel: s = a*new + b*(total^2 - cached^2), turns admitted at once); at low load (r025, r050) b = 0.708-0.719 ns = 1.415-1.438 ns a pair against p2 1.347 (+5-7%), a = 21.5-24.0 us (it absorbs p0 / n); the engine's own docstring: FA3 empty queue a 12.3-13.4 us, b 0.69-0.72 ns; at saturation the online fit freezes (few turns admitted at once) and is not usable",
+   "14B_online_model": "95.8 us a token at cap 128 (evaluations/headline/14B_FreeInference/README.md; the 14B engine's rec_a). The 30B's prefill per uncached token at its ceiling (cap 128 window): 33.9 ms / 583 = 58 us (17 us batch share + 11.9 us linear + 29 us attention at 21.4k context); its online a there 58.6 us (b 0). So a 30B prefilled token costs about 0.6x the 14B's; the plan's 95.8 us must not be used for the 30B"
+  }
+ },
+ "saturation_points": [
+  {
+   "run": "knee_n24",
+   "source": "results/eval_qwen3_30b_knee/30B_FreeInference/unified/n24_s0",
+   "window_s": [
+    300.0,
+    780.0
+   ],
+   "tag": "measured (server log + client) / derived (model terms)",
+   "saturated": false,
+   "server_queue_share": 0.0,
+   "busy_share": 1.0,
+   "B": 15.45,
+   "client_decoding": 15.44,
+   "K": 480059,
+   "K_per_B": 31076,
+   "kappa_client": 31395,
+   "usage": 0.7185,
+   "step_eff_ms": 23.26,
+   "T_BK_model_ms": 19.21,
+   "prefill_share": 0.1638,
+   "h2d_share": 0.0003,
+   "o_client": 177.2,
+   "o_decode_server": 180.1,
+   "P": 26460,
+   "n_uncached_client": 631,
+   "new_tokens_per_req_server": 632,
+   "batches_per_req": 0.962,
+   "ctx_per_new": 23886,
+   "h2d_tokens_per_req": 740,
+   "X_client": 3.69,
+   "X_server_busy": 3.687,
+   "inv_X_meas_ms": 271.2,
+   "inv_X_pred_ms": 267.9,
+   "identity": "1/X = 43.9 prefill (16.1 batch + 7.5 tokens + 20.3 attention) + 223.9 decode (o' x T/B) + 0.1 h2d = 267.9 ms vs 271.2 measured (-1.2%)",
+   "client_ttft_s": 0.09,
+   "client_decode_s": 4.12,
+   "client_think_s": 2.17,
+   "live": 24.0
+  },
+  {
+   "run": "knee_n32",
+   "source": "results/eval_qwen3_30b_knee/30B_FreeInference/unified/n32_s0",
+   "window_s": [
+    300.0,
+    900.0
+   ],
+   "tag": "measured (server log + client) / derived (model terms)",
+   "saturated": false,
+   "server_queue_share": 0.434,
+   "busy_share": 1.0,
+   "B": 19.05,
+   "client_decoding": 18.97,
+   "K": 602611,
+   "K_per_B": 31630,
+   "kappa_client": 31349,
+   "usage": 0.902,
+   "step_eff_ms": 27.18,
+   "T_BK_model_ms": 22.5,
+   "prefill_share": 0.1584,
+   "h2d_share": 0.0066,
+   "o_client": 177.7,
+   "o_decode_server": 181.0,
+   "P": 26728,
+   "n_uncached_client": 618,
+   "new_tokens_per_req_server": 619,
+   "batches_per_req": 0.779,
+   "ctx_per_new": 24203,
+   "h2d_tokens_per_req": 16197,
+   "X_client": 3.867,
+   "X_server_busy": 3.873,
+   "inv_X_meas_ms": 258.2,
+   "inv_X_pred_ms": 255.9,
+   "identity": "1/X = 40.5 prefill (13.0 batch + 7.3 tokens + 20.2 attention) + 213.7 decode (o' x T/B) + 1.7 h2d = 255.9 ms vs 258.2 measured (-0.9%)",
+   "client_ttft_s": 0.67,
+   "client_decode_s": 4.8,
+   "client_think_s": 2.58,
+   "live": 32.0
+  },
+  {
+   "run": "knee_n48",
+   "source": "results/eval_qwen3_30b_knee/30B_FreeInference/unified/n48_s0",
+   "window_s": [
+    360.0,
+    1140.0
+   ],
+   "tag": "measured (server log + client) / derived (model terms)",
+   "saturated": true,
+   "server_queue_share": 0.991,
+   "busy_share": 1.0,
+   "B": 21.72,
+   "client_decoding": 21.46,
+   "K": 645455,
+   "K_per_B": 29716,
+   "kappa_client": 28976,
+   "usage": 0.9661,
+   "step_eff_ms": 27.83,
+   "T_BK_model_ms": 23.67,
+   "prefill_share": 0.1442,
+   "h2d_share": 0.0101,
+   "o_client": 184.0,
+   "o_decode_server": 187.9,
+   "P": 24962,
+   "n_uncached_client": 588,
+   "new_tokens_per_req_server": 589,
+   "batches_per_req": 0.561,
+   "ctx_per_new": 23341,
+   "h2d_tokens_per_req": 23465,
+   "X_client": 4.142,
+   "X_server_busy": 4.154,
+   "inv_X_meas_ms": 240.7,
+   "inv_X_pred_ms": 242.0,
+   "identity": "1/X = 34.9 prefill (9.4 batch + 7.0 tokens + 18.5 attention) + 204.7 decode (o' x T/B) + 2.4 h2d = 242.0 ms vs 240.7 measured (+0.5%)",
+   "client_ttft_s": 3.61,
+   "client_decode_s": 5.06,
+   "client_think_s": 2.82,
+   "live": 48.0
+  },
+  {
+   "run": "knee_n64",
+   "source": "results/eval_qwen3_30b_knee/30B_FreeInference/unified/n64_s0",
+   "window_s": [
+    360.0,
+    1740.0
+   ],
+   "tag": "measured (server log + client) / derived (model terms)",
+   "saturated": true,
+   "server_queue_share": 1.0,
+   "busy_share": 1.0,
+   "B": 22.81,
+   "client_decoding": 22.54,
+   "K": 645877,
+   "K_per_B": 28319,
+   "kappa_client": 27769,
+   "usage": 0.9667,
+   "step_eff_ms": 28.02,
+   "T_BK_model_ms": 23.71,
+   "prefill_share": 0.1447,
+   "h2d_share": 0.0105,
+   "o_client": 185.8,
+   "o_decode_server": 186.5,
+   "P": 24345,
+   "n_uncached_client": 562,
+   "new_tokens_per_req_server": 562,
+   "batches_per_req": 0.555,
+   "ctx_per_new": 22784,
+   "h2d_tokens_per_req": 23103,
+   "X_client": 4.368,
+   "X_server_busy": 4.364,
+   "inv_X_meas_ms": 229.1,
+   "inv_X_pred_ms": 229.5,
+   "identity": "1/X = 33.2 prefill (9.3 batch + 6.7 tokens + 17.3 attention) + 193.9 decode (o' x T/B) + 2.4 h2d = 229.5 ms vs 229.1 measured (+0.1%)",
+   "client_ttft_s": 6.74,
+   "client_decode_s": 5.14,
+   "client_think_s": 2.78,
+   "live": 64.0
+  },
+  {
+   "run": "knee_n96",
+   "source": "results/eval_qwen3_30b_knee/30B_FreeInference/unified/n96_s0",
+   "window_s": [
+    420.0,
+    1800.0
+   ],
+   "tag": "measured (server log + client) / derived (model terms)",
+   "saturated": true,
+   "server_queue_share": 1.0,
+   "busy_share": 1.0,
+   "B": 23.9,
+   "client_decoding": 23.65,
+   "K": 646387,
+   "K_per_B": 27043,
+   "kappa_client": 26660,
+   "usage": 0.9675,
+   "step_eff_ms": 28.31,
+   "T_BK_model_ms": 23.74,
+   "prefill_share": 0.1508,
+   "h2d_share": 0.0104,
+   "o_client": 188.9,
+   "o_decode_server": 188.7,
+   "P": 23623,
+   "n_uncached_client": 575,
+   "new_tokens_per_req_server": 573,
+   "batches_per_req": 0.579,
+   "ctx_per_new": 22319,
+   "h2d_tokens_per_req": 22345,
+   "X_client": 4.482,
+   "X_server_busy": 4.474,
+   "inv_X_meas_ms": 223.5,
+   "inv_X_pred_ms": 223.5,
+   "identity": "1/X = 33.7 prefill (9.7 batch + 6.8 tokens + 17.2 attention) + 187.5 decode (o' x T/B) + 2.3 h2d = 223.5 ms vs 223.5 measured (-0.0%)",
+   "client_ttft_s": 13.74,
+   "client_decode_s": 5.28,
+   "client_think_s": 2.46,
+   "live": 96.0
+  },
+  {
+   "run": "knee_n128",
+   "source": "results/eval_qwen3_30b_knee/30B_FreeInference/unified/n128_s0",
+   "window_s": [
+    480.0,
+    1800.0
+   ],
+   "tag": "measured (server log + client) / derived (model terms)",
+   "saturated": true,
+   "server_queue_share": 1.0,
+   "busy_share": 1.0,
+   "B": 24.97,
+   "client_decoding": 24.77,
+   "K": 647226,
+   "K_per_B": 25925,
+   "kappa_client": 25883,
+   "usage": 0.9688,
+   "step_eff_ms": 28.35,
+   "T_BK_model_ms": 23.78,
+   "prefill_share": 0.1515,
+   "h2d_share": 0.0098,
+   "o_client": 196.4,
+   "o_decode_server": 196.9,
+   "P": 22511,
+   "n_uncached_client": 583,
+   "new_tokens_per_req_server": 585,
+   "batches_per_req": 0.602,
+   "ctx_per_new": 21419,
+   "h2d_tokens_per_req": 21164,
+   "X_client": 4.482,
+   "X_server_busy": 4.473,
+   "inv_X_meas_ms": 223.6,
+   "inv_X_pred_ms": 223.7,
+   "identity": "1/X = 33.9 prefill (10.1 batch + 6.9 tokens + 16.9 attention) + 187.6 decode (o' x T/B) + 2.2 h2d = 223.7 ms vs 223.6 measured (+0.0%)",
+   "client_ttft_s": 21.19,
+   "client_decode_s": 5.51,
+   "client_think_s": 2.15,
+   "live": 128.0
+  },
+  {
+   "run": "r075_unified",
+   "source": "evaluations/rate/r075/30B_FreeInference/unified/n64_s0",
+   "window_s": [
+    900.0,
+    3000.0
+   ],
+   "tag": "measured (server log + client) / derived (model terms)",
+   "saturated": false,
+   "server_queue_share": 0.436,
+   "busy_share": 1.0,
+   "B": 20.14,
+   "client_decoding": 20.19,
+   "K": 570343,
+   "K_per_B": 28318,
+   "kappa_client": 28189,
+   "usage": 0.8537,
+   "step_eff_ms": 25.82,
+   "T_BK_model_ms": 21.7,
+   "prefill_share": 0.1559,
+   "h2d_share": 0.0053,
+   "o_client": 193.0,
+   "o_decode_server": 190.6,
+   "P": 23278,
+   "n_uncached_client": 601,
+   "new_tokens_per_req_server": 600,
+   "batches_per_req": 0.769,
+   "ctx_per_new": 22496,
+   "h2d_tokens_per_req": 12498,
+   "X_client": 4.099,
+   "X_server_busy": 4.092,
+   "inv_X_meas_ms": 244.4,
+   "inv_X_pred_ms": 244.9,
+   "identity": "1/X = 38.2 prefill (12.9 batch + 7.1 tokens + 18.2 attention) + 205.4 decode (o' x T/B) + 1.3 h2d = 244.9 ms vs 244.4 measured (+0.2%)",
+   "client_ttft_s": 1.21,
+   "client_decode_s": 5.0,
+   "client_think_s": 3.07,
+   "live": 37.7
+  },
+  {
+   "run": "r075_sglang_hicache",
+   "source": "evaluations/rate/r075/30B_FreeInference/sglang_hicache/n64_s0",
+   "window_s": [
+    900.0,
+    3000.0
+   ],
+   "tag": "measured (server log + client) / derived (model terms)",
+   "saturated": false,
+   "server_queue_share": 0.48,
+   "busy_share": 1.0,
+   "B": 20.94,
+   "client_decoding": 20.92,
+   "K": 581743,
+   "K_per_B": 27784,
+   "kappa_client": 28083,
+   "usage": 0.8707,
+   "step_eff_ms": 27.51,
+   "T_BK_model_ms": 22.02,
+   "prefill_share": 0.1531,
+   "h2d_share": 0.047,
+   "o_client": 191.7,
+   "o_decode_server": 189.0,
+   "P": 23096,
+   "n_uncached_client": 599,
+   "new_tokens_per_req_server": 599,
+   "batches_per_req": 0.773,
+   "ctx_per_new": 22294,
+   "h2d_tokens_per_req": 13628,
+   "X_client": 4.03,
+   "X_server_busy": 4.028,
+   "inv_X_meas_ms": 248.3,
+   "inv_X_pred_ms": 248.4,
+   "identity": "1/X = 38.0 prefill (12.9 batch + 7.1 tokens + 18.0 attention) + 198.7 decode (o' x T/B) + 11.7 h2d = 248.4 ms vs 248.3 measured (+0.1%)",
+   "client_ttft_s": 1.47,
+   "client_decode_s": 5.27,
+   "client_think_s": 3.08,
+   "live": 39.4
+  },
+  {
+   "run": "r100_unified",
+   "source": "evaluations/rate/r100/30B_FreeInference/unified/n64_s0",
+   "window_s": [
+    900.0,
+    3000.0
+   ],
+   "tag": "measured (server log + client) / derived (model terms)",
+   "saturated": true,
+   "server_queue_share": 1.0,
+   "busy_share": 1.0,
+   "B": 22.71,
+   "client_decoding": 22.47,
+   "K": 645896,
+   "K_per_B": 28439,
+   "kappa_client": 27860,
+   "usage": 0.9668,
+   "step_eff_ms": 27.93,
+   "T_BK_model_ms": 23.71,
+   "prefill_share": 0.1401,
+   "h2d_share": 0.0094,
+   "o_client": 196.9,
+   "o_decode_server": 196.7,
+   "P": 23094,
+   "n_uncached_client": 590,
+   "new_tokens_per_req_server": 589,
+   "batches_per_req": 0.544,
+   "ctx_per_new": 22326,
+   "h2d_tokens_per_req": 21904,
+   "X_client": 4.139,
+   "X_server_busy": 4.135,
+   "inv_X_meas_ms": 241.8,
+   "inv_X_pred_ms": 241.4,
+   "identity": "1/X = 33.8 prefill (9.1 batch + 7.0 tokens + 17.7 attention) + 205.3 decode (o' x T/B) + 2.3 h2d = 241.4 ms vs 241.8 measured (-0.2%)",
+   "client_ttft_s": 6.16,
+   "client_decode_s": 5.44,
+   "client_think_s": 3.01,
+   "live": 60.3
+  },
+  {
+   "run": "r100_sglang_hicache",
+   "source": "evaluations/rate/r100/30B_FreeInference/sglang_hicache/n64_s0",
+   "window_s": [
+    900.0,
+    3000.0
+   ],
+   "tag": "measured (server log + client) / derived (model terms)",
+   "saturated": true,
+   "server_queue_share": 1.0,
+   "busy_share": 1.0,
+   "B": 23.6,
+   "client_decoding": 23.09,
+   "K": 648750,
+   "K_per_B": 27494,
+   "kappa_client": 27749,
+   "usage": 0.971,
+   "step_eff_ms": 31.95,
+   "T_BK_model_ms": 23.8,
+   "prefill_share": 0.1878,
+   "h2d_share": 0.0692,
+   "o_client": 196.3,
+   "o_decode_server": 195.1,
+   "P": 22877,
+   "n_uncached_client": 981,
+   "new_tokens_per_req_server": 981,
+   "batches_per_req": 0.617,
+   "ctx_per_new": 21008,
+   "h2d_tokens_per_req": 21381,
+   "X_client": 3.792,
+   "X_server_busy": 3.786,
+   "inv_X_meas_ms": 264.2,
+   "inv_X_pred_ms": 264.7,
+   "identity": "1/X = 49.7 prefill (10.3 batch + 11.6 tokens + 27.8 attention) + 196.7 decode (o' x T/B) + 18.3 h2d = 264.7 ms vs 264.2 measured (+0.2%)",
+   "client_ttft_s": 6.98,
+   "client_decode_s": 6.16,
+   "client_think_s": 2.96,
+   "live": 60.9
+  },
+  {
+   "run": "r125_unified",
+   "source": "evaluations/rate/r125/30B_FreeInference/unified/n64_s0",
+   "window_s": [
+    900.0,
+    3000.0
+   ],
+   "tag": "measured (server log + client) / derived (model terms)",
+   "saturated": true,
+   "server_queue_share": 1.0,
+   "busy_share": 1.0,
+   "B": 21.92,
+   "client_decoding": 21.67,
+   "K": 645256,
+   "K_per_B": 29437,
+   "kappa_client": 28911,
+   "usage": 0.9658,
+   "step_eff_ms": 27.56,
+   "T_BK_model_ms": 23.67,
+   "prefill_share": 0.1365,
+   "h2d_share": 0.0094,
+   "o_client": 201.2,
+   "o_decode_server": 201.6,
+   "P": 24051,
+   "n_uncached_client": 588,
+   "new_tokens_per_req_server": 586,
+   "batches_per_req": 0.561,
+   "ctx_per_new": 23373,
+   "h2d_tokens_per_req": 22945,
+   "X_client": 3.952,
+   "X_server_busy": 3.946,
+   "inv_X_meas_ms": 253.4,
+   "inv_X_pred_ms": 254.8,
+   "identity": "1/X = 34.8 prefill (9.4 batch + 7.0 tokens + 18.4 attention) + 217.7 decode (o' x T/B) + 2.4 h2d = 254.8 ms vs 253.4 measured (+0.5%)",
+   "client_ttft_s": 7.71,
+   "client_decode_s": 5.48,
+   "client_think_s": 2.99,
+   "live": 63.9
+  },
+  {
+   "run": "r125_sglang_hicache",
+   "source": "evaluations/rate/r125/30B_FreeInference/sglang_hicache/n64_s0",
+   "window_s": [
+    900.0,
+    3000.0
+   ],
+   "tag": "measured (server log + client) / derived (model terms)",
+   "saturated": true,
+   "server_queue_share": 1.0,
+   "busy_share": 1.0,
+   "B": 22.61,
+   "client_decoding": 22.05,
+   "K": 647527,
+   "K_per_B": 28633,
+   "kappa_client": 28905,
+   "usage": 0.9692,
+   "step_eff_ms": 32.97,
+   "T_BK_model_ms": 23.74,
+   "prefill_share": 0.2153,
+   "h2d_share": 0.0659,
+   "o_client": 199.9,
+   "o_decode_server": 197.6,
+   "P": 23960,
+   "n_uncached_client": 1266,
+   "new_tokens_per_req_server": 1266,
+   "batches_per_req": 0.658,
+   "ctx_per_new": 21179,
+   "h2d_tokens_per_req": 22200,
+   "X_client": 3.471,
+   "X_server_busy": 3.471,
+   "inv_X_meas_ms": 288.1,
+   "inv_X_pred_ms": 288.6,
+   "identity": "1/X = 62.1 prefill (11.0 batch + 15.0 tokens + 36.1 attention) + 207.4 decode (o' x T/B) + 19.0 h2d = 288.6 ms vs 288.1 measured (+0.2%)",
+   "client_ttft_s": 9.01,
+   "client_decode_s": 6.43,
+   "client_think_s": 3.01,
+   "live": 64.0
+  },
+  {
+   "run": "r050_unified",
+   "source": "evaluations/rate/r050/30B_FreeInference/unified/n64_s0",
+   "window_s": [
+    900.0,
+    3000.0
+   ],
+   "tag": "measured (server log + client) / derived (model terms)",
+   "saturated": false,
+   "server_queue_share": 0.0,
+   "busy_share": 0.993,
+   "B": 6.65,
+   "client_decoding": 7.59,
+   "K": 196159,
+   "K_per_B": 29498,
+   "kappa_client": 29562,
+   "usage": 0.2936,
+   "step_eff_ms": 12.09,
+   "T_BK_model_ms": 10.64,
+   "prefill_share": 0.1221,
+   "h2d_share": 0.0,
+   "o_client": 189.0,
+   "o_decode_server": 190.1,
+   "P": 24756,
+   "n_uncached_client": 594,
+   "new_tokens_per_req_server": 595,
+   "batches_per_req": 0.979,
+   "ctx_per_new": 23493,
+   "h2d_tokens_per_req": 11,
+   "X_client": 2.895,
+   "X_server_busy": 2.893,
+   "inv_X_meas_ms": 345.7,
+   "inv_X_pred_ms": 346.3,
+   "identity": "1/X = 42.3 prefill (16.4 batch + 7.1 tokens + 18.8 attention) + 304.0 decode (o' x T/B) + 0.0 h2d = 346.3 ms vs 345.7 measured (+0.2%)",
+   "client_ttft_s": 0.07,
+   "client_decode_s": 2.6,
+   "client_think_s": 3.31,
+   "live": 17.6
+  },
+  {
+   "run": "r025_unified",
+   "source": "evaluations/rate/r025/30B_FreeInference/unified/n64_s0",
+   "window_s": [
+    900.0,
+    3000.0
+   ],
+   "tag": "measured (server log + client) / derived (model terms)",
+   "saturated": false,
+   "server_queue_share": 0.0,
+   "busy_share": 0.732,
+   "B": 2.46,
+   "client_decoding": 3.11,
+   "K": 77421,
+   "K_per_B": 31481,
+   "kappa_client": 31299,
+   "usage": 0.1159,
+   "step_eff_ms": 6.77,
+   "T_BK_model_ms": 6.27,
+   "prefill_share": 0.0691,
+   "h2d_share": 0.0,
+   "o_client": 185.6,
+   "o_decode_server": 227.5,
+   "P": 26267,
+   "n_uncached_client": 611,
+   "new_tokens_per_req_server": 608,
+   "batches_per_req": 0.987,
+   "ctx_per_new": 23663,
+   "h2d_tokens_per_req": 5,
+   "X_client": 1.493,
+   "X_server_busy": 1.596,
+   "inv_X_meas_ms": 626.7,
+   "inv_X_pred_ms": 623.3,
+   "identity": "1/X = 43.1 prefill (16.5 batch + 7.2 tokens + 19.4 attention) + 580.2 decode (o' x T/B) + 0.0 h2d = 623.3 ms vs 626.7 measured (-0.5%)",
+   "client_ttft_s": 0.06,
+   "client_decode_s": 1.55,
+   "client_think_s": 2.76,
+   "live": 6.7
+  }
+ ],
+ "client_decode_ms_vs_batch": {
+  "per_run": [
+   {
+    "run": "r025_unified",
+    "window_s": [
+     900.0,
+     3000.0
+    ],
+    "region": "below knee",
+    "B_step_weighted": 2.46,
+    "B_client_decoding_time_mean": 3.11,
+    "live_sessions": 6.7,
+    "t_tok_mean_ms": 8.49,
+    "t_tok_p50_ms": 7.88,
+    "t_tok_sum_over_sum_ms": 8.42,
+    "server_effective_step_ms": 6.77,
+    "closed_form_ms": 7.95,
+    "tag": "measured (client records) / derived (closed form)",
+    "source": "evaluations/rate/r025/30B_FreeInference/unified/n64_s0"
+   },
+   {
+    "run": "r025_sglang_hicache",
+    "window_s": [
+     900.0,
+     3000.0
+    ],
+    "region": "below knee",
+    "B_step_weighted": 2.45,
+    "B_client_decoding_time_mean": 3.09,
+    "live_sessions": 6.7,
+    "t_tok_mean_ms": 8.4,
+    "t_tok_p50_ms": 7.83,
+    "t_tok_sum_over_sum_ms": 8.35,
+    "server_effective_step_ms": 6.74,
+    "closed_form_ms": 7.93,
+    "tag": "measured (client records) / derived (closed form)",
+    "source": "evaluations/rate/r025/30B_FreeInference/sglang_hicache/n64_s0"
+   },
+   {
+    "run": "r050_unified",
+    "window_s": [
+     900.0,
+     3000.0
+    ],
+    "region": "below knee",
+    "B_step_weighted": 6.65,
+    "B_client_decoding_time_mean": 7.59,
+    "live_sessions": 17.6,
+    "t_tok_mean_ms": 14.06,
+    "t_tok_p50_ms": 14.07,
+    "t_tok_sum_over_sum_ms": 13.83,
+    "server_effective_step_ms": 12.09,
+    "closed_form_ms": 13.61,
+    "tag": "measured (client records) / derived (closed form)",
+    "source": "evaluations/rate/r050/30B_FreeInference/unified/n64_s0"
+   },
+   {
+    "run": "r050_sglang_hicache",
+    "window_s": [
+     900.0,
+     3000.0
+    ],
+    "region": "below knee",
+    "B_step_weighted": 6.63,
+    "B_client_decoding_time_mean": 7.57,
+    "live_sessions": 17.6,
+    "t_tok_mean_ms": 13.98,
+    "t_tok_p50_ms": 13.96,
+    "t_tok_sum_over_sum_ms": 13.77,
+    "server_effective_step_ms": 12.04,
+    "closed_form_ms": 13.58,
+    "tag": "measured (client records) / derived (closed form)",
+    "source": "evaluations/rate/r050/30B_FreeInference/sglang_hicache/n64_s0"
+   },
+   {
+    "run": "knee_n24",
+    "window_s": [
+     300.0,
+     780.0
+    ],
+    "region": "below knee",
+    "B_step_weighted": 15.45,
+    "B_client_decoding_time_mean": 15.44,
+    "live_sessions": 24.0,
+    "t_tok_mean_ms": 23.5,
+    "t_tok_p50_ms": 23.4,
+    "t_tok_sum_over_sum_ms": 23.37,
+    "server_effective_step_ms": 23.26,
+    "closed_form_ms": 23.46,
+    "tag": "measured (client records) / derived (closed form)",
+    "source": "results/eval_qwen3_30b_knee/30B_FreeInference/unified/n24_s0"
+   },
+   {
+    "run": "knee_n32",
+    "window_s": [
+     300.0,
+     900.0
+    ],
+    "region": "at knee",
+    "B_step_weighted": 19.05,
+    "B_client_decoding_time_mean": 18.97,
+    "live_sessions": 32.0,
+    "t_tok_mean_ms": 27.01,
+    "t_tok_p50_ms": 26.92,
+    "t_tok_sum_over_sum_ms": 27.17,
+    "server_effective_step_ms": 27.18,
+    "closed_form_ms": 27.32,
+    "tag": "measured (client records) / derived (closed form)",
+    "source": "results/eval_qwen3_30b_knee/30B_FreeInference/unified/n32_s0"
+   },
+   {
+    "run": "r075_unified",
+    "window_s": [
+     900.0,
+     3000.0
+    ],
+    "region": "at knee",
+    "B_step_weighted": 20.14,
+    "B_client_decoding_time_mean": 20.19,
+    "live_sessions": 37.7,
+    "t_tok_mean_ms": 25.98,
+    "t_tok_p50_ms": 26.17,
+    "t_tok_sum_over_sum_ms": 26.03,
+    "server_effective_step_ms": 25.82,
+    "closed_form_ms": 26.38,
+    "tag": "measured (client records) / derived (closed form)",
+    "source": "evaluations/rate/r075/30B_FreeInference/unified/n64_s0"
+   },
+   {
+    "run": "r075_sglang_hicache",
+    "window_s": [
+     900.0,
+     3000.0
+    ],
+    "region": "at knee",
+    "B_step_weighted": 20.94,
+    "B_client_decoding_time_mean": 20.92,
+    "live_sessions": 39.4,
+    "t_tok_mean_ms": 27.49,
+    "t_tok_p50_ms": 27.6,
+    "t_tok_sum_over_sum_ms": 27.66,
+    "server_effective_step_ms": 27.51,
+    "closed_form_ms": 27.04,
+    "tag": "measured (client records) / derived (closed form)",
+    "source": "evaluations/rate/r075/30B_FreeInference/sglang_hicache/n64_s0"
+   },
+   {
+    "run": "knee_n48",
+    "window_s": [
+     360.0,
+     1140.0
+    ],
+    "region": "past knee (saturated)",
+    "B_step_weighted": 21.72,
+    "B_client_decoding_time_mean": 21.46,
+    "live_sessions": 48.0,
+    "t_tok_mean_ms": 27.67,
+    "t_tok_p50_ms": 27.33,
+    "t_tok_sum_over_sum_ms": 27.65,
+    "server_effective_step_ms": 27.83,
+    "closed_form_ms": 28.3,
+    "tag": "measured (client records) / derived (closed form)",
+    "source": "results/eval_qwen3_30b_knee/30B_FreeInference/unified/n48_s0"
+   },
+   {
+    "run": "knee_n64",
+    "window_s": [
+     360.0,
+     1740.0
+    ],
+    "region": "past knee (saturated)",
+    "B_step_weighted": 22.81,
+    "B_client_decoding_time_mean": 22.54,
+    "live_sessions": 64.0,
+    "t_tok_mean_ms": 27.84,
+    "t_tok_p50_ms": 27.63,
+    "t_tok_sum_over_sum_ms": 27.83,
+    "server_effective_step_ms": 28.02,
+    "closed_form_ms": 28.45,
+    "tag": "measured (client records) / derived (closed form)",
+    "source": "results/eval_qwen3_30b_knee/30B_FreeInference/unified/n64_s0"
+   },
+   {
+    "run": "r100_unified",
+    "window_s": [
+     900.0,
+     3000.0
+    ],
+    "region": "past knee (saturated)",
+    "B_step_weighted": 22.71,
+    "B_client_decoding_time_mean": 22.47,
+    "live_sessions": 60.3,
+    "t_tok_mean_ms": 27.72,
+    "t_tok_p50_ms": 27.47,
+    "t_tok_sum_over_sum_ms": 27.76,
+    "server_effective_step_ms": 27.93,
+    "closed_form_ms": 28.25,
+    "tag": "measured (client records) / derived (closed form)",
+    "source": "evaluations/rate/r100/30B_FreeInference/unified/n64_s0"
+   },
+   {
+    "run": "r100_sglang_hicache",
+    "window_s": [
+     900.0,
+     3000.0
+    ],
+    "region": "past knee (saturated)",
+    "B_step_weighted": 23.6,
+    "B_client_decoding_time_mean": 23.09,
+    "live_sessions": 60.9,
+    "t_tok_mean_ms": 31.2,
+    "t_tok_p50_ms": 29.82,
+    "t_tok_sum_over_sum_ms": 31.53,
+    "server_effective_step_ms": 31.95,
+    "closed_form_ms": 30.51,
+    "tag": "measured (client records) / derived (closed form)",
+    "source": "evaluations/rate/r100/30B_FreeInference/sglang_hicache/n64_s0"
+   },
+   {
+    "run": "knee_n96",
+    "window_s": [
+     420.0,
+     1800.0
+    ],
+    "region": "past knee (saturated)",
+    "B_step_weighted": 23.9,
+    "B_client_decoding_time_mean": 23.65,
+    "live_sessions": 96.0,
+    "t_tok_mean_ms": 28.08,
+    "t_tok_p50_ms": 27.91,
+    "t_tok_sum_over_sum_ms": 28.12,
+    "server_effective_step_ms": 28.31,
+    "closed_form_ms": 28.77,
+    "tag": "measured (client records) / derived (closed form)",
+    "source": "results/eval_qwen3_30b_knee/30B_FreeInference/unified/n96_s0"
+   },
+   {
+    "run": "knee_n128",
+    "window_s": [
+     480.0,
+     1800.0
+    ],
+    "region": "past knee (saturated)",
+    "B_step_weighted": 24.97,
+    "B_client_decoding_time_mean": 24.77,
+    "live_sessions": 128.0,
+    "t_tok_mean_ms": 28.2,
+    "t_tok_p50_ms": 27.84,
+    "t_tok_sum_over_sum_ms": 28.19,
+    "server_effective_step_ms": 28.35,
+    "closed_form_ms": 29.06,
+    "tag": "measured (client records) / derived (closed form)",
+    "source": "results/eval_qwen3_30b_knee/30B_FreeInference/unified/n128_s0"
+   },
+   {
+    "run": "r125_unified",
+    "window_s": [
+     900.0,
+     3000.0
+    ],
+    "region": "past knee (saturated)",
+    "B_step_weighted": 21.92,
+    "B_client_decoding_time_mean": 21.67,
+    "live_sessions": 63.9,
+    "t_tok_mean_ms": 27.35,
+    "t_tok_p50_ms": 27.15,
+    "t_tok_sum_over_sum_ms": 27.39,
+    "server_effective_step_ms": 27.56,
+    "closed_form_ms": 28.05,
+    "tag": "measured (client records) / derived (closed form)",
+    "source": "evaluations/rate/r125/30B_FreeInference/unified/n64_s0"
+   },
+   {
+    "run": "r125_sglang_hicache",
+    "window_s": [
+     900.0,
+     3000.0
+    ],
+    "region": "past knee (saturated)",
+    "B_step_weighted": 22.61,
+    "B_client_decoding_time_mean": 22.05,
+    "live_sessions": 64.0,
+    "t_tok_mean_ms": 31.72,
+    "t_tok_p50_ms": 29.73,
+    "t_tok_sum_over_sum_ms": 32.31,
+    "server_effective_step_ms": 32.97,
+    "closed_form_ms": 31.29,
+    "tag": "measured (client records) / derived (closed form)",
+    "source": "evaluations/rate/r125/30B_FreeInference/sglang_hicache/n64_s0"
+   }
+  ],
+  "bins_5min_all_runs": [
+   {
+    "B_range": [
+     0.5,
+     2
+    ],
+    "bins": 17,
+    "t_tok_ms": 6.15,
+    "t_p50_ms": 5.94,
+    "closed_form_ratio": 1.203
+   },
+   {
+    "B_range": [
+     2,
+     4
+    ],
+    "bins": 14,
+    "t_tok_ms": 8.85,
+    "t_p50_ms": 8.9,
+    "closed_form_ratio": 1.109
+   },
+   {
+    "B_range": [
+     4,
+     6
+    ],
+    "bins": 5,
+    "t_tok_ms": 11.25,
+    "t_p50_ms": 11.41,
+    "closed_form_ratio": 1.067
+   },
+   {
+    "B_range": [
+     6,
+     8
+    ],
+    "bins": 10,
+    "t_tok_ms": 13.29,
+    "t_p50_ms": 13.18,
+    "closed_form_ratio": 1.028
+   },
+   {
+    "B_range": [
+     8,
+     10
+    ],
+    "bins": 8,
+    "t_tok_ms": 14.25,
+    "t_p50_ms": 13.92,
+    "closed_form_ratio": 1.006
+   },
+   {
+    "B_range": [
+     10,
+     12
+    ],
+    "bins": 4,
+    "t_tok_ms": 17.41,
+    "t_p50_ms": 17.41,
+    "closed_form_ratio": 1.001
+   },
+   {
+    "B_range": [
+     12,
+     16
+    ],
+    "bins": 6,
+    "t_tok_ms": 23.25,
+    "t_p50_ms": 23.35,
+    "closed_form_ratio": 1.009
+   },
+   {
+    "B_range": [
+     16,
+     20
+    ],
+    "bins": 16,
+    "t_tok_ms": 26.53,
+    "t_p50_ms": 25.65,
+    "closed_form_ratio": 0.999
+   },
+   {
+    "B_range": [
+     20,
+     22
+    ],
+    "bins": 35,
+    "t_tok_ms": 29.06,
+    "t_p50_ms": 27.84,
+    "closed_form_ratio": 0.988
+   },
+   {
+    "B_range": [
+     22,
+     24
+    ],
+    "bins": 23,
+    "t_tok_ms": 28.53,
+    "t_p50_ms": 28.01,
+    "closed_form_ratio": 0.977
+   },
+   {
+    "B_range": [
+     24,
+     30
+    ],
+    "bins": 17,
+    "t_tok_ms": 28.9,
+    "t_p50_ms": 28.8,
+    "closed_form_ratio": 0.972
+   }
+  ],
+  "note": "closed form t_tok(B) = T(B, rK*B*kappa) + B*(p0 + p1 n + p2 pairs)/o with B the time-mean number decoding (client): band means 0.972-1.028 for B >= 6 (123 of 159 five-minute bins; 93 of them single bins within +-3%, all within 0.950-1.072), 7-20% low for B < 6 (a decoding request sees itself: inspection effect); B+1 instead overshoots 3-5%. The step simulation reproduces low B (r025: 8.47 vs 8.42 ms)"
+ },
+ "recipe_constants": {
+  "sat": {
+   "U": 0.9662920718893129,
+   "rK": 1.0194771840063113,
+   "b_sat": 0.55294831261435,
+   "fh": 0.9756229277668219,
+   "ttft0": 0.07
+  },
+  "source": "r100_unified, r125_unified windows 900-3000 s (U, rK, b_sat, fh); r025+r050 both engines (TTFT0)",
+  "tag": "measured"
+ },
+ "validation": {
+  "protocol": "cost model refit on the rate sweep only (57,835 intervals, R2 0.99683; coef_rate_only) + saturation constants from r100/r125 unified; tested on the knee pilot (unified, caps 24-128, 0.65 sessions/s, 40 min), whose logs were not used. Measured: X_max 4.482 (caps 96, 128), N* = 4.482 x 8.06 = 36.1 (cap 32's cycle), results/eval_qwen3_30b_knee/README.md section 3",
+  "closed_form_window_mix": {
+   "X_max_pred": 4.441964586215807,
+   "X_max_meas": 4.482,
+   "X_err": -0.008932488573001551,
+   "B_sat_pred": 24.109066579355392,
+   "Z_cap32": 2.5825125,
+   "ttft0": 0.07,
+   "N_star_pred": 35.76628253200929,
+   "N_star_meas": 36.1,
+   "N_err": -0.00924425119087835,
+   "N_star_pred_ttft_067": 38.43146128373878
+  },
+  "closed_form_trace_whole_sessions": {
+   "X_max_pred": 3.807941909118325,
+   "X_err": -0.15039225588613903,
+   "B_sat_pred": 20.7546607583646,
+   "Z_trace_cap32": 3.2700271046490754,
+   "N_star_pred": 33.36852639699034,
+   "N_err": -0.07566408872602937
+  },
+  "closed_form_per_cap": {
+   "knee_n48": {
+    "X_pred": 4.232272263617964,
+    "X_meas": 4.142,
+    "B_pred": 21.853664900390843,
+    "B_meas": 21.721128542537244
+   },
+   "knee_n64": {
+    "X_pred": 4.374828386816944,
+    "X_meas": 4.368,
+    "B_pred": 22.80381528471309,
+    "B_meas": 22.80758559537021
+   },
+   "knee_n96": {
+    "X_pred": 4.456680416586029,
+    "X_meas": 4.482,
+    "B_pred": 23.75220138758551,
+    "B_meas": 23.901962945062056
+   },
+   "knee_n128": {
+    "X_pred": 4.427248755845586,
+    "X_meas": 4.482,
+    "B_pred": 24.465931771125273,
+    "B_meas": 24.965145040495884
+   }
+  },
+  "step_simulation_per_run": {
+   "knee_n24": {
+    "X_sim": 3.716666666666667,
+    "X_meas": 3.69,
+    "err": 0.0072267389340561206,
+    "ttft_sim": 0.07071527772403115,
+    "ttft_meas": 0.09,
+    "cycle_sim": 6.312825637140666,
+    "cycle_meas": 6.38,
+    "t_tok_sim_ms": 23.199511979727102,
+    "t_tok_meas_ms": 23.370802234321772,
+    "kappa_sim": 31390.42054231014,
+    "kappa_meas": 31394.74082890393
+   },
+   "knee_n32": {
+    "X_sim": 3.8916666666666666,
+    "X_meas": 3.867,
+    "err": 0.006378760451685173,
+    "ttft_sim": 0.8612690898884201,
+    "ttft_meas": 0.67,
+    "cycle_sim": 8.077308936270384,
+    "cycle_meas": 8.06,
+    "t_tok_sim_ms": 25.91977658068232,
+    "t_tok_meas_ms": 27.16518841435301,
+    "kappa_sim": 31317.166491053253,
+    "kappa_meas": 31348.55346387186
+   },
+   "knee_n48": {
+    "X_sim": 4.106410256410256,
+    "X_meas": 4.142,
+    "err": -0.008592405502111156,
+    "ttft_sim": 3.901940168350736,
+    "ttft_meas": 3.61,
+    "cycle_sim": 11.662624607474244,
+    "cycle_meas": 11.49,
+    "t_tok_sim_ms": 26.750645275137813,
+    "t_tok_meas_ms": 27.65154662891224,
+    "kappa_sim": 29173.539114849864,
+    "kappa_meas": 28976.47136704687
+   },
+   "knee_n64": {
+    "X_sim": 4.358695652173913,
+    "X_meas": 4.368,
+    "err": -0.0021301162605511514,
+    "ttft_sim": 6.977946427268592,
+    "ttft_meas": 6.74,
+    "cycle_sim": 14.703241018886922,
+    "cycle_meas": 14.67,
+    "t_tok_sim_ms": 26.849571206702546,
+    "t_tok_meas_ms": 27.82739557552074,
+    "kappa_sim": 27703.555390885846,
+    "kappa_meas": 27769.129303363403
+   },
+   "knee_n96": {
+    "X_sim": 4.468840579710145,
+    "X_meas": 4.482,
+    "err": -0.002936059859405482,
+    "ttft_sim": 13.560994322678313,
+    "ttft_meas": 13.74,
+    "cycle_sim": 21.445658422851054,
+    "cycle_meas": 21.48,
+    "t_tok_sim_ms": 27.09382407075665,
+    "t_tok_meas_ms": 28.1208474232091,
+    "kappa_sim": 26451.403880425507,
+    "kappa_meas": 26660.353914908585
+   },
+   "knee_n128": {
+    "X_sim": 4.558333333333334,
+    "X_meas": 4.482,
+    "err": 0.017031087312211923,
+    "ttft_sim": 20.10095256108965,
+    "ttft_meas": 21.19,
+    "cycle_sim": 28.18339015952359,
+    "cycle_meas": 28.84,
+    "t_tok_sim_ms": 27.063060518665008,
+    "t_tok_meas_ms": 28.186799445950307,
+    "kappa_sim": 25335.852206973497,
+    "kappa_meas": 25882.606931756658
+   },
+   "r025_unified": {
+    "X_sim": 1.4919047619047618,
+    "X_meas": 1.493,
+    "err": -0.0007335821133545029,
+    "ttft_sim": 0.048768348138009614,
+    "ttft_meas": 0.06,
+    "cycle_sim": 4.3719969344891405,
+    "cycle_meas": 4.38,
+    "t_tok_sim_ms": 8.474762654331354,
+    "t_tok_meas_ms": 8.419368651233006,
+    "kappa_sim": 31223.737148602322,
+    "kappa_meas": 31299.402442418403
+   },
+   "r050_unified": {
+    "X_sim": 2.892857142857143,
+    "X_meas": 2.895,
+    "err": -0.0007401924500370916,
+    "ttft_sim": 0.055367556703350085,
+    "ttft_meas": 0.07,
+    "cycle_sim": 6.000865254445337,
+    "cycle_meas": 5.98,
+    "t_tok_sim_ms": 14.077083254077547,
+    "t_tok_meas_ms": 13.832665795597453,
+    "kappa_sim": 29544.834895790176,
+    "kappa_meas": 29561.96565181208
+   },
+   "r075_unified": {
+    "X_sim": 4.086666666666667,
+    "X_meas": 4.099,
+    "err": -0.0030088639505569947,
+    "ttft_sim": 1.3485172630862887,
+    "ttft_meas": 1.21,
+    "cycle_sim": 9.328584019512165,
+    "cycle_meas": 9.28,
+    "t_tok_sim_ms": 25.530912425385477,
+    "t_tok_meas_ms": 26.029140335621356,
+    "kappa_sim": 28191.367320808557,
+    "kappa_meas": 28188.51466537116
+   },
+   "r100_unified": {
+    "X_sim": 4.112380952380953,
+    "X_meas": 4.139,
+    "err": -0.006431275095203581,
+    "ttft_sim": 6.558293657658824,
+    "ttft_meas": 6.16,
+    "cycle_sim": 14.79649701932561,
+    "cycle_meas": 14.62,
+    "t_tok_sim_ms": 26.63583819816571,
+    "t_tok_meas_ms": 27.764483909638592,
+    "kappa_sim": 27936.992577182322,
+    "kappa_meas": 27859.80583462675
+   },
+   "r125_unified": {
+    "X_sim": 3.933333333333333,
+    "X_meas": 3.952,
+    "err": -0.004723346828609976,
+    "ttft_sim": 8.00709155567585,
+    "ttft_meas": 7.71,
+    "cycle_sim": 16.32836622914965,
+    "cycle_meas": 16.18,
+    "t_tok_sim_ms": 26.414937346141677,
+    "t_tok_meas_ms": 27.385179439657247,
+    "kappa_sim": 28956.953571710375,
+    "kappa_meas": 28911.153251016833
+   }
+  },
+  "step_simulation_knee_sweep": {
+   "rows": [
+    {
+     "cap": 16,
+     "window": [
+      300.0,
+      660.0
+     ],
+     "X": 3.111111111111111,
+     "ttft": 0.05859595027907325,
+     "cycle": 5.2495028991644475,
+     "t_tok_ms": 16.89337771321369
+    },
+    {
+     "cap": 24,
+     "window": [
+      300.0,
+      780.0
+     ],
+     "X": 3.716666666666667,
+     "ttft": 0.07071527772403115,
+     "cycle": 6.312825637140666,
+     "t_tok_ms": 23.199511979727102
+    },
+    {
+     "cap": 32,
+     "window": [
+      300.0,
+      900.0
+     ],
+     "X": 3.8916666666666666,
+     "ttft": 0.8612690898884201,
+     "cycle": 8.077308936270384,
+     "t_tok_ms": 25.91977658068232
+    },
+    {
+     "cap": 40,
+     "window": [
+      360.0,
+      1080.0
+     ],
+     "X": 3.9444444444444446,
+     "ttft": 2.421435842351228,
+     "cycle": 10.149592079435322,
+     "t_tok_ms": 26.488798062135896
+    },
+    {
+     "cap": 48,
+     "window": [
+      360.0,
+      1200.0
+     ],
+     "X": 4.251190476190477,
+     "ttft": 3.64717324481525,
+     "cycle": 11.243098020113521,
+     "t_tok_ms": 26.822312791323746
+    },
+    {
+     "cap": 64,
+     "window": [
+      360.0,
+      1740.0
+     ],
+     "X": 4.358695652173913,
+     "ttft": 6.977946427268592,
+     "cycle": 14.703241018886922,
+     "t_tok_ms": 26.849571206702546
+    },
+    {
+     "cap": 96,
+     "window": [
+      420.0,
+      1800.0
+     ],
+     "X": 4.468840579710145,
+     "ttft": 13.560994322678313,
+     "cycle": 21.445658422851054,
+     "t_tok_ms": 27.09382407075665
+    },
+    {
+     "cap": 128,
+     "window": [
+      480.0,
+      1800.0
+     ],
+     "X": 4.558333333333334,
+     "ttft": 20.10095256108965,
+     "cycle": 28.18339015952359,
+     "t_tok_ms": 27.063060518665008
+    }
+   ],
+   "X_max": 4.558333333333334,
+   "cap_below": 32,
+   "cycle_below": 8.077308936270384,
+   "N_star": 36.8190665678325,
+   "vs_measured": {
+    "X_max": 4.482,
+    "N_star": 36.1
+   }
+  },
+  "constant_ttft_window_mix": {
+   "knee_n48": {
+    "X_pred": 4.127874341803718,
+    "X_meas": 4.142
+   },
+   "knee_n64": {
+    "X_pred": 4.572660183317288,
+    "X_meas": 4.368
+   },
+   "knee_n96": {
+    "X_pred": 4.8215117942353185,
+    "X_meas": 4.482
+   },
+   "knee_n128": {
+    "X_pred": 5.058945348061185,
+    "X_meas": 4.482
+   },
+   "r100_unified": {
+    "X_pred": 4.029973875584562,
+    "X_meas": 4.139
+   },
+   "r125_unified": {
+    "X_pred": 3.960086022097741,
+    "X_meas": 3.952
+   }
+  }
+ },
+ "predict_recipe": "Inputs, request-weighted over the requests a run's WINDOW serves (not whole sessions): P prompt, o output, n uncached, pairs = mean(n_i*c_i + n_i^2/2) (c_i cached prefix; if only means: n*(P - n/2), about +5% on SWE-bench), kappa = sum o_i*(P_i + o_i/2) / sum o_i (KV a decoding request holds), Z = mean think (0 for first requests), cap N. Get the window mix from sim_server.py (trace + the client's seeded arrivals + this cost model); whole-trace means put kappa 11-21% high and X_max 15% low on the SWE-bench pilot. Constants (30B, this H200; derived from the rate sweep): POOL 668,096; U 0.966 (pool usage at saturation); rK 1.0195 (#token per running request / kappa); b_sat 0.553 prefill batches a request at saturation; fh 0.976 (share of the cached prefix reloaded from host at saturation); TTFT0 0.07 s. T(B,K) = 2.977 ms + 0.006 ms*B + 25.4 ns*K + 4.328 ms*(1 - 0.85^B). pre(b) = 16.72 ms*b + 11.87 us*n + 1.347 ns*pairs. h2d = 0.104 us*fh*(P - n) (sglang_hicache: 0.856 us). (1) B_sat = min(64, N, U*POOL/(rK*kappa)) = min(64, N, 633,200/kappa); K_sat = rK*kappa*B_sat (645,600 when the pool binds). (2) 1/X_max = o*T(B_sat, K_sat)/B_sat + pre(0.553) + h2d. (3) Client decode time a token: at saturation t_tok = B_sat/(o*X_max); below it t_tok(B) = T(B, rK*kappa*B) + B*(pre(1) + h2d)/o with B the time-mean number of requests decoding (Little: B = X*(o-1)*t_tok; solve with X = N/(TTFT0 + o*t_tok + Z)); within +-3% for B >= 6, 7-20% low for B < 6. (4) Knee: N* = B_sat*(o-1)/o + X_max*(TTFT0 + Z). SWE-bench check (cap-96 window: P 23,623, o 188.9, n 575, pairs/n 22,332, kappa 26,660; Z 2.58 s from cap 32): B_sat 23.75, T 23.73 ms; 1/X = 188.7 decode + 33.4 prefill + 2.3 h2d ms -> X_max 4.455 (measured 4.482); N* 35.4-35.8 (measured 36.1). For curves by cap (X, TTFT, cycle) and N* by KNEE.md's rule run: python3 -B sim_server.py --trace <trace.programs.jsonl.gz> --caps 16,24,32,48,64,96,128 [--rate 0.65 --k-per-cap 3 --duration 2400]; on SWE-bench it gives X_max 4.558, cap 32 below the knee, cycle 8.08 s, N* 36.8 (measured 4.482, cap 32, 8.06 s, 36.1).",
+ "caveats": [
+  "sglang_hicache ran frozen/engine_fa3fix_20261122 (radix eviction lru, next-turn prefetch off), not unified's engine_main1f68_20261201: its decode/prefill GPU costs agree with unified's within about 1%, but its exposed host-load cost is 8.2x (0.856 vs 0.104 us a token) and it recomputes more at high rates (n 981 and 1,266 vs 590 and 588 at 0.100/0.125), so its X is lower (3.79/3.47 vs 4.14/3.95 req/s).",
+  "The decode form is phenomenological: d1 is not distinguishable from 0 (95% -0.005..0.015 ms), q = 0.15 is fitted (flat 0.12-0.18); interval residual sd 29 ms on a mean 871 ms interval (p5/p95 -5.7/+5.7%).",
+  "Calibrated over B 1-34 (window means 2.5-25), K up to the pool, P up to 128K, n mostly < 8,192 (0.1% of unified requests above); large n only checked on isolated cold prefills (16,384 tokens: model +2%; 20,000: model -12.6% vs the 0.637 s client TTFT, first chunk of a fresh server, other engine copy engine_ec_20261111d, 99,968-token pool).",
+  "No SSD term: caps 96/128 got 15.6-18.7% of cached tokens from SSD and still held X; traces whose live contexts overflow the 1.63M-token host pool more (GAIA's larger sessions) may see refused reads and recompute that this model does not price.",
+  "Saturation constants U, rK, b_sat, fh, TTFT0 are SWE-bench measurements (r100/r125 unified, r025/r050); b_sat reflects unified's prefill load hold (SGLANG_HICACHE_PREFILL_LOAD_HOLD_STEPS=16); +-10% on b_sat moves X by about 0.4%.",
+  "Workload means must be the replayed window's mix: whole-session trace means give X_max 3.81 (-15%) and N* 33.4 (-7.6%) on the SWE-bench pilot. The constant-TTFT window simulation (window_mix.py) is biased high at caps 96/128 (+7.6%, +12.9%) because real TTFT ramps up from about 0 while the server fills; sim_server.py supersedes it.",
+  "sim_server.py's client t_tok at saturation is 3-4% low (26.9-27.1 vs 27.8-28.2 ms) while its X is right; its TTFT is 0.2-0.3 s high at caps 32/48.",
+  "The closed-form t_tok is 7-20% low at B < 6 (a decoding request sees itself); B+1 overshoots 3-5% for B >= 4; the step simulation gets low B right.",
+  "Seed 0 only, one GPU; window throughput moves a few % with the window's bounds (simulated cap 48: 4.106 over 360-1140 s, 4.251 over 360-1200 s; the measured five-minute rates at cap 48 were 3.42-5.51).",
+  "The out-of-sample test shares the trace and the GPU with the training runs (only the knee pilot's logs were held out); GAIA and Terminal-Bench transfer is an estimate until their knee pilots run (both traces are single-stream with the same request fields, checked).",
+  "The previous attempt's lost scripts (build_all, fit_joint, fit_final) were recreated from its transcript; its coefficients reproduce to 4 digits."
+ ],
+ "could_not_determine": [
+  "The GPU UUID from the run logs (they name only NVIDIA_H200; evaluations/rate/README.md states GPU-dfe98332).",
+  "A physical split of d0 and de (weights/expert reads vs fixed launch cost): only the fitted sum is identified.",
+  "Whether p0 is a per-batch or per-chunk cost when a batch mixes requests: the logs give one line a batch, and the fit counts lines.",
+  "An independent anchor for the exposed host-to-GPU cost (h): it is identified only inside the interval fit.",
+  "The prefill cost of n > 8,192 inside loaded runs (too few such requests in unified's windows)."
+ ],
+ "scripts": [
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/parse_logs.py",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/intervals.py",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/assign.py",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/build_all.py",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/fit_joint.py",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/fit_final.py",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/facts.py",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/anchors.py",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/operating_points.py",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/ttok_bins.py",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/ttok_variant.py",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/ttft_by_k.py",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/recipe.py",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/window_mix.py",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/sim_server.py",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/stream_check.py",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/debug_progress.py",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/debug_plays.py",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/assemble_result.py",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/finalize_result.py",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/model.py (previous attempt, superseded by fit_final.json)",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/saturation.py (previous attempt, superseded by operating_points.py)"
+ ],
+ "outputs": [
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/result.json",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/fit_final.json",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/facts.json",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/anchors.json",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/operating_points.json",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/ttok_bins.json",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/recipe_validation.json",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/window_mix.json",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/sim_validation.json",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/sim_knee_swebench.json",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/parsed/*.json",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/intervals_all.pkl",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/joint_table.pkl",
+  "/home/wanhr/agent_cache_dev/gaia_tb_knee/cal30b/*_out.txt"
+ ]
+}

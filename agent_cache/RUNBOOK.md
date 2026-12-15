@@ -65,7 +65,7 @@ Every working day, before anything else:
 
 Once, the bring-up (nothing below is done on this box as of 2026-09-21):
 3. §2.1 add `wanhr` to the `docker` group so `docker` works without `sudo` — host, sudo, needs a new login shell — ~10 s — GPU idle.
-4. §2.3 pull `lmsysorg/sglang:nightly-dev-20260907-30705c00` and create `sglang_hicache` — host — 10-25 min (estimate: a ~20 GB image pull) — GPU idle.
+4. §2.3 pull `lmsysorg/sglang:nightly-dev-20260907-30705c00` by its digest, create `sglang_hicache`, install sglang-kernel 0.4.7 by hash — host — 10-25 min (estimate: a ~20 GB image pull) — GPU idle.
 5. §2.4 blocks 1-7 incl. the results stamp and `versions.txt` — host — ~15 s (estimate) — GPU idle.
 6. §2.6 `hf download Qwen/Qwen3-32B-FP8` (32 GB onto `/`) — container — 5-30 min (estimate, HF throughput) — GPU idle.
 7. §2.5 AIPerf venv at `/opt/aiperf` in the container — container — 2-5 min (estimate) — GPU idle. Only needed for §7.1 row 7.
@@ -335,26 +335,31 @@ mechanical reason to expect a different answer from `C18/` on this box.
 
 ### 2.3 Image and container
 
-**Status:** **not started** — there are no images and no containers on this box (`docker images` and `docker ps -a` are both empty, checked 2026-09-21). The A100 box's `sglang_dev` spare is not recreated: it was never used for a measurement.
-**Goal:** have one long-lived container whose compiled dependencies match this checkout's pins and the A100 campaign's, so that every 32B number stays comparable to `R32/` and `C18/`, and whose warm JIT cache is kept between measured stages.
+**Status:** **done**: `sglang_hicache` created 2026-09-21 19:48 UTC (`docker inspect`), sglang-kernel 0.4.7 installed into it 2026-10-01 01:16 UTC (its dist-info). The digest pin and the hashed kernel install were written down 2026-12-14 from that container (`evaluations/env/container.txt`); the blocks below rebuild it. The A100 box's `sglang_dev` spare is not recreated: it was never used for a measurement.
+**Goal:** have one long-lived container whose compiled dependencies are the image's, pinned by digest, plus the one package installed over it (sglang-kernel 0.4.7, pinned by hash), so that every number it produced can be rebuilt; and whose warm JIT cache is kept between measured stages.
 **Runs on:** host, as `wanhr` (after §2.1; otherwise prefix every `docker` with `sudo`); shells inside the container via `docker exec -it sglang_hicache bash` (cwd `/sgl-workspace/sglang`, user root)
-**Touches:** pulls ~20 GB into `/var/lib/docker` (on `/`, 1.2 TB free); creates the container; creates `~/.cache/huggingface` on the host
-**Takes:** pull 10-25 min (estimate: image size over this box's network, not yet measured); `docker run` ~10 s (estimate); `docker start` ~2 s. A NEW container pays a JIT-cold first boot and a one-time first-long-prefill cost — **both `measured-A100` (10.6 min and 9.0 s, `R8/DEVIATIONS.md` D9) and not yet measured here**; budget them and record the real values in §2.6
+**Touches:** pulls ~20 GB into `/var/lib/docker` (on `/`, 1.2 TB free) and tags it; creates the container; creates `~/.cache/huggingface` on the host; one `pip install` in the container (sglang-kernel)
+**Takes:** pull 10-25 min (estimate: image size over this box's network, not yet measured); `docker run` ~10 s (estimate); the kernel install ~1 min (estimate: a 373 MB wheel); `docker start` ~2 s. A NEW container pays a JIT-cold first boot and a one-time first-long-prefill cost — **both `measured-A100` (10.6 min and 9.0 s, `R8/DEVIATIONS.md` D9) and not yet measured here**; budget them and record the real values in §2.6
 
-**Which image.** `lmsysorg/sglang:nightly-dev-20260907-30705c00` — the image that ran every 2026-09-17 A100 measurement and the 2026-09-18 comparison. Its compiled deps match this checkout's pin (sglang-kernel 0.4.6.post1, `docker/Dockerfile:7`). The bind mount shadows only the `sglang` Python package; the compiled dependencies come from the image, which is why "which image" is a measured-constant question and not a preference (§2.4 block 7).
+**Which image.** `lmsysorg/sglang:nightly-dev-20260907-30705c00`, pinned by its digest `lmsysorg/sglang@sha256:19b8fa1223cc339c1eae7a5b703f1a8c2543b5b119155bf3d7efaef18f77f007` (image id `sha256:be0a84d5e00e...`, built 2026-09-07 from commit `30705c004`; `evaluations/env/container.txt`) — the image that ran every 2026-09-17 A100 measurement and the 2026-09-18 comparison. A nightly tag can be re-pushed, so the blocks below pull the digest and give it the tag locally. The image ships sglang-kernel 0.4.6.post1 (`docker/Dockerfile:7` at its build commit). Since 2026-10-01 the container runs **0.4.7**, installed over it by hash (the third block): both frozen engine copies refuse to boot below 0.4.7 (`python/sglang/srt/entrypoints/engine.py:1843-1847`, the same lines in each copy), and this checkout pins it (`python/pyproject.toml:80`, `docker/Dockerfile:7`). The bind mount shadows only the `sglang` Python package; the compiled dependencies come from the image and that one wheel, which is why "which image" is a measured-constant question and not a preference (§2.4 block 7).
 
 ```bash
-# host. Pull the measurement image (~20 GB into /var/lib/docker on /); skipped when it is already local
-IMAGE=lmsysorg/sglang:nightly-dev-20260907-30705c00
+# host. Pull the measurement image by its digest (~20 GB into /var/lib/docker on /; skipped when that digest is
+# already local), then give it the nightly tag that the container and the checks name
+IMAGE=lmsysorg/sglang@sha256:19b8fa1223cc339c1eae7a5b703f1a8c2543b5b119155bf3d7efaef18f77f007
+TAG=lmsysorg/sglang:nightly-dev-20260907-30705c00
 docker image inspect "$IMAGE" >/dev/null 2>&1 && echo "image present: skip" \
   || { time docker pull "$IMAGE"; }
-echo "image: $(docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep 30705c00 || echo MISSING)"
+docker tag "$IMAGE" "$TAG" && echo "image: $(docker image inspect "$TAG" --format '{{index .RepoDigests 0}} {{.Id}}')"
 ```
--> prints the pull progress and then `image: lmsysorg/sglang:nightly-dev-20260907-30705c00 <size>`. Record the pull time and size here after the first run (not yet measured on this box). A pull failure on this box is a network problem, not an auth one: the image is public.
+-> prints the pull progress and then `image: lmsysorg/sglang@sha256:19b8fa1223cc339c1eae7a5b703f1a8c2543b5b119155bf3d7efaef18f77f007 sha256:be0a84d5e00e5235bd65414817c4ec1b78e9b1938ff929ac010df8d7bd4d0e88`; pass = that digest. Record the pull time and size here after the first run (not yet measured on this box). A pull failure on this box is a network problem, not an auth one: the image is public. `manifest unknown`: Docker Hub no longer holds the digest, and no other image stands in for it.
 
 ```bash
-# host, bash or zsh (both accept this array form). Create sglang_hicache; refuses if the name exists.
-IMAGE=lmsysorg/sglang:nightly-dev-20260907-30705c00
+# host, bash or zsh (both accept this array form). Create sglang_hicache from the pinned digest, under its tag;
+# refuses if the name exists or if the tag names another image, and never pulls (--pull never)
+IMAGE=lmsysorg/sglang@sha256:19b8fa1223cc339c1eae7a5b703f1a8c2543b5b119155bf3d7efaef18f77f007
+TAG=lmsysorg/sglang:nightly-dev-20260907-30705c00
+ID=$(docker image inspect -f '{{.Id}}' "$IMAGE" 2>/dev/null)
 mkdir -p "$HOME/.cache/huggingface"          # else dockerd creates it root-owned (dflash RUNBOOK 2.2)
 RUN_ARGS=(
   # GPU, IPC, network, privileges
@@ -367,16 +372,42 @@ RUN_ARGS=(
   -v /mnt/ssd:/mnt/ssd:rshared
 )
 { ! docker inspect sglang_hicache >/dev/null 2>&1 || { echo "STOP: sglang_hicache exists; use docker start, never recreate"; false; }; } \
-&& docker run -itd --name sglang_hicache "${RUN_ARGS[@]}" "$IMAGE" /bin/zsh \
+&& { [ -n "$ID" ] && [ "$(docker image inspect -f '{{.Id}}' "$TAG" 2>/dev/null)" = "$ID" ] \
+     || { echo "STOP: $TAG is not the pinned digest; run the pull block first"; false; }; } \
+&& docker run -itd --pull never --name sglang_hicache "${RUN_ARGS[@]}" "$TAG" /bin/zsh \
 && echo "created: $(docker ps --format '{{.Names}} {{.Status}}' | grep sglang_hicache)"
 ```
 -> prints the new container id (64 hex chars) then `created: sglang_hicache Up <N> seconds`, or `STOP: sglang_hicache exists ...` on any later run.
 
 ```bash
+# host. The one change after the image: sglang-kernel 0.4.7 over the image's 0.4.6.post1, PyPI's wheel checked
+# against its sha256 (the wheel also replaces the image's triton_kernels files)
+docker exec -i sglang_hicache pip install --no-deps --require-hashes \
+    -r /sgl-workspace/sglang/agent_cache/evaluations/env/sglang_kernel.lock 2>&1 \
+  | grep -E '^(Successfully installed|Requirement already satisfied|ERROR)'
+```
+-> prints `Successfully installed sglang-kernel-0.4.7` (`Requirement already satisfied: sglang-kernel==0.4.7 ...` when it already ran). `ERROR: THESE PACKAGES DO NOT MATCH THE HASHES ...`: PyPI served another file; nothing was installed, stop. Never use the reinstall that the engine's boot error suggests (`pip install sglang-kernel --force-reinstall`): it brings the newest kernel and its dependencies.
+
+```bash
+# host. The container's packages against the evaluation's (read-only)
+docker exec -i sglang_hicache pip list --format=freeze \
+  | diff - /home/wanhr/sglang/agent_cache/evaluations/env/sglang_container_freeze.txt \
+  && echo "container packages: equal to evaluations/env/sglang_container_freeze.txt"
+```
+-> prints `container packages: equal to evaluations/env/sglang_container_freeze.txt` (361 packages). Any `<` or `>` line is a package that differs from the evaluation's container: find what installed it before any run.
+
+```bash
+# host. Both clocks in UTC (read-only): the servers log local time without a zone, and the scripts that read the logs take it as UTC
+echo "host zone: $(date +'%Z %z')"
+echo "container zone: $(docker exec -i sglang_hicache date +'%Z %z')"
+```
+-> prints `host zone: UTC +0000` and `container zone: UTC +0000` (measured 2026-12-14). Another zone on the host: `sudo timedatectl set-timezone Etc/UTC` before any run, because the baselines run on the host and log in its zone; the container follows its image's UTC unless it was created with `-e TZ=...`.
+
+```bash
 # host. The daily check before `docker start` (read-only)
 docker ps -a --format 'container: {{.Names}} | {{.Status}} | {{.Image}}' | grep sglang_hicache || echo "container: sglang_hicache MISSING"
 ```
--> prints `container: sglang_hicache | Up ... | lmsysorg/sglang:nightly-dev-20260907-30705c00`. `Exited (...)` after an instance restart is normal: `docker start sglang_hicache` (the container has RestartPolicy `no`). No line at all: the container is gone (`docker rm`), recreate it with the block above and budget the JIT-cold boot.
+-> prints `container: sglang_hicache | Up ... | lmsysorg/sglang:nightly-dev-20260907-30705c00`. `Exited (...)` after an instance restart is normal: `docker start sglang_hicache` (the container has RestartPolicy `no`). No line at all: the container is gone (`docker rm`), recreate it with the create and kernel blocks above and budget the JIT-cold boot.
 
 ```bash
 # host. Open a shell in the measurement container
@@ -390,9 +421,9 @@ of the daemon. `--ipc=host` shares the host's 99 GB `/dev/shm`. `:rshared` lets 
 `/home/wanhr/data` is **not** bound: copy what the container must read under the repo bind (`agent_cache/traces/`, §3). The image's editable install is
 shadowed by the bind mount (`docker/Dockerfile:639-646`, WORKDIR `:685`).
 
-**Expected result:** `docker ps -a` lists `sglang_hicache` `Up`; `docker inspect -f '{{.HostConfig.RestartPolicy.Name}} {{range .HostConfig.Ulimits}}{{.Name}}={{.Soft}}:{{.Hard}} {{end}}' sglang_hicache` prints `no memlock=-1:-1 nofile=1048576:1048576`; inside it `pip list | grep sglang-kernel` shows `0.4.6.post1` (§2.4 block 7); `ls /root/.cache/sglang` is empty on a fresh container and fills on the first boot.
-**If it differs:** `docker run` fails with `Conflict. The container name ... is already in use`: the guard was bypassed; nothing happened, use `docker start`. `docker: permission denied ... docker.sock`: §2.1 block 2 has not run, or this shell predates it. A container without `memlock=-1:-1`: the server dies at host-pool pinning; recreate it and pay the JIT-cold boot.
-**Expected lessons:** comparability with `R32/` and `C18/` rests on the image's compiled packages, not on the bind-mounted `sglang` source, so the image tag is pinned to the A100 campaign's even though a newer nightly exists. The container is state (JIT cache in `/root/.cache/sglang`, the §2.5 `/opt/aiperf` venv), so `docker rm` is a measured cost per recreation, never a cleanup.
+**Expected result:** `docker ps -a` lists `sglang_hicache` `Up`; `docker inspect -f '{{.HostConfig.RestartPolicy.Name}} {{range .HostConfig.Ulimits}}{{.Name}}={{.Soft}}:{{.Hard}} {{end}}' sglang_hicache` prints `no memlock=-1:-1 nofile=1048576:1048576`; inside it `pip list | grep sglang-kernel` shows `0.4.7` (§2.4 block 7) and the freeze check prints its `equal` line; both zones are `UTC +0000`; `ls /root/.cache/sglang` is empty on a fresh container and fills on the first boot.
+**If it differs:** `docker run` fails with `Conflict. The container name ... is already in use`: the guard was bypassed; nothing happened, use `docker start`. `docker: permission denied ... docker.sock`: §2.1 block 2 has not run, or this shell predates it. A container without `memlock=-1:-1`: the server dies at host-pool pinning; recreate it and pay the JIT-cold boot. `sglang-kernel 0.4.6.post1`: the kernel block did not run, and both frozen engines refuse to boot.
+**Expected lessons:** comparability with `R32/` and `C18/` rests on the image's compiled packages, not on the bind-mounted `sglang` source, so the image is pinned to the A100 campaign's even though a newer nightly exists; the pin is the digest, because a tag can be moved. The kernel is the one compiled package that differs from the image, and the engines' boot check only sets a minimum, so its hash is what keeps it the evaluation's. The container is state (JIT cache in `/root/.cache/sglang`, the §2.5 `/opt/aiperf` venv), so `docker rm` is a measured cost per recreation, never a cleanup.
 
 ### 2.4 In-container checks
 
@@ -452,13 +483,13 @@ docker exec -i sglang_hicache pip list 2>/dev/null \
   | grep -Ei '^sgl|^sglang|flashinfer|^torch |nixl|^triton |transformers' \
   | tee "$AC/results/$(cat "$AC/.current_results")/versions.txt"
 ```
--> prints (and writes to `versions.txt`) the pins of the image: `sglang-kernel 0.4.6.post1`, `flashinfer-python 0.6.18`, `torch 2.13.0+cu130`, `nixl 1.4.1`, `triton 3.7.1`, `transformers 5.12.1`, plus `flashinfer-cubin`, `flashinfer-jit-cache`, `nixl-cu13`, `sgl-deep-ep`, `sgl-deep-gemm 0.1.7`, `sglang 0.0.0.dev1+g...`, `sglang-router` (13 lines, `measured-A100` on the same image). Pass = the six pinned versions match `docker/Dockerfile:7,17`, `python/pyproject.toml:6` and `R32/versions.txt` — the image is the same, so they must.
+-> prints (and writes to `versions.txt`) the pins of the container: `sglang-kernel 0.4.7` (installed in §2.3; the image's own is 0.4.6.post1), `flashinfer-python 0.6.18`, `torch 2.13.0+cu130`, `nixl 1.4.1`, `triton 3.7.1`, `transformers 5.12.1`, plus `flashinfer-cubin`, `flashinfer-jit-cache`, `nixl-cu13`, `sgl-deep-ep`, `sgl-deep-gemm 0.1.7`, `sglang 0.0.0.dev1+g...`, `sglang-router` (13 lines, `measured-A100` on the same image). Pass = the six pinned versions match `docker/Dockerfile:7,16` and `python/pyproject.toml:6` in this checkout; five of them equal `R32/versions.txt` (the same image), and sglang-kernel is 0.4.7 where R32, older than the kernel install, has 0.4.6.post1. All 361 packages: `evaluations/env/sglang_container_freeze.txt`.
 
 The package is named `sglang-kernel` (an `sgl-kernel` grep matches nothing). `sglang.__version__` differs per container (image metadata only).
 
-**Expected result:** all seven `-> prints:` values; in particular block 2's `capability: (9, 0)`, block 4's `l3 dir on: /dev/vdc` and `memlock: unlimited`, and after block 7 a `versions.txt` whose six pinned versions equal `R32/versions.txt`.
-**If it differs:** block 2 shows a path outside `/sgl-workspace`: the repo bind is missing, recreate the container (§2.3). Block 2 shows `capability: (8, 0)`: you are not on this box. Block 4 shows `memlock: 8192` (KiB): the container was created without `--ulimit memlock=-1:-1`; the host pool will fail to pin. Block 7 shows a different `sglang-kernel`: the image tag is not the pinned one and nothing measured is comparable to `R32/` or `C18/`.
-**Expected lessons:** the bind mount makes source edits visible instantly but cannot change compiled packages, so "which image" is a measured-constant question; `versions.txt` in the results dir is what lets a later reader tell whether a number is comparable across the two boxes. And because the image is deliberately the A100 campaign's, `versions.txt` should be **identical** across the boxes — every difference between this box's numbers and `R32/` is then attributable to hardware, which is the whole point of pinning it.
+**Expected result:** all seven `-> prints:` values; in particular block 2's `capability: (9, 0)`, block 4's `l3 dir on: /dev/vdc` and `memlock: unlimited`, and after block 7 a `versions.txt` with block 7's six versions: five equal `R32/versions.txt`, and sglang-kernel is 0.4.7 where R32 has 0.4.6.post1.
+**If it differs:** block 2 shows a path outside `/sgl-workspace`: the repo bind is missing, recreate the container (§2.3). Block 2 shows `capability: (8, 0)`: you are not on this box. Block 4 shows `memlock: 8192` (KiB): the container was created without `--ulimit memlock=-1:-1`; the host pool will fail to pin. Block 7 shows `sglang-kernel 0.4.6.post1`: §2.3's kernel block did not run (both frozen engines refuse to boot on it). Any other kernel, or another of the six versions: the container is not the evaluation's, and nothing measured in it is comparable; rebuild it as §2.3 says.
+**Expected lessons:** the bind mount makes source edits visible instantly but cannot change compiled packages, so "which image" is a measured-constant question; `versions.txt` in the results dir is what lets a later reader tell whether a number is comparable across the two boxes. And because the image is deliberately the A100 campaign's, `versions.txt` should be **identical** across the boxes except for sglang-kernel, 0.4.7 here since 2026-10-01 — every other difference between this box's numbers and `R32/` is then attributable to hardware, which is the whole point of pinning it.
 
 ### 2.5 Python extras
 

@@ -57,10 +57,12 @@ tier is not taken, because the baselines are not tuned.
 
 | engine | packages | code |
 |---|---|---|
-| SGLang (container `sglang_hicache`) | torch 2.13.0+cu130, triton 3.7.1, sglang-kernel 0.4.7, flashinfer-python 0.6.18 | `frozen/engine_fa3fix_20261122` |
+| SGLang (container `sglang_hicache`: image `lmsysorg/sglang:nightly-dev-20260907-30705c00`, digest `sha256:19b8fa1223cc339c1eae7a5b703f1a8c2543b5b119155bf3d7efaef18f77f007`, `../evaluations/env/container.txt`) | torch 2.13.0+cu130, triton 3.7.1, sglang-kernel 0.4.7 (by hash, `../evaluations/env/sglang_kernel.lock`), flashinfer-python 0.6.18; all 361 packages in `../evaluations/env/sglang_container_freeze.txt` | `frozen/engine_fa3fix_20261122`, which is `a7791bd20e:python`, tree `5629141ed697855aca2b7957c48729ed21004d96` (`../evaluations/ENGINES.txt`) |
 | vLLM 0.33.0 (`vllm_vanilla/.venv`, `vllm_lmcache/.venv`) | torch 2.14.0, triton 3.8.0, flashinfer-python 0.7.2.post1; lmcache 0.5.7.post1 in the second | PyPI |
-| TokenCake (`tokencake/.venv`) | vllm 0.22.0+precompiled, torch 2.11.0+cu130, triton 3.6.0, flashinfer-python 0.6.11.post2 | `tokencake/src/TokenCake` at `1901ebf`, unmodified |
+| TokenCake (`tokencake/.venv`) | vllm 0.22.0+precompiled, torch 2.11.0+cu130 (fixed by `--torch-backend=cu130` since 2026-12-14), triton 3.6.0, flashinfer-python 0.6.11.post2 | `tokencake/src/TokenCake` at `1901ebf`, unmodified |
 | Continuum (`continuum/.venv`) | vllm 0.10.2+precompiled, torch 2.8.0, triton 3.4.0, lmcache 0.3.6 | `continuum/src/vllm-continuum` at `316a587` plus `continuum/patches/0001-...` (1 file, 3 lines) |
+
+uv 0.12.17 and CPython 3.12.14 built the four venvs (each `.venv/pyvenv.cfg`).
 
 ## 4. How the freeze holds
 
@@ -72,7 +74,7 @@ tier is not taken, because the baselines are not tuned.
   script and `client.env`, `common/stop_server.sh` and Continuum's patch: 23 files and the trace. Folders launched
   earlier keep their own lists.
 - **`baselines/frozen.sha256`** holds the hashes of those 23 files, `common/run_baselines.sh` and `frozen_queue.txt`
-  as frozen (25 files). To check that nothing has drifted (host):
+  as frozen, and since 2026-12-14 `../evaluations/scripts/tree_id.py`, which the launcher runs (26 files). To check that nothing has drifted (host):
 
   ```bash
   # host: every file of the frozen configuration against its 2026-12-01 hash
@@ -112,6 +114,44 @@ tier is not taken, because the baselines are not tuned.
   refuses `sglang_*` systems in such a folder, because their start scripts do not pass `RUN_PATH` on. Tested on copies
   of the pilot's cap-128 point (2026-12-03): a left `continuum_lmcache` run dir and an `sglang_hicache` line each stop
   at launch, and with every arm finished it prints `ALL DONE`. `frozen.sha256` was regenerated for this one file.
+- **The launcher checks and records what each arm boots (2026-12-14).** Nothing about a system changed;
+  `common/run_baselines.sh` checks more before a boot and records more.
+  - An SGLang arm's engine copy must have the git tree id of its line in `../evaluations/ENGINES.txt`, computed by
+    `../evaluations/scripts/tree_id.py`: `engine_main1f68_20261201` is `1f68567e93:python` and
+    `engine_fa3fix_20261122` is `a7791bd20e:python`.
+  - Every arm needs the HF cache's `refs/main` for its model at the revision `../evaluations/models/REVISIONS.txt`
+    pins for the folder's profile (`qwen3_30b_a3b.env`'s without one), with the weights in that snapshot, and that
+    snapshot must sit in the HF cache a host baseline reads (`HF_HUB_CACHE`, `HUGGINGFACE_HUB_CACHE`, `HF_HOME` or
+    `XDG_CACHE_HOME`, in huggingface_hub's order).
+  - Both are checked before the first boot and again before each boot. The revision is checked after each arm too,
+    since the host vLLMs resolve `main` at the Hub on every boot. A failed check is a `STOP` line, written before any
+    boot (or, after an arm, in place of its `DONE`).
+  - Each `LAUNCH` line gains key=value fields after `-> <driver log>`: `engine_tree=` (SGLang arms), `model_rev=`,
+    `nice=` (the launcher's, which the host baselines inherit), `tz=`, `gpu=` (the GPU unit's UUID),
+    `container_tz=`, and the container's image, image id and Python, torch, triton, sglang-kernel, flashinfer-python,
+    nixl and transformers versions, read once per launcher start.
+  - Before a launcher start's first `LAUNCH` in a folder, an `ENV` line lists the launching shell's `VLLM_`,
+    `LMCACHE_`, `CUDA_`, `HF_`, `PYTORCH_`, `NCCL_` and `OMP_` variables and `XDG_CACHE_HOME`, with secret-looking names
+    redacted. Each driver log gains `server nice: <n> (pid <p>)` after the boot.
+  - Nice and time zone are recorded, not enforced. `inputs.sha256` lists the same files as before, so existing
+    points' pins are unchanged, and a line added to either registry stops no running point. Readers of
+    `launcher.log` keep working: the label stays field 1, and the last line is still `ALL DONE` or `STOP`. After a
+    preemption, an `ENV` line right before the interrupted method's `LAUNCH` belongs to that attempt; delete it with
+    the attempt's lines.
+  - Tested 2026-12-14 on CPU, nothing booted: `bash -n`; shellcheck 0.11.0 with no new finding class; 54 checks of
+    the new code in a harness, including both copies, an edited byte, a moved `refs/main` and a foreign HF cache.
+    `frozen.sha256` was regenerated for this file and gained `tree_id.py`.
+- **The setup scripts (2026-12-14).** Nothing about a system changed; no run reads them, and none is in
+  `frozen.sha256`. The four existing venvs pass the new lock check unchanged.
+  - `vllm_lmcache/setup.sh` and `vllm_vanilla/setup.sh` install `requirements.lock` exactly (`uv pip sync`) and check
+    the venv against it. They resolve again and rewrite the lock only with `RESOLVE=1` or when the lock is missing;
+    before, every run resolved again with no date cutoff and overwrote the lock.
+  - `tokencake/setup.sh` passes `--torch-backend=cu130` instead of the README's `auto`, which picks the torch build
+    from the driver (auto picked cu130 on the H200; dry-run resolutions give the same 200 packages under both).
+  - `tokencake/setup.sh` and `continuum/setup.sh` no longer rewrite their locks: they end with a sorted diff of
+    `uv pip freeze` against `requirements.lock` and stop on any difference.
+  - All four make the venv with `uv venv --python 3.12.14`, and the two forks compare the full sha256 of their vLLM
+    wheel, equal to PyPI's published digests.
 - **The forks:** `git -C baselines/tokencake/src/TokenCake rev-parse --short HEAD` prints `1901ebf`, and the same for
   `baselines/continuum/src/vllm-continuum` prints `316a587`. `setup.sh` in each folder rebuilds from these commits.
 

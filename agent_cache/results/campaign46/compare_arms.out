@@ -1,0 +1,32 @@
+===== campaign46: freeinference_16w.programs.jsonl.gz; 0.1 users/s, cap 128, 160 GB, gaps x1, 7200 s; requests sent before 6600 s
+play numbers name one session across arms: yes
+
+arm          | users in finished | requests req/min out tok/s | TTFT mean     p50     p90     p99 |   first returning |   GPU  host   SSD recomputed delivered/ideal | errors longest s
+unified_load |      631      503 |    15908   144.6       677 |     10.16    7.81   22.60   50.31 |   11.24     10.12 |  0.20  0.60  0.14       0.06           0.998 |      0       645
+users in: users with a request sent before the cut; finished: sessions that ended before it; first: a user's first request; longest: the slowest recorded request (over 600 s means some sent before the cut may be missing)
+
+by send time: requests | TTFT mean s | returning requests that read from SSD | prompt tokens recomputed
+  minutes |          unified_load          
+     0-10 |   1025     0.14    0.0%    8.0%
+    10-30 |   3177     0.52    2.3%    6.1%
+    30-60 |   4670     5.72   11.5%    6.1%
+   60-110 |   7036    18.93   23.4%    5.6%
+
+users: wait for a slot (first send - arrival) and session length; 631 users started before the cut in every arm, 503 sessions ended before it in every arm
+arm          | slot wait mean     p50     max | shared users mean     p50 | session mean, shared     p50
+unified_load |           50.5     0.0   417.6 |              50.5     0.0 |                863.9   605.4
+
+by harness: requests, TTFT mean s (each arm's own requests before the cut)
+harness              |   unified_load  
+eval:swe-bench       |   7415     8.97 
+hermes               |   2855    11.74 
+pi                   |   1268     9.09 
+opencode             |    961    10.23 
+kilo                 |    694    14.67 
+codex                |    643     7.73 
+claude-code          |    626    12.70 
+oh-my-pi             |    404    16.62 
+all but eval:swe-ben |   8493    11.20 
+
+hints sent (requests before the cut that name a next request)
+unified_load | table: 15389 hints of a wait and 519 of a session's end; of the first, 97.3% with an entry (by level {'*': 1737, 'tool': 5168, 'tool/word': 8076}), no-call replies 8.1%; true wait inside p10-p90: 72.2%; p50 / true wait: median 0.98, p10 0.13, p90 3.17

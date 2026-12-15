@@ -30,12 +30,21 @@
 #                  The checks before the first boot look for it for every unfinished arm, and refuse sglang_* systems
 #                  (their start scripts do not pass RUN_PATH on).
 #   manifest.txt   written here, one finished arm per line: <label> <server run dir, relative to results/> <programs dir>
-#   launcher.log   written here: <label> LAUNCH | DONE | STOP lines
+#   launcher.log   written here: <label> LAUNCH | DONE | STOP lines, and an ENV line before a launcher's first LAUNCH
 #   inputs.sha256  written at the first launch: the trace and the scripts every arm must run on
 # Unfinished queue lines run top to bottom; the queue is re-read after every arm. An arm in the manifest is skipped, so
 # after a host outage the same command resumes with the interrupted arm from its start. With nothing left it exits.
 # An arm is DONE when its client wrote a summary with errors on at most 1 % of its requests; otherwise the launcher
 # stops there. Every arm boots on wiped SSD stores (/mnt/ssd/hicache_l3 and /mnt/ssd/baselines).
+# What an arm boots is checked before the first boot and again before each boot. An SGLang arm needs an engine copy
+# whose git tree id (evaluations/scripts/tree_id.py) equals its line in evaluations/ENGINES.txt. Every arm needs the HF
+# cache's refs/main for its model to name the revision evaluations/models/REVISIONS.txt pins for the folder's profile
+# (qwen3_30b_a3b.env's without one), a snapshot holding the weights; this is checked after each arm too, as a host vLLM
+# boot resolves main at the Hub. A LAUNCH line ends in key=value fields: engine_tree= (SGLang arms), model_rev=, nice=
+# (the launcher's: a host baseline inherits it, a server started by docker exec runs at 0), tz= (the host's UTC
+# offset), container_tz=, and the container's image and package versions, read once per launcher start. The ENV line
+# lists the launching shell's VLLM_ LMCACHE_ CUDA_ HF_ PYTORCH_ NCCL_ OMP_ variables and XDG_CACHE_HOME, which reach the
+# host baselines' servers; gpu= is the GPU unit's UUID at each LAUNCH. Each driver log records its server's nice.
 # Stop: pkill -f "[r]un_baselines.sh"; docker exec sglang_hicache pkill -f "[r]eplay_"; then stop the server
 #       (bash baselines/common/stop_server.sh; docker exec sglang_hicache bash /sgl-workspace/sglang/agent_cache/scripts/stop_server.sh)
 set -uo pipefail
@@ -50,6 +59,14 @@ PINNED="$PINNED baselines/common/stop_server.sh baselines/continuum/patches/0001
 for s in vllm_vanilla vllm_lmcache tokencake continuum; do PINNED="$PINNED baselines/$s/start_server.sh baselines/$s/client.env"; done
 PINNED="$PINNED baselines/sglang_vanilla/start_server.sh baselines/sglang_hicache/start_server.sh"
 SNAP_GLOB=/home/wanhr/.cache/huggingface/hub/models--Qwen--Qwen3-30B-A3B-Instruct-2507/snapshots
+# A folder without MODEL_PROFILE runs this profile's model: SNAP_GLOB's, and the start scripts' default MODEL.
+DEFAULT_PROFILE=evaluations/models/qwen3_30b_a3b.env
+DEFAULT_MODEL=Qwen/Qwen3-30B-A3B-Instruct-2507
+ENGINES=$AC/evaluations/ENGINES.txt
+REVISIONS=$AC/evaluations/models/REVISIONS.txt
+# The HF cache a host baseline's huggingface_hub reads, by its own order of variables; the model check needs the
+# pinned snapshot there, not only under the profile's MODEL_SNAPSHOTS
+HOSTHUB=$(realpath -m "${HF_HUB_CACHE:-${HUGGINGFACE_HUB_CACHE:-${HF_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/huggingface}/hub}}")
 [ $# -ge 1 ] || { echo "STOP: name the campaign folders (under $AC/results, or absolute paths)"; exit 1; }
 
 PIDF=$AC/results/.run_baselines.pid; old=$(cat "$PIDF" 2>/dev/null)
@@ -67,6 +84,56 @@ fi
 host_path() { echo "${1/#\/sgl-workspace\/sglang/\/home\/wanhr\/sglang}"; }
 cell_dir() { case "$1" in /*) echo "$1" ;; *) echo "$AC/results/$1" ;; esac; }
 say() { echo "$2" | tee -a "$(cell_dir "$1")/launcher.log"; }   # campaign folder, line
+
+# arm_engine SYSTEM ARGS...: the engine copy an SGLang arm boots, nothing for a baseline. ARGS are an sglang line's
+# <server arm> <copy> [flags], or a sglang_* wrapper's KEY=VALUE knobs, whose ENGINE defaults to engine_fa3fix_20261122.
+arm_engine() {
+  local s=$1 kv e=; shift
+  case "$s" in
+    sglang) e=${2:-} ;;
+    sglang_*) e=engine_fa3fix_20261122; for kv in "$@"; do case "$kv" in ENGINE=*) e=${kv#ENGINE=} ;; esac; done ;;
+  esac
+  echo "$e"
+}
+
+# engine_tree COPY: prints the git tree id of frozen/COPY/python when it equals COPY's line in ENGINES.txt; else why
+# not, rc 1
+engine_tree() {
+  local want got
+  want=$(awk -v n="$1" '$1 == n {print $3}' "$ENGINES" 2>/dev/null)
+  [ -n "$want" ] || { echo "engine copy '$1' has no line in $ENGINES"; return 1; }
+  got=$(python3 -B "$AC/evaluations/scripts/tree_id.py" "$AC/frozen/$1/python" 2>&1 < /dev/null) || { echo "$got"; return 1; }
+  [ "$got" = "$want" ] || { echo "frozen/$1/python has tree id $got, not $want: it is not that commit's python/ ($ENGINES)"; return 1; }
+  echo "$got"
+}
+
+# model_rev PROFILE SNAPSHOTS MODEL: prints the revision REVISIONS.txt pins for PROFILE when MODEL is its repo and the
+# HF cache's refs/main beside SNAPSHOTS names it, a snapshot holding the weights; else why not, rc 1
+model_rev() {
+  local repo rev main f
+  read -r repo rev <<< "$(awk -v p="$1" '$1 == p {print $2, $3}' "$REVISIONS" 2>/dev/null)"
+  [ -n "${repo:-}" ] || { echo "profile $1 has no line in $REVISIONS"; return 1; }
+  [ "$repo" = "$3" ] || { echo "$REVISIONS gives $1 the repo $repo, but the folder runs $3"; return 1; }
+  [[ ${rev:-} =~ ^[0-9a-f]{40}$ ]] || { echo "$REVISIONS pins no revision for $1 (got '${rev:-}')"; return 1; }
+  case "$2" in */models--"${3//\//--}"/snapshots) ;; *) echo "$2 is not the HF cache folder of $3"; return 1 ;; esac
+  case "$(realpath -m "$2")" in "$HOSTHUB"/models--*/snapshots) ;;
+    *) echo "$2 is not in the HF cache the host baselines read ($HOSTHUB)"; return 1 ;; esac
+  main=$(cat "${2%/snapshots}/refs/main" 2>/dev/null)
+  [ "$main" = "$rev" ] || { echo "refs/main of $3 in the HF cache is ${main:-missing}, not the pinned $rev"; return 1; }
+  for f in "$2/$rev"/*.safetensors; do [ -s "$f" ] || { echo "snapshot $rev of $3 lacks its weights ($f)"; return 1; }; done
+  echo "$rev"
+}
+
+# folder_rev FOLDER: model_rev of the model FOLDER's settings.env runs (its MODEL_PROFILE, or the default)
+folder_rev() (
+  set -a; . "$1/settings.env"; set +a
+  if [ -n "${MODEL_PROFILE:-}" ]; then
+    set -a; . "$AC/$MODEL_PROFILE"; set +a
+    model_rev "$MODEL_PROFILE" "${MODEL_SNAPSHOTS:-}" "${MODEL:-}"
+  else
+    model_rev "$DEFAULT_PROFILE" "$SNAP_GLOB" "${MODEL:-$DEFAULT_MODEL}"
+  fi
+)
 
 # Checks before the first boot: a bad setting, trace or queue line would otherwise show hours in.
 for C in "$@"; do
@@ -91,6 +158,7 @@ for C in "$@"; do
       ls "$MODEL_SNAPSHOTS"/*/*.safetensors > /dev/null 2>&1 || { echo "STOP: $C: no weights under $MODEL_SNAPSHOTS"; exit 1; }
       EXTRA_PINS="$MODEL_PROFILE"
     fi
+    R=$(folder_rev "$CD") || { echo "STOP: $C: $R"; exit 1; }
     while read -r L S H CF rest || [ -n "${L:-}" ]; do
       case "${L:-}" in ''|'#'*) continue ;; esac
       [ "$S" = sglang ] || continue
@@ -130,9 +198,31 @@ for C in "$@"; do
       [ -x "$BL/$S/start_server.sh" ] || { echo "STOP: $CD/queue.txt, arm $L: no $BL/$S/start_server.sh"; exit 1; }
       case "$S" in sglang_*) ;; *) [ -s "$BL/$S/client.env" ] || { echo "STOP: arm $L: no $BL/$S/client.env"; exit 1; } ;; esac
     fi
+    # shellcheck disable=SC2086
+    ENG=$(arm_engine "$S" $rest)
+    if [ -n "$ENG" ]; then ET=$(engine_tree "$ENG") || { echo "STOP: $CD/queue.txt, arm $L: $ET"; exit 1; }; fi
   done < "$CD/queue.txt"
   touch "$CD/manifest.txt"
 done
+
+# Once per launcher start: the launching shell's variables that reach a host baseline's server (for the ENV line), and
+# the image and package versions of the container that runs the SGLang servers and every client (for each LAUNCH line).
+# launcher.log is tracked, so a secret's value (HF_TOKEN, RTX_70B_HANDOFF.md section 3.5) is not written.
+LAUNCH_ENV=$(compgen -e | grep -E '^(VLLM|LMCACHE|CUDA|HF|PYTORCH|NCCL|OMP)_|^XDG_CACHE_HOME$' | sort | while read -r n; do
+  case "$n" in *TOKEN*|*KEY*|*SECRET*|*PASS*) printf ' %s=<redacted>' "$n" ;; *) printf ' %s=%q' "$n" "${!n}" ;; esac
+done)
+CONTAINER_FACTS="container_image=$(docker inspect -f '{{.Config.Image}}' "$BOX" 2>/dev/null || echo '?')"
+CONTAINER_FACTS+=" container_image_id=$(docker inspect -f '{{.Image}}' "$BOX" 2>/dev/null || echo '?')"
+CONTAINER_FACTS+=" $(docker exec "$BOX" python3 -c '
+import importlib.metadata as md, sys
+def version(name):
+    try:
+        return md.version(name)
+    except md.PackageNotFoundError:
+        return "none"
+print(" ".join(["container_python=" + sys.version.split()[0]] + [f"container_{n}={version(n)}" for n in sys.argv[1:]]))
+' torch triton sglang-kernel flashinfer-python nixl transformers 2>/dev/null || echo 'container_versions=?')"
+ENV_DONE=""   # the folders whose launcher.log has this start's ENV line
 
 stop_servers() {
   bash "$BL/common/stop_server.sh"
@@ -141,7 +231,7 @@ stop_servers() {
 
 run_arm() {  # campaign folder, label, system, hints, client flags, then the system's arguments
   local C=$1 L=$2 S=$3 H=$4 CF=$5; shift 5
-  local CD LOG RUN OUT SUM ERR REQ RP
+  local CD LOG RUN OUT SUM ERR REQ RP ENG ETREE='' MREV
   CD=$(cell_dir "$C")
   [ "$CF" = - ] && CF=
   ( cd "$AC" && sha256sum --quiet -c "$CD/inputs.sha256" ) > /dev/null 2>&1 \
@@ -152,8 +242,19 @@ run_arm() {  # campaign folder, label, system, hints, client flags, then the sys
     say "$C" "$L STOP $(date -u +%FT%TZ): $(realpath -m "$AC/results/$RP") exists, left by an earlier attempt; delete it, then relaunch"
     return 1
   fi
+  # checked again before each boot, since a queue runs for days
+  ENG=$(arm_engine "$S" "$@")
+  if [ -n "$ENG" ] && ! ETREE=$(engine_tree "$ENG"); then
+    say "$C" "$L STOP $(date -u +%FT%TZ): $ETREE"; return 1
+  fi
+  MREV=$(folder_rev "$CD") || { say "$C" "$L STOP $(date -u +%FT%TZ): $MREV"; return 1; }
   LOG="$CD/driver_${L}_$(date -u +%m%d_%H%M%S).log"
-  say "$C" "$L LAUNCH $(date -u +%FT%TZ) system $S hints $H client [${CF//,/ }] args [$*] settings [$(grep -v '^#' "$CD/settings.env" | tr '\n' ' ')] -> $LOG"
+  case " $ENV_DONE " in
+    *" $C "*) ;;
+    *) say "$C" "ENV $(date -u +%FT%TZ) launcher pid $$, the VLLM_ LMCACHE_ CUDA_ HF_ PYTORCH_ NCCL_ OMP_ variables and XDG_CACHE_HOME of its shell:${LAUNCH_ENV:- none}"
+       ENV_DONE="$ENV_DONE $C" ;;
+  esac
+  say "$C" "$L LAUNCH $(date -u +%FT%TZ) system $S hints $H client [${CF//,/ }] args [$*] settings [$(grep -v '^#' "$CD/settings.env" | tr '\n' ' ')] -> $LOG${ETREE:+ engine_tree=$ETREE} model_rev=$MREV nice=$(ps -o ni= -p $$ | tr -d ' ') tz=$(date +%z) gpu=$(nvidia-smi --query-gpu=uuid --format=csv,noheader 2>/dev/null | paste -sd, - || echo '?') container_tz=$(docker exec "$BOX" date +%z 2>/dev/null || echo '?') $CONTAINER_FACTS"
   (
     # A subshell, so one arm's settings never reach the next.
     set -a; . "$CD/settings.env"; set +a
@@ -194,6 +295,11 @@ run_arm() {  # campaign folder, label, system, hints, client flags, then the sys
       [ "$seen" = 1 ] || [ -z "$MF" ] || KV+=("SERVER_EXTRA=$MF")
       env HOST_GB="$HOST_GB" RUN_PATH="$RP" "${KV[@]}" bash "$BL/$S/start_server.sh" || { echo "STAGE FAILED $L (boot)"; stop_servers; exit 3; }
     fi
+    # server.pid holds a host pid for a baseline, and a pid in the container for an SGLang server
+    SP=$(cat "$AC/results/$(cat "$AC/results/.current_run")/server.pid" 2>/dev/null)
+    case "$S" in sglang|sglang_*) SN=$(docker exec "$BOX" ps -o ni= -p "${SP:-0}" 2>/dev/null) ;; *) SN=$(ps -o ni= -p "${SP:-0}" 2>/dev/null) ;; esac
+    SN=${SN// /}
+    echo "server nice: ${SN:-?} (pid ${SP:-?})"
     case "$S" in
       sglang|sglang_*)
         # shellcheck disable=SC2086
@@ -212,6 +318,8 @@ run_arm() {  # campaign folder, label, system, hints, client flags, then the sys
     [ -x "$BL/$S/after_run.sh" ] && bash "$BL/$S/after_run.sh" "$AC/results/$(cat "$AC/results/.current_run")"
     stop_servers
   ) > "$LOG" 2>&1
+  # a vLLM boot on the host resolves main at the Hub: a main that moved during the arm loaded another revision
+  MREV=$(folder_rev "$CD") || { say "$C" "$L STOP $(date -u +%FT%TZ): after the arm, $MREV: read $LOG"; return 1; }
   RUN=$(cat "$AC/results/.current_run" 2>/dev/null); OUT=
   if [ -n "$RP" ] && [ "$RUN" != "$RP" ]; then
     say "$C" "$L STOP $(date -u +%FT%TZ): the server ran in results/${RUN:-?}, not in $RP: read $LOG"

@@ -1,0 +1,20 @@
+# The SGLang engine copies the evaluation boots, agent_cache/frozen/<copy>/python: engine_main1f68_20261201 runs our
+# design (unified), engine_fa3fix_20261122 runs SGLang + HiCache. Git does not track the copies; each is exactly the
+# python/ folder of one commit, so a clone rebuilds it. Before every SGLang boot, baselines/common/run_baselines.sh
+# computes the copy's git tree id with evaluations/scripts/tree_id.py and stops unless it equals the copy's line here;
+# the arm's LAUNCH line records it (engine_tree=). A queue line naming a copy without a line here stops the launcher.
+#
+# Rebuild a copy (host, in a full clone, not --depth 1; writes agent_cache/frozen/<copy>/python and refuses one that
+# exists; set N to the copy's name). git archive runs at the repository's root: from a subfolder it archives only
+# that subfolder.
+#   cd /home/wanhr/sglang/agent_cache && N=engine_main1f68_20261201 \
+#     && C=$(awk -v n="$N" '$1 == n {print $2}' evaluations/ENGINES.txt) && [ -n "$C" ] && [ ! -e "frozen/$N" ] \
+#     && mkdir -p "frozen/$N" && git -C /home/wanhr/sglang archive "$C" python | tar -x -C "frozen/$N" \
+#     && echo "tree id: $(python3 -B evaluations/scripts/tree_id.py "frozen/$N/python")"
+#   -> prints "tree id: " and the copy's third field below (rebuilt and checked 2026-12-14 for both copies, in a scratch
+#   folder). Any other id: the copy is not that commit's python/; delete frozen/<copy> and rebuild it. Nothing printed:
+#   no such copy here, or the folder already exists.
+#
+# <copy> <commit> <tree id of <commit>:python>
+engine_main1f68_20261201 1f68567e937674018752d908026b594da12c476b ce2c4b1582e0870efcfc215f53e393ff70801c2e
+engine_fa3fix_20261122 a7791bd20ec7cd6594440a8f3ee1488bf3187cb1 5629141ed697855aca2b7957c48729ed21004d96

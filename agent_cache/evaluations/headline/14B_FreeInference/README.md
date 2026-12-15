@@ -34,7 +34,15 @@ cap 128, seed 0, then stop for the author's review (`EVAL_PLAN.md` §3, §4.1). 
   `.csv`, mean, median and 99th-percentile TTFT by cap, one line per method
   (`evaluations/scripts/plot_ttft_vs_cap.py`; it adds a cap once every method of that point is done), and
   `queue_vs_cap_s0.png`, `.pdf` and `.csv`, the same for each server's queuing delay
-  (`evaluations/scripts/plot_queue_vs_cap.py`); `evaluations/README.md` §2.6.
+  (`evaluations/scripts/plot_queue_vs_cap.py`); `evaluations/README.md` §2.6. Also across caps:
+  `ttft_vs_sessions_s0.png`, `.pdf` and `.csv`, each run's mean TTFT while all its slots were in use, by cap (its
+  window, requests a second and mean TTFT equal `closed_loop_s0.csv`'s; `evaluations/scripts/plot_closed_loop.py`), and
+  `time_points_s0.csv` with `time_points_sessions_s0.png` and `time_points_tokens_s0.png` (and `.pdf`), each 5-minute
+  time point of every run: TTFT against the sessions in service, and against output tokens a second while all slots
+  were in use (`evaluations/scripts/plot_time_points.py`). Both were first drawn on 2026-12-04 while cap 96's `unified` run was
+  still going (its cap-96 rows marked running, no `unified` row), and drawn again on 2026-12-14 from all 20 runs:
+  `unified`'s cap-96 rows were added (1 in `ttft_vs_sessions_s0.csv`, 34 in `time_points_s0.csv`) and the other
+  cap-96 rows are now marked complete; every other value is unchanged.
 - `points/<point>/session_summary.csv`: every session timed from its arrival
   (`evaluations/scripts/session_summary.py`).
 - `KNEE.md`: where this cell saturates (about 26 sessions), derived from the closed loop of each run, with its table
@@ -60,7 +68,8 @@ it: a third runner, on `$H/points/n96_s0` alone, launched at 02:55 UTC (before i
 run folder existed, and `.current_run` was emptied).
 
 Launch audit of cap 96 (2026-12-04, a read-only workflow of three auditors and a critic; scripts in the session
-scratchpad). `sglang_hicache`'s cap-96 server resolves the same 528 server arguments as at caps 48 and 128 except its
+scratchpad). This was a one-off analysis: its scripts were not kept, so the numbers of this paragraph have no tracked
+command. `sglang_hicache`'s cap-96 server resolves the same 528 server arguments as at caps 48 and 128 except its
 `l3_extra.json` path and the random seed drawn at each boot (inert: the client decodes greedily with `ignore_eos`);
 its boot lines, tier checks and `l3_extra.json` match too. The client's arguments match except the session count and
 the cap. The caps' workloads are nested: cap c replays the first 3c sessions of seed 0's order with the same arrival
@@ -156,7 +165,8 @@ TTFT in seconds over every request answered; the steady third is sessions 48 to 
   time, the shortest run of the point so far. It has the lowest mean, p90 and p99 so far; its median, 3.16 s, is above
   Continuum's 0.39 s. Its first requests waited 2.36 s at the median (at most 40 s) and its later requests 3.18 s
   (p99 32.7 s). No SSD read was refused host room: 1,157 read dispatches, all launched, against 37,017 of 46,393
-  refused (80%) at cap 128 (`HICACHE_EVT srs_dispatch ... launched=`).
+  refused (80%) at cap 128 (`HICACHE_EVT srs_dispatch ... launched=` lines in server.log, counted by
+  `scripts/srs_summary.py --run <run dir>`, `evaluations/README.md` §2.6).
 - `sglang_hicache` (23:03 UTC on 2026-12-03 to 01:29 UTC on 2026-12-04, client 23:06:01, no error line): every session
   finished, after 143.5 min of client time, the longest run of the point. It kept 63.0% of prompt tokens cached, the
   least of the five: 2,642 of its 7,813 returning requests (34%) recomputed most of their prefix, against 65 for
@@ -486,7 +496,9 @@ since 18:26). Its run folder, the four 64K point folders and its runner log were
 ## Next
 
 Why cap 128 differs from campaign 40 (the unified design's timeline in `results/compare_c30_baselines`), from a
-workflow of 2026-12-03 (three investigators and a skeptic, scripts in the session scratchpad):
+workflow of 2026-12-03 (three investigators and a skeptic, scripts in the session scratchpad). This was a one-off
+analysis: its scripts were not kept, so of its numbers only the refused SSD reads can be re-derived, with
+`scripts/srs_summary.py` (`evaluations/README.md` §2.6):
 - The arrival rate (0.65 against 0.1 sessions/s) sets only the onset: all 128 slots were first in use at about 207 s
   here (the 128th session started at 186 s), at about 87 min in campaign 40, hence the wall of starts. At the same 128
   sessions in progress the plateaus are 102.4 s here (1.03 requests/s) and 22.1 s there (2.45/s); TTFT = N/X - (think

@@ -15,12 +15,15 @@ message, so a call's messages are rebuilt: the reply is written back as the JSON
 plan, commands, task_complete), or kept as recorded where it did not parse. Reasoning is not resent (the agent's
 default, and Qwen3's template drops it).
 
-A step's timestamp is when its reply arrived, and result.json lists each call's latency, so wait is the next step's
-timestamp minus its latency minus this step's timestamp: the commands' run time, including the wait the model asked
-for. A trial cut at the time limit has one latency more than steps, the unrecorded last reply's. out is the recorded
-completion tokens. key is the reply's first command: bash_command and the first word of its keystrokes. Dropped, and
-counted: a trial whose files are missing or broken, one that summarized its context (the chat restarts), one whose
-latencies do not match its steps, and one with a negative wait. chat_calls.py turns the calls into the trace.
+Terminus-2 stamps a step once its commands have run and the screen is read, and result.json lists each call's latency,
+so a step's timestamp minus its call's latency minus the previous step's timestamp (the task prompt's for the first) is
+its commands' run time, including the wait the model asked for. That run time is the wait between the step's reply and
+the next call, so it is the next call's wait: the first call waits 0, and the last step's run time, after which the
+session ends, is dropped. A trial cut at the time limit has one latency more than steps, the unrecorded last reply's.
+out is the recorded completion tokens. key is the reply's first command: bash_command and the first word of its
+keystrokes. Dropped, and counted: a trial whose files are missing or broken, one that summarized its context (the chat
+restarts), one whose latencies do not match its steps, and one with a negative run time. chat_calls.py turns the calls
+into the trace.
 """
 from __future__ import annotations
 
@@ -119,11 +122,12 @@ def step_key(step: dict) -> str | None:
     return hint_key(calls[0]["function_name"], command_word(keystrokes) if isinstance(keystrokes, str) else None)
 
 
-def waits_of(steps: list, *, latencies_s: list) -> list | None:
-    """Per agent step the wait before its call (0 for the first), or None when a wait is negative."""
+def waits_of(steps: list, *, start_s: float, latencies_s: list) -> list | None:
+    """Per agent step the wait before its call: 0 for the first, then the previous step's command run time; None when
+    a run time is negative. start_s is the task prompt's timestamp, when the first call was sent."""
     stamps = [_ts(s["timestamp"]) for s in steps]
-    waits = [0.0] + [stamps[i] - latencies_s[i] - stamps[i - 1] for i in range(1, len(steps))]
-    return None if min(waits) < NEGATIVE_WAIT_S else [max(0.0, w) for w in waits]
+    runs = [stamps[i] - latencies_s[i] - (stamps[i - 1] if i else start_s) for i in range(len(steps))]
+    return None if min(runs) < NEGATIVE_WAIT_S else [0.0] + [max(0.0, r) for r in runs[:-1]]
 
 
 def trial_calls(*, trajectory: dict, result: dict, count_tokens, stats: dict) -> tuple:
@@ -140,7 +144,7 @@ def trial_calls(*, trajectory: dict, result: dict, count_tokens, stats: dict) ->
     latencies_s = [x / 1000.0 for x in meta.get("api_request_times_msec") or []]
     if len(latencies_s) not in (len(agent), len(agent) + 1):
         return None, "latency_count"
-    waits = waits_of(agent, latencies_s=latencies_s)
+    waits = waits_of(agent, start_s=_ts(steps[0]["timestamp"]), latencies_s=latencies_s)
     if waits is None:
         return None, "negative_wait"
     recorded = [int((s.get("metrics") or {}).get("prompt_tokens") or 0) for s in agent]

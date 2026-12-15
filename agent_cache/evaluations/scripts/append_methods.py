@@ -7,6 +7,13 @@ three are appended in the point's seeded order (make_cell's shuffle with the poi
 method folders are made on the host. Host, CPU only.
 
     python3 -B evaluations/scripts/append_methods.py --model qwen3_14b --cell 14B_GAIA --cap 32
+
+The defaults do exactly that. --points, --add and --after name other rate points, methods and the point that must end
+with ALL DONE first; the Terminal-Bench rerun of 2026-12-14 appended tokencake and sglang_hicache at 0.125 after the
+0.125 runs of unified, continuum_lmcache and vllm_lmcache (evaluations/rate/README.md):
+
+    python3 -B evaluations/scripts/append_methods.py --model qwen3_14b --cell 14B_TerminalBench --cap 48 \
+        --points r125:461 --add tokencake,sglang_hicache --after r125
 """
 import argparse
 import os
@@ -22,19 +29,22 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--model", required=True)
 ap.add_argument("--cell", required=True)
 ap.add_argument("--cap", type=int, required=True)
+ap.add_argument("--points", default="r125:461,r025:99", help="the rate points to append to, as <tag>:<K>")
+ap.add_argument("--add", default="sglang_hicache,vllm_lmcache,tokencake", help="the methods each point must gain")
+ap.add_argument("--after", default="r025", help="the rate point whose launcher.log must end with ALL DONE first")
 a = ap.parse_args()
 
 if subprocess.run(["pgrep", "-f", "^bash .*[r]un_baselines.sh"], capture_output=True).returncode == 0:
     sys.exit("STOP: a runner is alive; it re-reads queue.txt after each run")
 point = f"n{a.cap}_s0"
-last = os.path.join(AC, "evaluations/rate/r025", a.cell, "points", point, "launcher.log")
+last = os.path.join(AC, "evaluations/rate", a.after, a.cell, "points", point, "launcher.log")
 tail = open(last).read().strip().splitlines()[-1:] if os.path.exists(last) else []
 if not tail or not tail[0].startswith("ALL DONE"):
     sys.exit(f"STOP: {last} does not end with ALL DONE")
 prof = mc.profile(a.model)
-REST = {"sglang_hicache", "vllm_lmcache", "tokencake"}
+REST = set(a.add.split(","))
 plan = []  # both points pass every check before either queue.txt is written
-for tag, k in (("r125", 461), ("r025", 99)):
+for tag, k in ((t, int(n)) for t, n in (x.split(":") for x in a.points.split(","))):
     runs = os.path.join("evaluations/rate", tag, a.cell)
     pd = os.path.join(AC, runs, "points", point)
     q = os.path.join(pd, "queue.txt")
