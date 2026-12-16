@@ -8,7 +8,15 @@ engine copy under test was validated in campaign 46 (2026-12-02, 03:40 to 05:44 
 
 Paths are under `/home/wanhr/sglang/agent_cache/` unless they start with `/`. Numbers are tagged measured (with a
 source), derived (with the inputs) or estimate. The trace numbers come from `evaluations/profiles/*.json`, written by
-`evaluations/scripts/trace_profile.py` on 2026-12-01 (measured).
+`evaluations/scripts/trace_profile.py` on 2026-12-01 (measured); the profiles of traces the repository does not hold
+are planning records, each labelled so in its `note` field. Numbers measured in the campaigns before the evaluation
+(26 to 46: setting A's gains, §4.4; the GPU units' spread, §3.5; TokenCake's 404 replies, §2.1; the engine copy's
+validation in campaign 46, D11) are cited from tracked records (`results/campaign*/DECISIONS.md` and `README.txt`,
+`BASELINES_HANDOFF.md`, `UNIFIED_DESIGN_HANDOFF.md`). The 21 check outputs they cite (`*.out`, 67 KB) are tracked since
+2026-12-14 (`agent_cache/.gitignore`), but not every script that wrote them is in the repository: `compare_arms.py` and the campaign scripts are in
+`frozen/oracle_scripts_staging/`, kept outside it, and `results/campaign30/checks/gpu_unit_vllm.out` cannot be redone
+(`BASELINES_HANDOFF.md`). So a clone can read those numbers but cannot re-derive them all. How a clone reruns and
+re-derives the evaluation itself: `evaluations/REPRODUCE.md` (§5.7).
 
 ## 0. The short version
 
@@ -59,9 +67,9 @@ section, the engine copy under test, the issues to fix and the open decisions ar
 
 ### 2.1 Settle the open issues
 
-**Status:** each row settled, done or assigned by 2026-12-02 (its last column says which); the launcher copy (§5.7),
-one GPU unit per cell on a multi-GPU host (§3.5) waits for §5.1; our switches under one launcher are done
-(`SWITCHES=`, `baselines/FROZEN.md` §4)
+**Status:** each row settled, done or assigned by 2026-12-02 (its last column says which); the launcher row (§5.7)
+closed 2026-12-14 with no copy needed; one GPU unit per cell on a multi-GPU host (§3.5) waits for §5.1; our switches
+under one launcher are done (`SWITCHES=`, `baselines/FROZEN.md` §4)
 **Goal:** fix, or accept and document, every known issue that would change the matrix's numbers.
 **Runs on:** planning, then the steps of §5
 **Touches:** none (decisions)
@@ -74,7 +82,7 @@ one GPU unit per cell on a multi-GPU host (§3.5) waits for §5.1; our switches 
 | The SSD cleaner's scan runs in the scheduler's process | `UNIFIED_DESIGN_HANDOFF.md` §6 | Decode steps are 17 to 39 % longer during an 11 s scan (measured there). | **Settled 2026-12-01: left as is.** The cleaner is upstream SGLang (#28258), run by both systems: by SGLang + HiCache on its frozen copy `frozen/engine_fa3fix_20261122` (`baselines/frozen_queue.txt:5`), and by ours on `frozen/engine_main1f68_20261201` (D11), where `SGLANG_HICACHE_NIXL_SKIP_STORED_WRITES`, on in ours only, adds a re-check of a page group's file times before deleting (`UNIFIED_DESIGN_HANDOFF.md` §4). The paper states this difference. It runs only above 90 % SSD use. Changing it would be an engine improvement outside the design, against the rule of the freeze. Each pass logs `NIXL L3 cleanup: deleted ... in X s`, so the analysis reports passes and their durations per run (18 passes of 0.6 s mean on a 48 GB-host run, measured; the 11 s pass was on a fuller SSD). Its one traceback on record is a shutdown race (`cannot schedule new futures after shutdown`), benign. |
 | Which engine copy is "ours" (D11: freeze `main`, decided 2026-12-01; **validated 2026-12-02**, `results/campaign46/`) | `UNIFIED_DESIGN_HANDOFF.md` §4 | `engine_unified_20261126` is what campaign 40 ran. `main` (`1f68567e93`) adds a tie fix and the cleaner's re-check. | Done: frozen as `frozen/engine_main1f68_20261201`. Setting A paired with campaign 40's `unified_load`: the same mechanisms in every window and +1 ms before saturation; +0.70 s [+0.59, +0.81] saturated, which this GPU unit's 1.6 % lower throughput explains (Little's law: +0.85 s; measured, `results/campaign46/README.txt`). Pair new arms on GPU-dfe98332 with baselines run on it. |
 | TokenCake answers 1.4 % of its stall notifications with 404 | `results/campaign30/DECISIONS.md` (235 of 16,577) | A reviewer can call TokenCake mis-driven. | **Explained 2026-12-01, no fault.** TokenCake expires a stalled lifecycle at max(60 s, 4 x its predicted stall) and deletes it 60 s later (`baselines/tokencake/src/TokenCake/vllm/tokencake/lifecycle.py:24-25, 182-196, 259-274`); a later `stall_finished` gets 404. In the rerun, 268 returning requests followed waits over 120 s, against 235 404s and 176 late finishes (measured): long human waits outlive TokenCake's own expiry. |
-| The launcher and `compare_arms.py` exist only in `frozen/` | `UNIFIED_DESIGN_HANDOFF.md` §3 | The paper's artifact cannot rebuild the tables from git. | Copy into `scripts/` (§5.7). |
+| The launcher and `compare_arms.py` exist only in `frozen/` | `UNIFIED_DESIGN_HANDOFF.md` §3 | The paper's artifact cannot rebuild the tables from git. | **Done 2026-12-14, no copy needed:** the evaluation's launcher is the tracked `baselines/common/run_baselines.sh`, and its tables and figures read the runs through the tracked `evaluations/scripts/` and `scripts/c30_records.py`, which stands in for `compare_arms.py` and `adapt_runs.py` (its docstring); no evaluation script reads `frozen/oracle_scripts_staging/`. The earlier campaigns' checks still need it (this file's opening paragraph). A clone's route: `evaluations/REPRODUCE.md` (§5.7). |
 | `run_baselines.sh` cannot set our engine's switches | `baselines/common/run_baselines.sh` passed a fixed list of variables to an SGLang server | Ours (16 switches, `results/campaign46/settings.env`) could not run beside the baselines under one launcher. | **Done 2026-12-02:** an sglang line may name `SWITCHES=<env file>` (ours: `evaluations/systems/unified.env`); `settings.env` never reaches an SGLang server, so the HiCache baseline keeps the stock policy (`baselines/FROZEN.md` §4). |
 | The client's arrival mode sends each session once | `scripts/replay_programs.py:169-170, 626-638` | At a high arrival rate the session pool runs out (942 SWE-bench sessions by minute 16 at 1 a second). | **Settled 2026-12-01 (D1):** a run replays only K = 3N sessions, at most 384, against 942 SWE-bench and 767 LMCache sessions, so arrival mode never runs out (§3.1, §6); no client change. The exception is §4.9's AgentX pool of 83 at N = 48. |
 | A host restart moves this box to another GPU unit | five units across campaigns 30 to 40 (`BASELINES_HANDOFF.md` §1) | Units differ by up to 16 % in mean cold prefill (measured there), so a curve could mix units. | One unit per cell, the UUID logged per run (§3.5). |
@@ -201,6 +209,11 @@ They group into three benchmarks with different behaviour. Below, sessions whose
 | TraceLab | another collection (claude-code, codex) | 3,679 | 11.0 | 32,002 | 3,540 | 419 | 10 % | human 34 s, tool 0.14 s | 336 s |
 | AgentX | multi-agent programs | 8 (83 within 128K) | 37.8 at 128K | 66,227 at 128K | 3,743 | 748 | none: subagents in 98 % of sessions | spawn 3.3 s | 2,414 s |
 
+Only the SWE-bench row became a column; the other rows are planning records. From a clone, the SWE-bench row rebuilds
+from the tracked cut (`data/eval/freeinference_swebench.programs.jsonl.gz`, profiled by `trace_profile.py`), and the
+other FreeInference rows only after the 16-week trace is rebuilt from the public release (`evaluations/README.md`
+§2.3). TraceLab's and AgentX's traces are not in the repository.
+
 What each tests:
 - **SWE-bench agents.** These are automated: tool waits under a second and no human, so a session's KV is reused
   within seconds. The GPU tier, Retain and the load hold decide. This is also Continuum's own benchmark
@@ -261,7 +274,7 @@ the source of its recorded runs stand beside it. The sessions within 128K, every
   40,127 tokens on average (derived: prompt plus output, weighted by time over each session's span), 1.5 times
   SWE-bench's mean prompt, and a request brings 3.3 times SWE-bench's new tokens. Prefill and host memory weigh more.
   Like for like, 1.35 times SWE-bench: by the same rule a SWE-bench session holds 29,805 tokens, not its mean prompt
-  of 26,536 (derived on the traces 2026-12-09, `/home/wanhr/agent_cache_dev/gaia_tb_knee/trace_check/result.json`).
+  of 26,536 (derived on the traces 2026-12-09, `evaluations/planning/gaia_tb_knee/trace_check/result.json`).
 - **Terminal-Bench 2.0.** Shell tasks in a container: builds, installs, servers. Its tool waits average 10.4 s; 26%
   exceed 10 s and 8% a minute (measured, the trace's `.stats.json`), and a session spends 66% of its span waiting
   (derived). It is the one column where a prefix cache sits idle long enough to leave the GPU and be read back
@@ -269,7 +282,7 @@ the source of its recorded runs stand beside it. The sessions within 128K, every
   the same rule. The 66% is at the trace's own pace (the converter's duration model, 0.742 s + 8.5 ms an output token
   + 77 us a new token, as on GAIA); replayed on the H200 at 25 to 37 ms a token, a session waits about 35 to 40% of its
   cycle below the knee (derived over the whole trace with a 0.5 s TTFT: 34 to 42%; 24 to 40% on seed 0's first 72 to
-  288 sessions; `/home/wanhr/agent_cache_dev/gaia_tb_knee/trace_check/result.json`).
+  288 sessions; `evaluations/planning/gaia_tb_knee/trace_check/result.json`).
 - **What the change costs.** No column is human-paced: §3.4's ranks 1 and 2 have no column, so the evidence for
   Fetch rests on Terminal-Bench's tool waits. LMCache's own benchmark set is no longer a column.
 - **Limits of the two traces.**
@@ -431,12 +444,20 @@ Ranked by expected gain over the best baseline. The reasoning is from §3.2 and 
 (`UNIFIED_DESIGN_HANDOFF.md` §2).
 
 Measured knees on the current model and the mix (`evaluations/scripts/knees_c30.py`, output in
-`evaluations/profiles/knees_c30.out`, from the client records of campaigns 30, 34 and 40). The minute in which each
-system's mean TTFT first passed 1 s, and the users in session then (69 sessions is a working set of 1.1 times host memory,
-derived):
+`evaluations/profiles/knees_c30.out`, from the client records of campaigns 30, 34 and 40; the output is git-ignored,
+and the block below rewrites it). The minute in which each system's mean TTFT first passed 1 s, and the users in
+session then (69 sessions is a working set of 1.1 times host memory, derived):
 - ours (both designs), SGLang + HiCache and vLLM + LMCache: minute 25, about 69 users;
 - Continuum + LMCache and TokenCake: minute 15, about 75;
 - the GPU-only systems: minute 10, 48 to 57.
+
+```bash
+# host: rewrite knees_c30.out from the tracked client records (CPU only, under a second)
+cd /home/wanhr/sglang/agent_cache && python3 -B evaluations/scripts/knees_c30.py > evaluations/profiles/knees_c30.out
+```
+-> prints nothing. Pass: the file's `unified_load` row reads `min  25, live  68.8` first; the whole file matched the one
+these lines cite byte for byte (checked 2026-12-14). The script reads the records under
+`/home/wanhr/sglang/agent_cache/results` (`knees_c30.py:13`), so it runs only in a clone at that path.
 
 The tiered systems thus cross 1 s at about the same load, and separate afterwards by how fast they degrade (the slope
 g in §4.8). Over the whole run the four rules averaged 11 s with about 109 users in session from minute 30, vLLM +
@@ -761,7 +782,8 @@ pilot. The 70B's knee runs are P1, after §5.8 (the RTX box arrives later)
 dense models' knees (D9), measure the spread between seeds, and test neighbours on a multi-GPU host.
 **Runs on:** one H200 a run (Qwen3-30B-A3B, Qwen3-14B), the launcher of §5.1; four RTX PRO 6000 a run for the 70B's
 knees (D5, after §5.8); the neighbour test on an 8-GPU host
-**Touches:** new campaign folders `results/eval_pilot_*`
+**Touches:** new campaign folders `results/eval_pilot_*` in the original plan, which never ran under that name; the
+pilot that ran is in `evaluations/headline/14B_FreeInference/` (Status)
 **Takes:** 18 runs, about 45 GPU-hours (estimate: 14 x 1.5 h = 21 on H200 at P0; 4 x 4 GPUs x 1.5 h = 24 on the RTX
 box at P1)
 
@@ -801,7 +823,8 @@ system cannot finish its work). Both change the budget of §3.8.
 **Goal:** show how the gap forms, over time, at one point: requests completed, TTFT by minute, queue length, the tier
 of each hit, SSD traffic.
 **Runs on:** host, no GPU (from the headline's runs)
-**Touches:** `evaluations/figures/`
+**Touches:** the cell's figures folder: `evaluations/headline/<cell>/figures/`, or `evaluations/rate/figures/<cell>/`
+for a rate sweep (§7)
 **Takes:** minutes
 
 Point: Qwen3-30B-A3B, GitHub Copilot 2026 (the human-paced column), 96 sessions, seed 0 (or the pilot's most telling
@@ -931,7 +954,8 @@ the paper.
 **Status:** not started; P1; no extra runs
 **Goal:** check mean TTFT = (N - B) g - Z' on the sweep, and show that the design's gain is a smaller g (C2).
 **Runs on:** host, no GPU (from the headline's runs and the 1 Hz GPU sampler, §5.5)
-**Touches:** `evaluations/figures/`
+**Touches:** the cell's figures folder: `evaluations/headline/<cell>/figures/`, or `evaluations/rate/figures/<cell>/`
+for a rate sweep (§7)
 **Takes:** hours of analysis
 
 Per system and cell, fit a line to mean TTFT against N above the knee, and measure g as GPU-busy seconds per request
@@ -1025,7 +1049,8 @@ Look at the engines' speed (`baselines/README.md`, cold prefill) before claiming
 **Status:** absorbed into the headline (§3.1) on 2026-12-01; no extra runs
 **Goal:** report session completion time, the agent papers' headline metric (§3.9), on identical work.
 **Runs on:** host, no GPU (from the headline's runs)
-**Touches:** `evaluations/figures/`
+**Touches:** the cell's figures folder: `evaluations/headline/<cell>/figures/`, or `evaluations/rate/figures/<cell>/`
+for a rate sweep (§7)
 **Takes:** none beyond the analysis
 
 Every headline run finishes all its sessions, so the steady sessions' completion times pair across the five systems.
@@ -1615,9 +1640,9 @@ two 40-min test runs.
 The SWE-bench sweeps, for comparison: cap 48 at 1.85 times the 14B's knee of 26, cap 64 at 1.77 times the 30B's
 36.1. Tokens in service here are the cap times what a session holds over the whole trace at a nominal replay pace (30
 ms an output token, 0.5 s TTFT): 30.9K on SWE-bench, 41.2K on GAIA, 26.2K on Terminal-Bench (derived,
-`/home/wanhr/agent_cache_dev/gaia_tb_knee/mine/trace_inputs.json`); on it the SWE-bench caps hold 1.48M (94% of the
+`evaluations/planning/gaia_tb_knee/mine/trace_inputs.json`); on it the SWE-bench caps hold 1.48M (94% of the
 14B's 1.57M of GPU pool plus host tier) and 1.97M (86% of the 30B's 2.30M). Simulated in the sweeps' own window at
-0.125 (`/home/wanhr/agent_cache_dev/gaia_tb_knee/simulation/`), the SWE-bench sweeps held less, 1.31M (84%) and 1.70M
+0.125 (`evaluations/planning/gaia_tb_knee/simulation/`), the SWE-bench sweeps held less, 1.31M (84%) and 1.70M
 (74%): a session there holds about its mean prompt. On that measure the Terminal-Bench caps hold about as much as the
 SWE-bench sweeps did (pages shared between sessions counted once: 14B 1.24M against 1.29M, 30B 1.70M against 1.67M),
 and the GAIA caps of the knee rule (32 and 40) 77 to 84% of it, so stage 1's refused reads decide the Terminal-Bench
@@ -1685,7 +1710,7 @@ cap 32 is 27% under 1.39) and its knees about a quarter lower (14 to 34%). Termi
   prompts 11 to 23% longer and think 7 to 30% shorter in the first 72 to 288; GAIA: 2 to 9% longer prompts), which
   puts Terminal-Bench's simulated seed-0 knees at or near the lowest of seeds 0 to 7 (14B 27.6 against a median of
   33.4; 30B 38.2 against 40.1), but not GAIA's (14B 13.8, the median; 30B 23.2 against 21.9) (derived:
-  `/home/wanhr/agent_cache_dev/gaia_tb_knee/mine/trace_inputs.json`, `simulation/result.json` there).
+  `evaluations/planning/gaia_tb_knee/mine/trace_inputs.json`, `simulation/result.json` there).
 
 **Expected result (simulated, `unified` alone, at the caps):** requests answered a second and mean TTFT over the window.
 
@@ -1740,8 +1765,9 @@ Terminal-Bench download failed on the box (HTTP 429, below); the folder-by-folde
 **Runs on:** host shell as `wanhr`, in `/home/wanhr/sglang/agent_cache`; CPU only
 **Touches:** new `data/raw/openhands_index_gaia/` (four archives, 956 MB) and `data/raw/terminal_bench_2/` (2,667
 files, 188 MB); new `data/eval/openhands_gaia.programs.jsonl.gz`, `data/eval/terminal_bench.programs.jsonl.gz`,
-their `.stats.json` and two logs; `/home/wanhr/agent_cache_dev/venv_lmc` (new, only when missing: the converters'
-venv, from the network). Nothing existing changes: the converters refuse to overwrite a trace.
+their `.stats.json` and two logs; `/home/wanhr/agent_cache_dev/venv_lmc` (the converters' venv: made when missing,
+then set to `evaluations/env/converters.lock`). Nothing else existing changes: the converters refuse to overwrite a
+trace.
 **Takes:** minutes to download; 4.4 min and 2.6 min to convert (measured on the laptop, one core each); GPU idle
 
 `scripts/convert_openhands_index.py` and `scripts/convert_terminal_bench.py` rebuild each call's messages from the
@@ -1751,22 +1777,26 @@ state the rules. `--dur-model` passes the LMCache column's fitted durations (`ev
 no other trace is read.
 
 ```bash
-# host: the converters' Python (transformers and jinja2: the venv of evaluations/columns/lmcache.md §6.1) and their tests
+# host: the converters' venv, made when missing, then set to exactly evaluations/env/converters.lock (network, or
+# uv's cache; seconds to a minute)
+V=/home/wanhr/agent_cache_dev/venv_lmc
+[ -x $V/bin/python ] || uv venv --python 3.12 $V
+uv pip sync -p $V/bin/python /home/wanhr/sglang/agent_cache/evaluations/env/converters.lock
+```
+-> uv lists what it installed or removed (`Audited 20 packages` when the venv already matches) and warns that
+`transformers==4.57.0` is yanked; it works. Pass: no `error:` line. The lock holds the 20 packages of the venv that
+built both traces on 2026-12-08 (uv 0.12.17, CPython 3.12.14; a scratch venv from it installed the same set offline,
+checked 2026-12-14). A transformers 5.19.0 venv built the same Terminal-Bench trace (`trees_sha256`
+`1d76089056afa514`, checked 2026-12-08); GAIA was not built with it.
+
+```bash
+# host: the converters' tests in that venv
 cd /home/wanhr/sglang/agent_cache/scripts && PY=/home/wanhr/agent_cache_dev/venv_lmc/bin/python
 echo "transformers: $($PY -c 'import transformers; print(transformers.__version__)')"
 $PY -B -m unittest test_convert_openhands_index test_convert_terminal_bench 2>&1 | tail -3
 ```
--> prints the transformers version, then `Ran 30 tests in ...` and `OK`. Pass: `OK`. `No such file` for `$PY`:
-make the venv first. On the box (2026-12-08) it was made with the laptop's transformers, from the network:
-
-```bash
-# host: the converters' venv with the laptop's transformers 4.57.0 (network; about a minute)
-uv venv --python 3.12 /home/wanhr/agent_cache_dev/venv_lmc && \
-  uv pip install -p /home/wanhr/agent_cache_dev/venv_lmc/bin/python "transformers==4.57.0" jinja2 huggingface_hub numpy
-```
--> `+ transformers==4.57.0` among the installed packages (uv warns that 4.57.0 is yanked; it works). A transformers
-5.19.0 venv built the same Terminal-Bench trace (`trees_sha256` `1d76089056afa514`, checked 2026-12-08); GAIA was
-not built with it.
+-> after transformers' note that it found no PyTorch, `transformers: 4.57.0`, then `Ran <n> tests in ...` (30 on
+2026-12-08) and `OK`. Pass: `transformers: 4.57.0` and `OK`.
 
 ```bash
 # host: GAIA: the run archives of four models into a new folder (956 MB), then their checksums
@@ -1784,7 +1814,8 @@ b248ac85bb3460d2afe6f326b7cf69f7df76a6ebc23db6a6f169af6b44b66c5a  data/raw/openh
 EOF
 ```
 -> four lines ending `: OK`. Pass: all four. The links are each model's GAIA `full_archive` in
-`github.com/OpenHands/openhands-index-results` (`results/<model>/scores.json`).
+`github.com/OpenHands/openhands-index-results` (`results/<model>/scores.json`); the commit of that repository read on
+2026-12-08 was not recorded, so the checksums above are the pin. The archives state no licence (§3.2).
 
 ```bash
 # host: convert GAIA (about 4.5 min; writes the trace, its stats and a log; stops if the trace exists)
@@ -1801,14 +1832,15 @@ echo "gaia converter exit: $?"
 and leaves only that part file. The archives' order and labels are part of the trace: keep both.
 
 ```bash
-# host: Terminal-Bench 2.0: each trial's step log and result of three Terminus-2 runs (2,667 files, 188 MB)
+# host: Terminal-Bench 2.0: each trial's step log and result of three Terminus-2 runs (2,667 files, 188 MB), at the
+# dataset commit the evaluated trace was built from
 cd /home/wanhr/sglang/agent_cache && PY=/home/wanhr/agent_cache_dev/venv_lmc/bin/python
 $PY - <<'EOF'
 from huggingface_hub import snapshot_download
 runs = ("Terminus2__Minimax-m2.5", "Terminus2__Kimi-k2.5", "Terminus2__DeepSeek-V3.2")
 files = ("agent/trajectory.json", "result.json")
 snapshot_download("harborframework/terminal-bench-2-leaderboard", repo_type="dataset",
-                  local_dir="data/raw/terminal_bench_2",
+                  revision="572b2614be2c0cb2527e14f5b1e4026f1072e6c1", local_dir="data/raw/terminal_bench_2",
                   allow_patterns=[f"submissions/terminal-bench/2.0/{r}/*/*/{f}" for r in runs for f in files])
 EOF
 S=data/raw/terminal_bench_2/submissions/terminal-bench/2.0
@@ -1828,6 +1860,7 @@ from huggingface_hub import HfApi, hf_hub_download
 from huggingface_hub.errors import LocalEntryNotFoundError
 from huggingface_hub.utils import HfHubHTTPError, filter_repo_objects
 REPO, TYPE, LOCAL = "harborframework/terminal-bench-2-leaderboard", "dataset", "data/raw/terminal_bench_2"
+REV = "572b2614be2c0cb2527e14f5b1e4026f1072e6c1"   # the dataset commit the evaluated trace was built from
 runs = ("Terminus2__Minimax-m2.5", "Terminus2__Kimi-k2.5", "Terminus2__DeepSeek-V3.2")
 allow = [f"submissions/terminal-bench/2.0/{r}/*/*/{f}" for r in runs for f in ("agent/trajectory.json", "result.json")]
 def retry(fn, what):
@@ -1844,19 +1877,29 @@ def retry(fn, what):
 api, paths = HfApi(), []
 for r in runs:
     d = f"submissions/terminal-bench/2.0/{r}"
-    listed = retry(lambda: [e.path for e in api.list_repo_tree(REPO, repo_type=TYPE, path_in_repo=d, recursive=True)
-                            if hasattr(e, "size")], f"list {r}")
+    listed = retry(lambda: [e.path for e in api.list_repo_tree(REPO, repo_type=TYPE, path_in_repo=d, recursive=True,
+                                                               revision=REV) if hasattr(e, "size")], f"list {r}")
     paths += list(filter_repo_objects(listed, allow_patterns=allow))
 todo = [p for p in paths if not os.path.exists(os.path.join(LOCAL, p))]
 print(f"to download: {len(todo)} of {len(paths)}", flush=True)
 with cf.ThreadPoolExecutor(2) as ex:
-    list(ex.map(lambda p: retry(lambda: hf_hub_download(REPO, p, repo_type=TYPE, local_dir=LOCAL), p), todo))
+    list(ex.map(lambda p: retry(lambda: hf_hub_download(REPO, p, repo_type=TYPE, revision=REV, local_dir=LOCAL), p),
+                todo))
 EOF
 S=data/raw/terminal_bench_2/submissions/terminal-bench/2.0
 echo "step logs: $(find $S -name trajectory.json | wc -l); results: $(find $S -name result.json | wc -l)"
 ```
 -> `to download: 2667 of 2667` (fewer when resumed), retry lines while the rate limit holds, then the same counts as
 above. Pass: `step logs: 1332; results: 1335`.
+
+```bash
+# host: the dataset commit each downloaded file came from, as Hugging Face's download metadata records it (seconds)
+cd /home/wanhr/sglang/agent_cache && find data/raw/terminal_bench_2/.cache/huggingface/download -name '*.metadata' \
+  -exec head -qn1 {} + | sort | uniq -c
+```
+-> one line, `2667 572b2614be2c0cb2527e14f5b1e4026f1072e6c1` (measured 2026-12-14 on the download of 2026-12-08, which
+named no revision: it was the dataset's `main` then). Pass: that line alone. Another commit or count: files from
+another revision are mixed in; move `data/raw/terminal_bench_2/` aside and download again.
 
 ```bash
 # host: convert Terminal-Bench (about 3 min; writes the trace, its stats and a log; stops if the trace exists)
@@ -1872,17 +1915,38 @@ echo "terminal-bench converter exit: $?"
 -> `terminal-bench converter exit: 0`; watch and stop it as GAIA's.
 
 ```bash
-# host: both traces against the laptop's build: sessions kept, requests, the tree lines' hash, the two self-checks
+# host: both traces against the laptop's build: sessions kept, requests, the tree lines' hash, the two self-checks;
+# then the digest of the files each Terminal-Bench run was converted from
 cd /home/wanhr/sglang/agent_cache && for t in openhands_gaia terminal_bench; do
   python3 -c "import json, sys; s = json.load(open(sys.argv[1])); c = s['converted']; print(sys.argv[2] + ': kept', s['kept'], '| requests', c['requests'], '| trees_sha256', s['trees_sha256'][:16], '| token mismatches', s['tokenize']['mismatches'], '| unchained ids', c['unchained_ids'])" data/eval/$t.programs.jsonl.gz.stats.json $t
 done
+python3 -c "import json; s = json.load(open('data/eval/terminal_bench.programs.jsonl.gz.stats.json')); print('\n'.join('terminal_bench run ' + k + ': files_sha256 ' + r['files_sha256'] for k, r in s['runs'].items()))"
 ```
--> two lines. Pass, exactly:
+-> five lines. Pass, exactly:
 `openhands_gaia: kept 1237 | requests 26525 | trees_sha256 b04580a9d5096c1d | token mismatches 0 | unchained ids 0`
 `terminal_bench: kept 1310 | requests 36695 | trees_sha256 1d76089056afa514 | token mismatches 0 | unchained ids 0`
+`terminal_bench run MiniMax-M2.5: files_sha256 ad8ddcd910122a4256018dec938e9bfec1f7e0670570750a91d5ebbfb1131b28`
+`terminal_bench run Kimi-K2.5: files_sha256 e5ad7d5a83dcdc5bba70f0bb38046358d3ec73aa6629facbc2749886bf59cf58`
+`terminal_bench run DeepSeek-V3.2: files_sha256 8b80c387949bdbb2b70328765bc64c87b2db55e830a24b74e3fecfd465fc791b`
 
-The quicker way is to copy the laptop's two traces and their `.stats.json` (`agent_cache/data/converted/` there, 14 MB)
-into `data/eval/` instead of the five blocks above, and to check what arrived:
+**The two traces as built** on the box on 2026-12-08, which every point of §4.16 pinned by its file sha256
+(`inputs.sha256`, line 1). The Terminal-Bench one, v1, played each command's run time one request early; its 50 runs
+are archived in `results/eval_tb_v1_20261214/`, and the Terminal-Bench points now pin
+`data/eval/terminal_bench_v2.programs.jsonl.gz`, rebuilt on 2026-12-14 by the fixed converter with the conversion
+block above and only the output name changed (out_sha256 `faadb62a0edd2739...`, trees_sha256 `9ed5200aea632a36...`;
+`evaluations/rate/README.md`, "The Terminal-Bench trace fix and rerun"). Both converters and `scripts/chat_calls.py` were those of commit `9938bd5b18` (2026-12-08
+21:59 UTC, the last commit of each before either build), so rebuilding these two files needs the converters as of
+that commit.
+
+| Trace | Built (UTC, gzip header to file) | File sha256 (the stats' `out_sha256`) | `trees_sha256` |
+|---|---|---|---|
+| `data/eval/openhands_gaia.programs.jsonl.gz` | 2026-12-08 22:12:57 to 22:20:26 | `134819021abe231b8759183deae47d55338d2fcfc3eacab2e3f72573c585ad69` | `b04580a9d5096c1d700267ee4a7e1d6e3f3e3f09ceb5d40f7776fb120ad953b7` |
+| `data/eval/terminal_bench.programs.jsonl.gz` | 2026-12-08 23:28:40 to 23:32:59 | `4d112d0a8aab9150b8f67e62ffea0deec7b5037b4f389507a1ddb7050a404cba` | `1d76089056afa514879ebe036af417c727744891ecbded50db0e6f5b56f57865` |
+
+A clone of the repository holds both files and their `.stats.json` (tracked in place, `evaluations/REPRODUCE.md`), so
+it needs none of the blocks above to rerun a point. On the box, the quicker way was to copy the laptop's two traces and
+their `.stats.json` (`agent_cache/data/converted/` there, 14 MB) into `data/eval/` instead of downloading and
+converting. Either way, check what arrived:
 
 ```bash
 # host: the tree hashes of two copied traces (CPU only, seconds; needs no transformers)
@@ -1900,12 +1964,14 @@ laptop: transformers 4.57.0, the tokenizer's `tokenizer.json` sha256 `aeb13307..
 and `terminal_bench.json` (§3.2).
 **If it differs:**
 - A `trees_sha256` differs: compare the stats' `archives.<label>.sha256` or `runs.<label>.files_sha256` with the
-  laptop's stats first (a download differs), then the header's `chat_template_sha256` (the box's transformers 5
-  renders the template differently). A trace that differs is another trace: say so in §3.2 before using it.
+  values above (the GAIA download block's checksums, the check block's three digests) first (a download differs),
+  then the header's `chat_template_sha256` (the box's transformers 5 renders the template differently), then the
+  converters' commit. A trace that differs is another trace: say so in §3.2 before using it.
 - `step logs: 0`: the download took only the results. Give both file names in one `allow_patterns` list, as above.
 - `STOP: ... exists`: a trace is pinned once written; convert to another name and compare the hashes.
 **Expected lessons:** the file hash of a rebuilt trace differs between machines, since its header names the
-tokenizer's folder and the date; the tree lines decide whether it is the same trace.
+tokenizer's folder and the date; the tree lines decide whether it is the same trace. The runs pin the file hash, so
+only the files as built reproduce a point's pins; hence they are tracked.
 
 #### 4.16.2 The two columns in the launcher and in the figure titles
 
@@ -1945,7 +2011,8 @@ cells (§4.16). The knee pilot below, the first plan, did not run; it stays for 
 **Runs on:** host, CPU only (the calculation); the H200 for the test runs
 **Touches:** the working folder `/home/wanhr/agent_cache_dev/gaia_tb_knee/` (outside the repository: the cost-model
 fits `cal14b/` and `cal30b/`, the closed form `analytic/`, the simulator `simulation/sim.py`, the trace checks
-`trace_check/`); `results/eval_knee_14B_GAIA/` (two test runs, README there)
+`trace_check/`; the evidence copied to `evaluations/planning/gaia_tb_knee/` on 2026-12-14);
+`results/eval_knee_14B_GAIA/` (two test runs, README there)
 **Takes:** about 2 h of CPU for the calculation, 1.5 GPU-hours for the two test runs
 
 **How the knees were found.** Three steps, each checked against the SWE-bench measurements before use.
@@ -1971,7 +2038,7 @@ fits `cal14b/` and `cal30b/`, the closed form `analytic/`, the simulator `simula
    The simulation's predictions, recorded at 00:35:53 UTC (28 minutes into the cap-16 run, before any of its records
    were read; before the cap-32 run launched at 00:48), had 0.922 and 1.39 s, then 0.990 and 14.8 s.
 
-**The result** (the cells' knee inputs and runs: `/home/wanhr/agent_cache_dev/gaia_tb_knee/`; capacity is the
+**The result** (the cells' knee inputs and runs: `evaluations/planning/gaia_tb_knee/`; capacity is the
 ceiling over the requests a session):
 
 | `<cell>` | Ceiling, requests a second | Knee N* (closed form; simulation) | 1.85 or 1.77 x N* | Capacity, sessions a second | Cap by the rule (used) |
@@ -2155,7 +2222,8 @@ such points, moved to `results/eval_r125_check/14B_TerminalBench/` and `30B_Term
 **Status:** the four 0.125 pairs: `14B_GAIA` (cap 48) done 06:12 UTC, the other three in
 `/home/wanhr/agent_cache_dev/gaia_tb_knee/chain_r125_pairs.sh` from 06:12 UTC; then
 `/home/wanhr/agent_cache_dev/gaia_tb_knee/chain_rest_all.sh` runs each cell's 0.025 pair, the append and the rest,
-in the order of §4.16. All on `GPU-2eb1bb10-d60c-8de3-8829-efc16d740cba` so far; record in `evaluations/rate/README.md`.
+in the order of §4.16 (both chains, as run, copied to `evaluations/rate/launchers/`). All on
+`GPU-2eb1bb10-d60c-8de3-8829-efc16d740cba` so far; record in `evaluations/rate/README.md`.
 `14B_GAIA`'s first chain (cap 32, 01:54 UTC) was stopped after its 0.125 half when the author tried cap 48
 **Goal:** the two ends before the other runs: does `unified` keep its throughput with all slots in use for most of an
 hour, how far behind is `continuum_lmcache` there, and do the two tie at the low end; then the other three methods at
@@ -2172,6 +2240,10 @@ manifest.txt, inputs.sha256, driver logs); three new method folders and the run 
 The author's order (2026-12-09): the pair first, as the SWE-bench pilot ran, and the author looks at those four runs;
 the same chain then goes on to the other three methods at both ends and to stage 2. Run §4.15.2's first block before
 launching: no other runner, an idle GPU; write the GPU id into `evaluations/rate/README.md`.
+
+The block below is the history of how the cells were launched (the chains as run are in `evaluations/rate/launchers/`).
+A reproduction needs no chain: it writes its points and runs `baselines/common/run_baselines.sh` on them
+(`evaluations/REPRODUCE.md`).
 
 ```bash
 # host: the chain, as a script file outside the repository (its command line must not name run_baselines.sh: the
@@ -2191,8 +2263,8 @@ setsid nohup bash /home/wanhr/agent_cache_dev/gaia_tb_knee/chain_$CELL.sh >> $AC
 ```
 -> prints nothing. Within a minute `r125`'s `launcher.log` holds `unified LAUNCH`; `runner_<cell>.log` gets the
 chain's lines (`the pair launched`, later the append's two `appended ...` lines). `14B_GAIA`'s chain, as run, is
-`/home/wanhr/agent_cache_dev/gaia_tb_knee/chain_14b_gaia.sh` (the same steps; its append script is the one copied to
-`evaluations/scripts/append_methods.py`).
+`/home/wanhr/agent_cache_dev/gaia_tb_knee/chain_14b_gaia.sh`, copied to `evaluations/rate/launchers/` (the same
+steps; its append script is the one copied to `evaluations/scripts/append_methods.py`).
 
 ```bash
 # host: progress: each launched point's LAUNCH and DONE (or STOP) lines, and the running client's last minute
@@ -2407,7 +2479,7 @@ the lengths prefix rule, one system for the hint tables (`evaluations/columns/co
 traces of columns 2 and 3 since 2026-12-08 (GAIA, Terminal-Bench 2.0; D4) are built by §4.16.1
 **Goal:** one pinned trace file per benchmark.
 **Runs on:** host
-**Touches:** `data/converted/freeinference_swebench.programs.jsonl.gz`, a GitHub Copilot 2026 and an LMCache agentic
+**Touches:** `data/eval/freeinference_swebench.programs.jsonl.gz`, a GitHub Copilot 2026 and an LMCache agentic
 `.programs.jsonl.gz` (new), and their converters under `scripts/` (a new Copilot converter; `convert_lmcache.py`
 extended)
 **Takes:** about 10 min for the SWE-bench subset; half a day to a day for each converter (estimate: the Copilot one is
@@ -2482,16 +2554,22 @@ Per run, at 1 Hz:
 
 ### 5.7 Reproducibility
 
-**Status:** not started; P0
+**Status:** written 2026-12-14, after a read-only audit of what a clone lacked: `evaluations/REPRODUCE.md` is the
+route. Nothing is copied from `frozen/oracle_scripts_staging/`: no evaluation script reads it (§2.1)
 **Goal:** a clone of the repository can rerun and re-analyse the paper's evaluation.
 **Runs on:** host
-**Touches:** `scripts/` (copies from `frozen/oracle_scripts_staging/`), `evaluations/FROZEN_EVAL.md` (new: the engine
-copy, its switches, the five lines, the models, the traces with sha256)
-**Takes:** half a day (estimate)
+**Touches:** `evaluations/REPRODUCE.md` (new: what a clone needs beyond git, and the steps from a clone to the points'
+runs and to their tables and figures); the three evaluated traces and their `.stats.json`, tracked in place under
+`data/eval/` (§4.16.1, `evaluations/README.md` §2.3)
+**Takes:** about a day (estimate)
 
-**Expected result:** a fresh clone, given the traces and the models, runs one point and reproduces its record.
-**If it differs:** none.
-**Expected lessons:** the artifact review needs this; doing it before the matrix pins what the matrix ran.
+**Expected result:** a fresh clone, given the models, rebuilds the environments, checks each input against the pins of
+the point it reruns, and re-derives the tables and figures from the tracked records (`evaluations/REPRODUCE.md`).
+**If it differs:** a pin fails on a trace rebuilt from its source: the file hash depends on the build's date and
+machine, so compare `trees_sha256` (§4.16.1) and use the tracked file.
+**Expected lessons:** written before the matrix, this step would have pinned the traces' sources (dataset commits,
+manifests) at download time; written after it, the files as built are the record, and two sources stay pinned by
+content only (FreeInference's manifests, GAIA's archive checksums).
 
 ### 5.8 The RTX PRO 6000 box for the 70B
 
@@ -2612,7 +2690,7 @@ read : recompute ratio (§3.3); the pilot measures it. LMCache's layout mismatch
   fill at 0.125 (11 measured at cap 48 on `14B_GAIA`; 6 at its cap 32), so in a 30 min run `closed_loop.py`'s window
   (from 4 minutes after the slots fill to 10 minutes before the wall cap) is 1 to 6 minutes long, and its sessions are
   young: their throughput runs 14 to 24% above the hour's (simulated, 2026-12-09,
-  `/home/wanhr/agent_cache_dev/gaia_tb_knee/setup_check/`). A check at 0.125 needs the sweep's full hour, which then
+  `evaluations/planning/gaia_tb_knee/setup_check/`). A check at 0.125 needs the sweep's full hour, which then
   also serves as the sweep's run (§4.16.5).
 - **A pilot's throughput creeps up with its cap.** In a 40 min closed-loop pilot the window at a higher cap holds
   younger, shorter sessions, so X keeps rising past the knee and KNEE.md's rule depends on which caps ran (§4.16.3).
@@ -2622,19 +2700,21 @@ read : recompute ratio (§3.3); the pilot measures it. LMCache's layout mismatch
 - `evaluations/EVAL_PLAN.md`: this file.
 - `evaluations/profiles/`: per-trace profiles (`trace_profile.py` output). Regenerate with
   `python3 -B evaluations/scripts/trace_profile.py <trace> --out <json>` (host, no GPU, a few minutes for FreeInference).
+  A profile whose trace is not in the repository says so in its `note` field: a planning record a clone cannot rebuild.
 - `evaluations/scripts/`: the profiler, the point generator (`make_cell.py`), the summaries, the rate sweep's
   estimates (`rate_sweep_estimate.py`, §4.15); the launcher is `baselines/common/run_baselines.sh` (§5.1).
 - Results, decided by the author 2026-12-02: everything inside `evaluations/`. One folder per experiment and cell,
   e.g. `evaluations/headline/14B_FreeInference/`, holding `points/n<N>_s<seed>/` (the point's queue and records)
   and one folder per method (`unified`, `sglang_hicache`, `vllm_lmcache`, `continuum_lmcache`, `tokencake`) with
-  that method's run at each point, `<method>/n<N>_s<seed>/` (`evaluations/README.md` §1). Figures under
-  `evaluations/figures/`.
+  that method's run at each point, `<method>/n<N>_s<seed>/` (`evaluations/README.md` §1). Figures under each cell's
+  `figures/` (e.g. `evaluations/headline/14B_FreeInference/figures/`), and for the rate sweeps under
+  `evaluations/rate/figures/<cell>/`.
 - `evaluations/rate/r<rate>/14B_FreeInference/`: the arrival-rate sweep, one folder a rate with the same layout
   inside (`points/n48_s<seed>/` and one folder a method); `r050` is 0.050 sessions a second (§4.15).
 - Columns 2 and 3 since 2026-12-08 (§4.16), with `<cell>` one of `14B_GAIA`, `14B_TerminalBench`, `30B_GAIA` and
   `30B_TerminalBench`:
-  - `data/eval/openhands_gaia.programs.jsonl.gz` and `data/eval/terminal_bench.programs.jsonl.gz`: the two traces,
-    each with its `.stats.json`, written by `scripts/convert_openhands_index.py` and
+  - `data/eval/openhands_gaia.programs.jsonl.gz` and `data/eval/terminal_bench_v2.programs.jsonl.gz`: the two traces,
+    each with its `.stats.json` (tracked; so is the v1 `terminal_bench.programs.jsonl.gz` of the 50 archived runs), written by `scripts/convert_openhands_index.py` and
     `scripts/convert_terminal_bench.py` through `scripts/chat_calls.py`; their downloads are under
     `data/raw/openhands_index_gaia/` and `data/raw/terminal_bench_2/`;
   - `results/eval_knee_<cell>/`: a cell's test runs or knee pilot (`14B_GAIA`'s caps 16 and 32 ran; the other three
@@ -2647,5 +2727,6 @@ read : recompute ratio (§3.3); the pilot measures it. LMCache's layout mismatch
     `evaluations/scripts/append_methods.py` adds stage 1's other
     three methods (§4.16.5);
   - `results/eval_cap32_14B_GAIA/`: `14B_GAIA`'s 0.125 pair at cap 32, before the author chose cap 48 (§4.16);
-  - `/home/wanhr/agent_cache_dev/gaia_tb_knee/`, outside the repository: the knee calculation of §4.16.3 (cost-model
-    fits, closed form, simulator, trace checks) and the chains as run.
+  - `evaluations/planning/gaia_tb_knee/`: the knee calculation of §4.16.3 (cost-model fits, closed form, simulator,
+    trace checks), copied on 2026-12-14 from `/home/wanhr/agent_cache_dev/gaia_tb_knee/`; the chains as run, from
+    the same folder, are in `evaluations/rate/launchers/`.

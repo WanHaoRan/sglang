@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# `docker` for the 4x RTX PRO 6000 Vast.ai box (2026-12-16), which is itself an unprivileged container: dockerd starts,
+# but registering a layer fails with "unshare: operation not permitted", so no container runs. This plays the container
+# sglang_hicache of evaluations/env/container.txt for the subcommands the evaluation's scripts call:
+#   exec   runs the command as root (or -u UID:GID) on this host, in the image's environment (./container.env),
+#          from the image's working directory. Main's image is unpacked at /opt/sglang_image/rootfs and its venv is
+#          /opt/sglang; /sgl-workspace/sglang is this checkout and /root/.cache/huggingface the HF cache, the three
+#          bind mounts of container.txt (evaluations/rtx70b/LOG.md, 2026-12-16).
+#   ps, start, inspect   answer as for a running container; inspect prints the image by digest, marked native:.
+#   cp     copies between the host and the container's paths, which are the host's.
+# What differs from main's container: the host's kernel and PID, mount and network namespaces (main's had host
+# networking and IPC too), no --privileged capabilities, memlock 8 MiB (this box's hard limit). Anything else stops.
+set -uo pipefail
+HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+BOX=sglang_hicache
+IMAGE_REF=native:lmsysorg/sglang@sha256:19b8fa1223cc339c1eae7a5b703f1a8c2543b5b119155bf3d7efaef18f77f007
+IMAGE_ID=sha256:be0a84d5e00e5235bd65414817c4ec1b78e9b1938ff929ac010df8d7bd4d0e88
+WORKDIR=/sgl-workspace/sglang
+
+die() { echo "docker (native, $HERE): $*" >&2; exit 125; }
+need_box() { [ "${1:-}" = "$BOX" ] || { echo "Error response from daemon: No such container: ${1:-}" >&2; exit 1; }; }
+
+cmd_exec() {
+  local -a envs=() run=()
+  local user='' workdir=$WORKDIR detach=0 kv line
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -e|--env) [ $# -ge 2 ] || die "exec $1 needs a value"; envs+=("$2"); shift 2 ;;
+      --env=*) envs+=("${1#--env=}"); shift ;;
+      -u|--user) user=$2; shift 2 ;;
+      --user=*) user=${1#--user=}; shift ;;
+      -w|--workdir) workdir=$2; shift 2 ;;
+      --workdir=*) workdir=${1#--workdir=}; shift ;;
+      -d|--detach) detach=1; shift ;;
+      -i|-t|-it|-ti|--interactive|--tty) shift ;;
+      -*) die "exec option $1 is not handled" ;;
+      *) break ;;
+    esac
+  done
+  need_box "${1:-}"; shift
+  [ $# -ge 1 ] || die "exec needs a command"
+  local -a E=()
+  while IFS= read -r line; do
+    case "$line" in ''|'#'*) ;; *) E+=("$line") ;; esac
+  done < "$HERE/container.env"
+  E+=("HOSTNAME=$(hostname)")
+  # docker exec sets HOME from the container's passwd: /root for root, / for a uid it does not list
+  if [ -n "$user" ]; then E+=("HOME=/"); else E+=("HOME=/root"); fi
+  for kv in "${envs[@]}"; do
+    case "$kv" in
+      *=*) E+=("$kv") ;;
+      *) [ -n "${!kv+x}" ] && E+=("$kv=${!kv}") ;;  # -e NAME passes the caller's value, if any
+    esac
+  done
+  # env applies its assignments in order, so an exec -e wins over the image's value, as in docker
+  run=(sudo -n env -i "${E[@]}")
+  if [ -n "$user" ]; then
+    [[ $user =~ ^[0-9]+(:[0-9]+)?$ ]] || die "exec -u takes UID or UID:GID (got $user)"
+    run+=(setpriv --reuid="${user%%:*}" --regid="${user##*:}" --clear-groups)
+  fi
+  # the container ran with --ulimit nofile=1048576:1048576; sudo's PAM session sets the soft limit back to 1024
+  run+=(bash -c 'ulimit -n 1048576 || exit 126; cd "$1" || exit 126; shift; exec "$@"' docker-exec "$workdir" "$@")
+  if [ "$detach" = 1 ]; then
+    setsid nohup "${run[@]}" > /dev/null 2>&1 < /dev/null &
+    exit 0
+  fi
+  exec "${run[@]}"
+}
+
+cmd_ps() {
+  local fmt='' filter=''
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --format) fmt=$2; shift 2 ;;
+      --format=*) fmt=${1#--format=}; shift ;;
+      -f|--filter) filter=$2; shift 2 ;;
+      -a|--all|--no-trunc) shift ;;
+      -q|--quiet) fmt='{{.ID}}'; shift ;;
+      *) die "ps option $1 is not handled" ;;
+    esac
+  done
+  case "$filter" in ''|name=sglang_hicache|"name=^sglang_hicache\$") ;; name=*) return 0 ;; *) die "ps filter $filter is not handled" ;; esac
+  local up; up=$(uptime -p | sed 's/^up /Up /')
+  if [ -z "$fmt" ]; then
+    printf 'CONTAINER ID   IMAGE   STATUS   NAMES\nnative   %s   %s   %s\n' "$IMAGE_REF" "$up" "$BOX"
+    return 0
+  fi
+  fmt=${fmt//'{{.Names}}'/$BOX}; fmt=${fmt//'{{.Status}}'/$up}; fmt=${fmt//'{{.Image}}'/$IMAGE_REF}
+  fmt=${fmt//'{{.ID}}'/native}; fmt=${fmt//'{{.State}}'/running}
+  case "$fmt" in *'{{'*) die "ps --format field not handled: $fmt" ;; esac
+  printf '%s\n' "$fmt"
+}
+
+cmd_inspect() {
+  local fmt=''
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -f|--format) fmt=$2; shift 2 ;;
+      --format=*) fmt=${1#--format=}; shift ;;
+      -*) die "inspect option $1 is not handled" ;;
+      *) break ;;
+    esac
+  done
+  need_box "${1:-}"
+  case "$fmt" in
+    '{{.Config.Image}}') echo "$IMAGE_REF" ;;
+    '{{.Image}}') echo "$IMAGE_ID" ;;
+    '{{.State.Running}}') echo true ;;
+    '{{.State.Status}}') echo running ;;
+    *) die "inspect format not handled: ${fmt:-none}" ;;
+  esac
+}
+
+cmd_cp() {
+  [ $# -eq 2 ] || die "cp takes SRC DST"
+  local src=$1 dst=$2
+  case "$src" in
+    "$BOX":*) sudo -n cp -r --preserve=mode,timestamps -- "${src#"$BOX":}" "$dst" \
+                && sudo -n chown -R "$(id -u):$(id -g)" -- "$dst" ;;
+    *) case "$dst" in "$BOX":*) sudo -n cp -a -- "$src" "${dst#"$BOX":}" ;; *) die "cp needs one side in $BOX" ;; esac ;;
+  esac
+}
+
+case "${1:-}" in
+  exec) shift; cmd_exec "$@" ;;
+  ps) shift; cmd_ps "$@" ;;
+  start) shift; for c in "$@"; do need_box "$c"; echo "$c"; done ;;
+  inspect) shift; cmd_inspect "$@" ;;
+  cp) shift; cmd_cp "$@" ;;
+  *) die "subcommand ${1:-none} is not handled (exec, ps, start, inspect, cp only)" ;;
+esac

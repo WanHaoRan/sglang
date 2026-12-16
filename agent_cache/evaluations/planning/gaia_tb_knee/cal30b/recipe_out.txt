@@ -1,0 +1,13 @@
+training: interval model on the rate sweep only (57835 intervals, R2 0.99683)
+   d0=2.9698ms, d1=0.0228ms, d2=2.439e-08, de=4.4944ms, p0=16.2168ms, p1=1.186e-05, p2=1.349e-09, h_unified=1.388e-07, h_hicache=8.922e-07
+saturation constants (r100, r125 unified): {'U': 0.9663, 'rK': 1.0195, 'b_sat': 0.5529, 'fh': 0.9756, 'ttft0': 0.07}
+knee_n48: window 360-1140 workload P 24962 o 184.0 n 588 pairs/n 23357 kappa 28976 Z 2.82 | pred B 21.9 (meas 21.7) T 23.58 ms X 4.232 (meas 4.142, +2.2%) | with pairs ~ n(P-n/2): X 4.214 (+1.7%) | t_tok sat 28.07 (meas sum/sum 27.65) ms
+knee_n64: window 360-1740 workload P 24345 o 185.8 n 562 pairs/n 22771 kappa 27769 Z 2.78 | pred B 22.8 (meas 22.8) T 23.62 ms X 4.375 (meas 4.368, +0.2%) | with pairs ~ n(P-n/2): X 4.356 (-0.3%) | t_tok sat 28.06 (meas sum/sum 27.83) ms
+knee_n96: window 420-1800 workload P 23623 o 188.9 n 575 pairs/n 22332 kappa 26660 Z 2.46 | pred B 23.8 (meas 23.9) T 23.66 ms X 4.457 (meas 4.482, -0.6%) | with pairs ~ n(P-n/2): X 4.441 (-0.9%) | t_tok sat 28.21 (meas sum/sum 28.12) ms
+knee_n128: window 480-1800 workload P 22511 o 196.4 n 583 pairs/n 21515 kappa 25883 Z 2.15 | pred B 24.5 (meas 25.0) T 23.69 ms X 4.427 (meas 4.482, -1.2%) | with pairs ~ n(P-n/2): X 4.416 (-1.5%) | t_tok sat 28.14 (meas sum/sum 28.19) ms
+KNEE (window workload): X_max pred 4.442 vs 4.482 (-0.9%); N* pred 35.8 vs 36.1 (-0.9%) [B_sat 24.1, Z(cap 32 window) 2.58 s, TTFT0 0.070 s; with cap 32's measured TTFT 0.67 s: 38.4]
+knee_n32 trace workload (96 sessions, 5571 requests): P 26542 o 185.9 n 599 pairs/n 23750 kappa 31833 Z 3.27 -> B 19.9 X 3.872
+knee_n96 trace workload (288 sessions, 16568 requests): P 24798 o 196.4 n 586 pairs/n 22914 kappa 29750 Z 2.84 -> B 21.3 X 3.927
+knee_n128 trace workload (384 sessions, 22442 requests): P 25700 o 199.8 n 601 pairs/n 23877 kappa 31311 Z 2.77 -> B 20.2 X 3.689
+KNEE (trace workload): X_max pred 3.808 vs 4.482 (-15.0%); N* pred 33.4 vs 36.1 (-7.6%) [B_sat 20.8, Z(trace, cap 32's 96 sessions) 3.27 s]
+(in sample, model fitted on all high-load runs incl. the pilot: X_max 4.441, -0.9%)

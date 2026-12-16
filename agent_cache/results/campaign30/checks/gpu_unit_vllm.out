@@ -1,0 +1,9 @@
+# Identical vLLM 0.33.0 requests of minutes 0-10 (stock vLLM, same trace and schedule) on three H200 units:
+# v_1121_GPU0f61 = results/20261121_174716_vllm_vanilla (20-minute run of 2026-11-21, the unit campaigns 28-34 used then);
+# v_1124a_GPU3674 = campaign 30's interrupted vllm_vanilla attempt (GPU-36746535; its run folder was removed afterwards at the author's request);
+# v_1124b_GPU42ff = campaign 30's vllm_vanilla (results/20261124_142440_vllm_vanilla, GPU-42ffbe53). Script: results/campaign34/checks/gpu_unit.py
+v_1124a_GPU3674 / v_1121_GPU0f61: cold prefill (>=4K tokens, n=53): TTFT ratio median 1.001 [p25 0.952, p75 1.027], mean TTFT 0.927 -> 0.957 s; decode s/token (n=517): ratio median 0.986
+v_1124b_GPU42ff / v_1121_GPU0f61: cold prefill (>=4K tokens, n=54): TTFT ratio median 1.008 [p25 0.963, p75 1.092], mean TTFT 0.938 -> 1.086 s; decode s/token (n=517): ratio median 0.993
+v_1124b_GPU42ff / v_1124a_GPU3674: cold prefill (>=4K tokens, n=54): TTFT ratio median 1.003 [p25 0.990, p75 1.051], mean TTFT 0.944 -> 1.062 s; decode s/token (n=517): ratio median 1.003
+# nvidia-smi on GPU-42ffbe53 under load, 2026-11-24 14:39Z: H200, power limit 700 W (max 700), SM 1965-1980 MHz (max 1980), memory 3201 MHz (max 3201), 58 C, 631-694 W;
+# clock event reason sw_power_cap (0x4) at times (SM 1575 MHz at 692-694 W), no hw slowdown, no thermal slowdown, 0 uncorrected ECC errors.

@@ -1,0 +1,52 @@
+SWE-bench 14B cap 24: held 28377 a session, 0.68M in service = 43% of GPU + host
+SWE-bench 14B cap 48: held 26207 a session, 1.26M in service = 80% of GPU + host
+SWE-bench 14B cap 96: held 25006 a session, 2.40M in service = 153% of GPU + host
+SWE-bench 14B cap 128: held 24955 a session, 3.19M in service = 203% of GPU + host
+SWE-bench 30B cap 32: held 27605 a session, 0.88M in service = 38% of GPU + host
+SWE-bench 30B cap 64: held 25441 a session, 1.63M in service = 71% of GPU + host
+SWE-bench 30B cap 96: held 24254 a session, 2.33M in service = 101% of GPU + host
+SWE-bench 30B cap 128: held 23104 a session, 2.96M in service = 129% of GPU + host
+== 14B_GAIA: u 0.947 (fill ratio 0.984)
+  v0 whole trace               X_max 0.890 B_sat 15.0 T 36.0 ms | cycle 18.25 (TTFT 0.50 + dec 16.24 @ 40.8 ms + think 1.51) | N* 16.2
+  v1 replayed sessions         X_max 0.857 B_sat 14.0 T 35.8 ms | cycle 17.76 (TTFT 0.51 + dec 15.77 @ 40.1 ms + think 1.48) | N* 15.2
+  v2 window mix                X_max 0.943 B_sat 15.6 T 36.1 ms | cycle 17.14 (TTFT 0.50 + dec 15.25 @ 41.3 ms + think 1.39) | N* 16.2
+  v2, TTFT own                 X_max 0.935 B_sat 15.5 T 36.1 ms | cycle 16.84 (TTFT 0.21 + dec 15.25 @ 41.3 ms + think 1.39) | N* 15.8
+  v2, ceiling on knee mix      X_max 0.921 B_sat 14.6 T 35.9 ms | cycle 17.14 (TTFT 0.50 + dec 15.25 @ 41.3 ms + think 1.39) | N* 15.8
+  v2, ceiling at cap 48        X_max 0.997 B_sat 16.7 T 36.3 ms | cycle 17.14 (TTFT 0.50 + dec 15.25 @ 41.3 ms + think 1.39) | N* 17.1
+  range rss [14.8, 17.6], envelope [15.2, 17.1]; cap_raw 29.9 -> 30; capacity 0.0440 sessions/s (R 21.4); memory at cap 30: 1.04M tokens = 66% of GPU+host
+  simulated pilot caps [8, 16, 24, 32, 48, 64, 96] (added [8, 64, 96]): X 8:0.767/0.26s, 16:0.913/1.72s, 24:0.931/8.99s, 32:0.964/16.30s, 48:1.020/30.51s, 64:1.081/42.78s, 96:1.235/61.60s -> X_max 1.235, cap below 8, N* 12.9, still rising True; first grid cap with TTFT > 1 s: 14
+  plan ratio: X 1.39 cycle 15.3 N* 21.3 cap 39
+  sweep at cap 30: 0.025 X 0.537 TTFT 0.2 live 5.4 mem 14%; 0.050 X 0.970 TTFT 6.0 live 22.4 mem 47%; 0.075 X 0.960 TTFT 14.0 live 30.0 mem 64%; 0.100 X 0.922 TTFT 15.2 live 30.0 mem 65%; 0.125 X 0.911 TTFT 15.5 live 30.0 mem 66%; 0.175 X 0.899 TTFT 15.7 live 30.0 mem 66%; 0.250 X 0.899 TTFT 15.9 live 30.0 mem 67%
+== 14B_TerminalBench: u 0.939 (fill ratio 0.976)
+  v0 whole trace               X_max 1.102 B_sat 20.6 T 32.3 ms | cycle 28.47 (TTFT 0.41 + dec 18.00 @ 34.4 ms + think 10.07) | N* 31.4
+  v1 replayed sessions         X_max 0.954 B_sat 19.2 T 32.4 ms | cycle 26.65 (TTFT 0.42 + dec 19.31 @ 34.1 ms + think 6.92) | N* 25.4
+  v2 window mix                X_max 1.072 B_sat 22.6 T 32.3 ms | cycle 27.28 (TTFT 0.42 + dec 20.09 @ 34.6 ms + think 6.76) | N* 29.3
+  v2, TTFT own                 X_max 1.071 B_sat 22.5 T 32.3 ms | cycle 26.98 (TTFT 0.13 + dec 20.09 @ 34.6 ms + think 6.76) | N* 28.9
+  v2, ceiling on knee mix      X_max 1.017 B_sat 21.2 T 32.3 ms | cycle 27.28 (TTFT 0.42 + dec 20.09 @ 34.6 ms + think 6.76) | N* 27.8
+  v2, ceiling at cap 64        X_max 1.116 B_sat 23.2 T 32.3 ms | cycle 27.28 (TTFT 0.42 + dec 20.09 @ 34.6 ms + think 6.76) | N* 30.5
+  range rss [27.3, 31.0], envelope [25.4, 33.8]; cap_raw 54.1 -> 54; capacity 0.0383 sessions/s (R 28.0); memory at cap 54: 1.17M tokens = 75% of GPU+host
+  simulated pilot caps [24, 32, 48, 64, 96, 128] (added [96, 128]): X 24:0.991/0.84s, 32:1.035/4.40s, 48:1.069/16.14s, 64:1.113/28.55s, 96:1.220/49.35s, 128:1.266/72.37s -> X_max 1.266, cap below 24, N* 31.1, still rising True; first grid cap with TTFT > 1 s: 26
+  plan ratio: X 1.06 cycle 28.3 N* 30.0 cap 56
+  sweep at cap 54: 0.025 X 0.709 TTFT 0.2 live 14.0 mem 25%; 0.050 X 1.109 TTFT 13.9 live 45.0 mem 65%; 0.075 X 1.052 TTFT 22.5 live 52.9 mem 78%; 0.100 X 1.010 TTFT 25.1 live 54.0 mem 83%; 0.125 X 0.992 TTFT 26.1 live 54.0 mem 83%; 0.175 X 0.973 TTFT 26.9 live 54.0 mem 84%; 0.250 X 0.961 TTFT 27.4 live 54.0 mem 84%
+== 30B_GAIA: u 0.950 (fill ratio 0.983)
+  v0 whole trace               X_max 1.384 B_sat 16.9 T 25.5 ms | cycle 14.07 (TTFT 0.75 + dec 11.81 @ 29.7 ms + think 1.51) | N* 19.5
+  v1 replayed sessions         X_max 1.273 B_sat 15.7 T 25.2 ms | cycle 13.95 (TTFT 0.76 + dec 11.72 @ 29.3 ms + think 1.46) | N* 17.8
+  v2 window mix                X_max 1.440 B_sat 17.4 T 25.6 ms | cycle 14.03 (TTFT 0.75 + dec 11.70 @ 30.0 ms + think 1.57) | N* 20.2
+  v2, TTFT own                 X_max 1.443 B_sat 17.4 T 25.6 ms | cycle 13.44 (TTFT 0.15 + dec 11.71 @ 29.9 ms + think 1.57) | N* 19.4
+  v2, ceiling on knee mix      X_max 1.432 B_sat 17.3 T 25.6 ms | cycle 14.03 (TTFT 0.75 + dec 11.70 @ 30.0 ms + think 1.57) | N* 20.1
+  v2, ceiling at cap 48        X_max 1.467 B_sat 18.0 T 25.7 ms | cycle 14.03 (TTFT 0.75 + dec 11.70 @ 30.0 ms + think 1.57) | N* 20.6
+  range rss [19.0, 21.1], envelope [17.8, 20.8]; cap_raw 35.8 -> 36; capacity 0.0672 sessions/s (R 21.4); memory at cap 36: 1.23M tokens = 54% of GPU+host
+  simulated pilot caps [16, 24, 32, 48, 64, 96] (added [64, 96]): X 16:1.371/0.47s, 24:1.502/3.45s, 32:1.463/9.10s, 48:1.469/19.48s, 64:1.515/29.26s, 96:1.588/47.54s -> X_max 1.588, cap below 16, N* 18.3, still rising True; first grid cap with TTFT > 1 s: 20
+  plan ratio: X 2.19 cycle 12.1 N* 26.4 cap 47
+  sweep at cap 36: 0.025 X 0.520 TTFT 0.2 live 2.7 mem 5%; 0.050 X 1.072 TTFT 0.4 live 10.2 mem 17%; 0.075 X 1.452 TTFT 5.9 live 26.6 mem 40%; 0.100 X 1.470 TTFT 11.6 live 36.0 mem 52%; 0.125 X 1.475 TTFT 11.7 live 36.0 mem 52%; 0.175 X 1.467 TTFT 11.9 live 36.0 mem 53%; 0.250 X 1.462 TTFT 11.9 live 36.0 mem 53%
+== 30B_TerminalBench: u 0.940 (fill ratio 0.973)
+  v0 whole trace               X_max 1.696 B_sat 23.1 T 23.4 ms | cycle 23.99 (TTFT 0.69 + dec 13.23 @ 25.3 ms + think 10.07) | N* 40.7
+  v1 replayed sessions         X_max 1.443 B_sat 20.3 T 23.3 ms | cycle 23.99 (TTFT 0.70 + dec 14.38 @ 25.0 ms + think 8.91) | N* 34.6
+  v2 window mix                X_max 1.680 B_sat 25.1 T 23.4 ms | cycle 23.30 (TTFT 0.70 + dec 14.56 @ 25.3 ms + think 8.04) | N* 39.1
+  v2, TTFT own                 X_max 1.659 B_sat 24.7 T 23.4 ms | cycle 22.31 (TTFT 0.10 + dec 14.51 @ 25.3 ms + think 7.71) | N* 37.0
+  v2, ceiling on knee mix      X_max 1.513 B_sat 22.7 T 23.4 ms | cycle 23.30 (TTFT 0.70 + dec 14.56 @ 25.3 ms + think 8.04) | N* 35.2
+  v2, ceiling at cap 96        X_max 1.735 B_sat 26.8 T 23.5 ms | cycle 23.30 (TTFT 0.70 + dec 14.56 @ 25.3 ms + think 8.04) | N* 40.4
+  range rss [33.7, 42.7], envelope [34.6, 43.1]; cap_raw 69.3 -> 69; capacity 0.0600 sessions/s (R 28.0); memory at cap 69: 1.50M tokens = 65% of GPU+host
+  simulated pilot caps [32, 48, 64, 96, 128] (added [128]): X 32:1.501/0.61s, 48:1.579/7.58s, 64:1.644/15.75s, 96:1.750/31.94s, 128:1.743/50.76s -> X_max 1.750, cap below 32, N* 37.2, still rising False; first grid cap with TTFT > 1 s: 34
+  plan ratio: X 1.67 cycle 24.0 N* 40.0 cap 71
+  sweep at cap 69: 0.025 X 0.715 TTFT 0.1 live 9.2 mem 12%; 0.050 X 1.432 TTFT 0.4 live 29.3 mem 33%; 0.075 X 1.632 TTFT 12.9 live 58.6 mem 59%; 0.100 X 1.550 TTFT 21.1 live 68.4 mem 73%; 0.125 X 1.467 TTFT 23.6 live 69.0 mem 76%; 0.175 X 1.429 TTFT 24.9 live 69.0 mem 78%; 0.250 X 1.408 TTFT 25.6 live 69.0 mem 80%

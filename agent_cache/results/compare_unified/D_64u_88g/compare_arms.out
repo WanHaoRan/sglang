@@ -1,0 +1,55 @@
+===== D_64u_88g: freeinference_16w.programs.jsonl.gz; 0.1 users/s, cap 64, 88 GB, gaps x1, 3600 s; requests sent before 3000 s
+play numbers name one session across arms: yes
+
+arm          | users in finished | requests req/min out tok/s | TTFT mean     p50     p90     p99 |   first returning |   GPU  host   SSD recomputed delivered/ideal | errors longest s
+ec_full      |      282      218 |     7002   140.0       639 |      0.68    0.10    1.59   10.64 |    1.51      0.64 |  0.66  0.18  0.10       0.06           0.999 |      0       485
+unified_load |      288      224 |     7072   141.4       643 |      0.54    0.10    1.40    7.26 |    1.04      0.52 |  0.65  0.19  0.10       0.06           0.998 |      0       465
+users in: users with a request sent before the cut; finished: sessions that ended before it; first: a user's first request; longest: the slowest recorded request (over 600 s means some sent before the cut may be missing)
+
+by send time: requests | TTFT mean s | returning requests that read from SSD | prompt tokens recomputed
+  minutes |             ec_full             |          unified_load          
+     0-10 |   1026     0.15    1.7%    8.0% |   1026     0.14    0.5%    8.0%
+    10-30 |   3097     0.33    8.9%    5.9% |   3106     0.37   10.1%    6.0%
+    30-60 |   2879     1.24   18.0%    5.6% |   2940     0.85   14.5%    5.7%
+
+users: wait for a slot (first send - arrival) and session length; 282 users started before the cut in every arm, 218 sessions ended before it in every arm
+arm          | slot wait mean     p50     max | shared users mean     p50 | session mean, shared     p50
+ec_full      |          108.7    32.7   373.4 |             108.7    32.7 |                515.0   333.6
+unified_load |          104.8    29.7   351.4 |             102.5    23.0 |                510.4   331.8
+
+requests sent before the cut in every arm: 6998, of 282 users
+arm          | TTFT mean     p50     p90
+ec_full      |      0.68    0.10    1.59
+unified_load |      0.54    0.10    1.41
+
+pairs (B - A on the requests both sent before the cut; interval over users, 95 %)
+A            B            | requests users |   A mean   B mean |    B - A            interval | B faster
+ec_full      unified_load |     6998   282 |     0.68     0.54 |    -0.14 [   -0.20,    -0.08] |    52.1%
+
+by harness: requests, TTFT mean s (each arm's own requests before the cut)
+harness              |     ec_full      |   unified_load  
+eval:swe-bench       |   3239     0.31  |   3261     0.30 
+hermes               |   1283     1.27  |   1302     0.81 
+pi                   |    682     0.75  |    689     0.61 
+opencode             |    472     0.94  |    479     0.74 
+codex                |    317     0.55  |    322     0.56 
+claude-code          |    222     1.35  |    229     0.98 
+kilo                 |    207     1.01  |    209     0.73 
+openclaw             |    197     0.93  |    197     0.93 
+all but eval:swe-ben |   3763     0.99  |   3811     0.74 
+
+by harness, on the requests every arm sent before the cut: requests, TTFT mean s
+harness              | requests |   ec_full | unified_load
+eval:swe-bench       |     3235 |      0.31 |      0.30
+hermes               |     1283 |      1.27 |      0.81
+pi                   |      682 |      0.75 |      0.61
+opencode             |      472 |      0.94 |      0.74
+codex                |      317 |      0.55 |      0.56
+claude-code          |      222 |      1.35 |      1.00
+kilo                 |      207 |      1.01 |      0.73
+openclaw             |      197 |      0.93 |      0.93
+all but eval:swe-ben |     3763 |      0.99 |      0.74
+
+hints sent (requests before the cut that name a next request)
+ec_full      | table: 6772 hints of a wait and 230 of a session's end; of the first, 95.7% with an entry (by level {'*': 974, 'tool': 2169, 'tool/word': 3338}), no-call replies 7.5%; true wait inside p10-p90: 68.6%; p50 / true wait: median 0.99, p10 0.11, p90 3.13
+unified_load | table: 6838 hints of a wait and 234 of a session's end; of the first, 95.7% with an entry (by level {'*': 985, 'tool': 2192, 'tool/word': 3366}), no-call replies 7.6%; true wait inside p10-p90: 68.7%; p50 / true wait: median 0.99, p10 0.11, p90 3.17

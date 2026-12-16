@@ -77,9 +77,10 @@ def check_pins(cd: str, trace: str) -> None:
     pins = os.path.join(cd, "inputs.sha256")
     if not os.path.exists(pins):
         return
+    tail = "/" + os.path.relpath(trace, AC)   # run_baselines.sh pins the trace by the launching host's absolute path
     for line in open(pins):
         want, name = line.split(maxsplit=1)
-        path = os.path.normpath(os.path.join(AC, name.strip()))
+        path = trace if ("/" + name.strip()).endswith(tail) else os.path.normpath(os.path.join(AC, name.strip()))
         if name.strip() in COUNT_INPUTS or path == trace:
             with open(path, "rb") as f:
                 if hashlib.file_digest(f, "sha256").hexdigest() != want:

@@ -1,6 +1,9 @@
 # Column: GitHub Copilot coding agent 2026 (human-paced)
 
 **Status:** converted and profiled 2026-12-02. Not replayed on a GPU.
+**A planning record.** The author dropped this column on 2026-12-08 (`EVAL_PLAN.md` D4), so it was never evaluated.
+Its traces and raw data (`data/eval/copilot2026*.programs.jsonl.gz`, `data/raw/ghcp_coding_agent_2026/`) are not in
+the repository, so the numbers below cannot be rebuilt from a clone alone.
 **Trace:** `data/eval/copilot2026.programs.jsonl.gz`: 2,000 sessions, 81,388 requests, 2.5 MB, sha256 `7e0f0c48904a9116c4642edd4fc633415cb052549542ee6cd998d4b7c1fca272`.
 Its decompressed content hashes to `6311a140a7027c4a2d8647c99d91fe7c2c34d8473e91bd6e40dd33e58be530f4`. A rerun of the
 converter reproduced that content and every stats section; only the gzip header's timestamp differed.

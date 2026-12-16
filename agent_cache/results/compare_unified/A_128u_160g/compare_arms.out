@@ -1,0 +1,96 @@
+===== A_128u_160g: freeinference_16w.programs.jsonl.gz; 0.1 users/s, cap 128, 160 GB, gaps x1, 7200 s; requests sent before 6600 s
+play numbers name one session across arms: yes
+
+arm                     | users in finished | requests req/min out tok/s | TTFT mean     p50     p90     p99 |   first returning |   GPU  host   SSD recomputed delivered/ideal | errors longest s
+ec_full_c34             |      620      492 |    15562   141.5       664 |     10.96    8.34   24.01   53.07 |   11.04     10.96 |  0.19  0.61  0.14       0.06           0.996 |      0       708
+ec_full                 |      619      491 |    15560   141.5       664 |     10.97    8.21   23.66   53.36 |   11.16     10.96 |  0.19  0.61  0.14       0.06           0.996 |      0       694
+ec_full_load            |      634      506 |    15944   144.9       677 |      9.68    6.95   20.60   50.29 |    9.48      9.69 |  0.20  0.62  0.12       0.06           0.996 |      0       679
+unified                 |      623      495 |    15708   142.8       669 |     10.70    8.33   23.13   53.49 |   11.74     10.66 |  0.20  0.60  0.14       0.06           0.998 |      0       669
+unified_load            |      636      508 |    16107   146.4       687 |      9.52    7.17   20.55   49.91 |   10.49      9.48 |  0.20  0.60  0.14       0.06           0.998 |      0       634
+unified_load_po         |      635      507 |    16130   146.6       686 |      9.51    6.13   21.70   55.07 |   10.06      9.49 |  0.20  0.60  0.15       0.06           0.998 |      0       656
+unified_load_fixedprice |      637      509 |    16095   146.3       686 |      9.57    7.21   21.01   48.20 |   10.55      9.52 |  0.20  0.62  0.12       0.06           0.998 |      0       636
+users in: users with a request sent before the cut; finished: sessions that ended before it; first: a user's first request; longest: the slowest recorded request (over 600 s means some sent before the cut may be missing)
+
+by send time: requests | TTFT mean s | returning requests that read from SSD | prompt tokens recomputed
+  minutes |           ec_full_c34           |             ec_full             |          ec_full_load           |             unified             |          unified_load           |         unified_load_po         |     unified_load_fixedprice    
+     0-10 |   1025     0.14    0.1%    8.0% |   1025     0.14    0.1%    8.0% |   1027     0.15    0.1%    8.0% |   1026     0.14    0.0%    8.0% |   1026     0.15    0.0%    8.0% |   1027     0.14    0.0%    8.0% |   1026     0.15    0.0%    8.1%
+    10-30 |   3173     0.50    3.3%    6.0% |   3166     0.54    3.6%    6.1% |   3181     0.50    3.3%    6.0% |   3172     0.49    2.2%    6.1% |   3184     0.50    2.5%    6.0% |   3183     0.46    2.3%    6.1% |   3182     0.48    1.9%    6.1%
+    30-60 |   4625     6.18    8.2%    6.0% |   4630     6.20    8.5%    6.0% |   4714     5.14    7.5%    6.0% |   4636     6.03    9.9%    6.1% |   4709     5.12   11.1%    6.1% |   4767     4.79   10.6%    6.0% |   4700     5.18    7.1%    6.0%
+   60-110 |   6739    20.82   24.9%    6.2% |   6739    20.80   25.0%    6.2% |   7022    18.29   22.3%    6.1% |   6874    20.14   24.5%    5.6% |   7188    17.74   22.6%    5.6% |   7153    18.02   25.9%    5.6% |   7187    17.80   21.5%    5.6%
+
+users: wait for a slot (first send - arrival) and session length; 619 users started before the cut in every arm, 487 sessions ended before it in every arm
+arm                     | slot wait mean     p50     max | shared users mean     p50 | session mean, shared     p50
+ec_full_c34             |           63.0     0.0   538.4 |              62.2     0.0 |                881.8   611.2
+ec_full                 |           63.0     0.0   537.3 |              63.0     0.0 |                883.0   610.8
+ec_full_load            |           50.0     0.0   423.7 |              41.8     0.0 |                838.0   586.3
+unified                 |           60.0     0.0   500.9 |              57.4     0.0 |                874.3   608.5
+unified_load            |           45.8     0.0   387.8 |              37.3     0.0 |                834.5   586.6
+unified_load_po         |           47.8     0.0   410.6 |              39.1     0.0 |                838.2   585.6
+unified_load_fixedprice |           47.2     0.0   387.5 |              38.3     0.0 |                836.6   586.5
+
+requests sent before the cut in every arm: 15516, of 619 users
+arm                     | TTFT mean     p50     p90
+ec_full_c34             |     10.91    8.29   23.78
+ec_full                 |     10.92    8.18   23.50
+ec_full_load            |      9.32    6.67   19.96
+unified                 |     10.55    8.16   22.90
+unified_load            |      9.13    6.65   19.82
+unified_load_po         |      9.05    5.66   20.78
+unified_load_fixedprice |      9.13    6.74   20.05
+
+pairs (B - A on the requests both sent before the cut; interval over users, 95 %)
+A                       B                       | requests users |   A mean   B mean |    B - A            interval | B faster
+ec_full_c34             ec_full                 |    15521   619 |    10.92    10.93 |    +0.01 [   -0.10,    +0.12] |    50.7%
+ec_full_c34             ec_full_load            |    15561   620 |    10.96     9.38 |    -1.59 [   -1.76,    -1.41] |    60.0%
+ec_full_c34             unified                 |    15550   620 |    10.95    10.58 |    -0.37 [   -0.49,    -0.25] |    55.2%
+ec_full_c34             unified_load            |    15562   620 |    10.96     9.18 |    -1.79 [   -1.99,    -1.60] |    61.9%
+ec_full_c34             unified_load_po         |    15558   620 |    10.96     9.10 |    -1.86 [   -2.13,    -1.60] |    62.4%
+ec_full_c34             unified_load_fixedprice |    15562   620 |    10.96     9.18 |    -1.78 [   -1.97,    -1.60] |    62.2%
+ec_full                 ec_full_load            |    15560   619 |    10.97     9.36 |    -1.61 [   -1.80,    -1.43] |    59.7%
+ec_full                 unified                 |    15548   619 |    10.96    10.58 |    -0.38 [   -0.52,    -0.25] |    54.1%
+ec_full                 unified_load            |    15560   619 |    10.97     9.18 |    -1.79 [   -2.00,    -1.60] |    61.9%
+ec_full                 unified_load_po         |    15560   619 |    10.97     9.10 |    -1.87 [   -2.13,    -1.61] |    62.1%
+ec_full                 unified_load_fixedprice |    15560   619 |    10.97     9.19 |    -1.79 [   -1.97,    -1.60] |    61.6%
+ec_full_load            unified                 |    15698   623 |     9.49    10.69 |    +1.20 [   +1.04,    +1.37] |    44.0%
+ec_full_load            unified_load            |    15932   634 |     9.67     9.46 |    -0.22 [   -0.32,    -0.11] |    53.1%
+ec_full_load            unified_load_po         |    15910   634 |     9.65     9.42 |    -0.24 [   -0.45,    -0.03] |    55.4%
+ec_full_load            unified_load_fixedprice |    15935   634 |     9.68     9.49 |    -0.19 [   -0.30,    -0.08] |    52.6%
+unified                 unified_load            |    15708   623 |    10.70     9.31 |    -1.39 [   -1.56,    -1.23] |    58.7%
+unified                 unified_load_po         |    15701   623 |    10.69     9.22 |    -1.47 [   -1.70,    -1.24] |    58.1%
+unified                 unified_load_fixedprice |    15708   623 |    10.70     9.31 |    -1.39 [   -1.56,    -1.22] |    57.6%
+unified_load            unified_load_po         |    16026   635 |     9.48     9.46 |    -0.02 [   -0.22,    +0.17] |    52.0%
+unified_load            unified_load_fixedprice |    16062   636 |     9.51     9.55 |    +0.04 [   -0.04,    +0.13] |    48.9%
+unified_load_po         unified_load_fixedprice |    16017   635 |     9.46     9.52 |    +0.06 [   -0.14,    +0.24] |    47.6%
+
+by harness: requests, TTFT mean s (each arm's own requests before the cut)
+harness              |   ec_full_c34    |     ec_full      |   ec_full_load   |     unified      |   unified_load   | unified_load_po  | unified_load_fixedprice
+eval:swe-bench       |   7228     9.78  |   7224     9.68  |   7432     8.57  |   7326     9.35  |   7533     8.36  |   7586     7.57  |   7530     8.43 
+hermes               |   2802    12.52  |   2799    12.72  |   2859    11.10  |   2812    12.26  |   2874    11.00  |   2875    11.77  |   2875    11.05 
+pi                   |   1241     9.53  |   1238     9.67  |   1273     8.52  |   1249     9.50  |   1295     8.66  |   1295     8.27  |   1288     8.67 
+opencode             |    937    11.13  |    940    10.67  |    965     9.72  |    944    10.94  |    972     9.58  |    968     9.94  |    970     9.81 
+kilo                 |    685    15.49  |    684    15.75  |    697    13.69  |    693    15.47  |    698    13.49  |    690    15.15  |    699    13.67 
+codex                |    641     8.62  |    641     8.84  |    645     7.51  |    640     8.62  |    645     7.17  |    642     7.53  |    645     7.34 
+claude-code          |    606    13.60  |    615    13.56  |    624    12.43  |    617    13.82  |    633    11.94  |    624    12.99  |    631    11.82 
+oh-my-pi             |    396    18.21  |    395    18.69  |    402    16.83  |    396    18.41  |    405    16.82  |    405    18.74  |    405    16.07 
+all but eval:swe-ben |   8334    11.99  |   8336    12.09  |   8512    10.65  |   8382    11.88  |   8574    10.54  |   8544    11.23  |   8565    10.56 
+
+by harness, on the requests every arm sent before the cut: requests, TTFT mean s
+harness              | requests | ec_full_c34 |   ec_full | ec_full_load |   unified | unified_load | unified_load_po | unified_load_fixedprice
+eval:swe-bench       |     7206 |      9.73 |      9.63 |      8.17 |      9.14 |      7.90 |      7.00 |      7.93
+hermes               |     2791 |     12.45 |     12.66 |     10.78 |     12.20 |     10.70 |     11.36 |     10.70
+pi                   |     1236 |      9.46 |      9.64 |      8.10 |      9.36 |      8.17 |      7.69 |      8.14
+opencode             |      936 |     11.10 |     10.58 |      9.25 |     10.86 |      9.11 |      9.50 |      9.34
+kilo                 |      683 |     15.43 |     15.72 |     13.43 |     15.28 |     13.32 |     14.89 |     13.47
+codex                |      640 |      8.58 |      8.80 |      7.43 |      8.62 |      7.09 |      7.44 |      7.19
+claude-code          |      605 |     13.60 |     13.38 |     12.02 |     13.57 |     11.42 |     12.46 |     11.24
+oh-my-pi             |      395 |     18.18 |     18.69 |     16.59 |     18.33 |     16.66 |     18.49 |     15.77
+all but eval:swe-ben |     8310 |     11.94 |     12.04 |     10.32 |     11.77 |     10.20 |     10.83 |     10.18
+
+hints sent (requests before the cut that name a next request)
+ec_full_c34             | table: 15052 hints of a wait and 510 of a session's end; of the first, 97.3% with an entry (by level {'*': 1722, 'tool': 5061, 'tool/word': 7866}), no-call replies 8.1%; true wait inside p10-p90: 72.1%; p50 / true wait: median 0.98, p10 0.13, p90 3.20
+ec_full                 | table: 15051 hints of a wait and 509 of a session's end; of the first, 97.3% with an entry (by level {'*': 1719, 'tool': 5062, 'tool/word': 7866}), no-call replies 8.1%; true wait inside p10-p90: 72.1%; p50 / true wait: median 0.98, p10 0.13, p90 3.18
+ec_full_load            | table: 15423 hints of a wait and 521 of a session's end; of the first, 97.3% with an entry (by level {'*': 1739, 'tool': 5185, 'tool/word': 8090}), no-call replies 8.1%; true wait inside p10-p90: 72.1%; p50 / true wait: median 0.98, p10 0.13, p90 3.18
+unified                 | table: 15195 hints of a wait and 513 of a session's end; of the first, 97.3% with an entry (by level {'*': 1727, 'tool': 5105, 'tool/word': 7958}), no-call replies 8.1%; true wait inside p10-p90: 72.2%; p50 / true wait: median 0.98, p10 0.13, p90 3.18
+unified_load            | table: 15581 hints of a wait and 526 of a session's end; of the first, 97.4% with an entry (by level {'*': 1748, 'tool': 5233, 'tool/word': 8190}), no-call replies 8.1%; true wait inside p10-p90: 72.2%; p50 / true wait: median 0.98, p10 0.13, p90 3.17
+unified_load_po         | table: 15606 hints of a wait and 524 of a session's end; of the first, 97.4% with an entry (by level {'*': 1740, 'tool': 5236, 'tool/word': 8222}), no-call replies 8.0%; true wait inside p10-p90: 72.3%; p50 / true wait: median 0.98, p10 0.13, p90 3.15
+unified_load_fixedprice | table: 15567 hints of a wait and 528 of a session's end; of the first, 97.4% with an entry (by level {'*': 1746, 'tool': 5234, 'tool/word': 8177}), no-call replies 8.1%; true wait inside p10-p90: 72.2%; p50 / true wait: median 0.98, p10 0.13, p90 3.17

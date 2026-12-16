@@ -1,5 +1,9 @@
 # Llama-3.3-70B on the RTX PRO 6000 box: the arrival-rate sweep (hand-off)
 
+> **2026-12-16:** the 4x RTX PRO 6000 Vast.ai box passed §3.7 and §3.8 here, and the five methods' check at H = 400,
+> but its drive cannot sustain the disk tiers' writes, so the evaluation moves to another box.
+> `RTX_70B_NEW_BOX_HANDOFF.md` has what was verified there and the steps for the next box; it cites this file's sections.
+
 Written 2026-12-05 on the laptop, for an agent (or a person) with a shell on the 8 x RTX PRO 6000 box. It turns
 `EVAL_PLAN.md` §5.8 (the box) and §4.15 (the arrival-rate sweep, run on Qwen3-14B in `rate/README.md`) into steps for
 Llama-3.3-70B-Instruct at tensor parallel (TP) 4. Nothing in it has run on that box: every command was checked
@@ -122,7 +126,8 @@ measures. `make_cell.py` and the launcher refuse the profile until then.
 | Checkout | this repo at `/home/wanhr/sglang`, at a commit that holds this file | §3.2 |
 | Login user | any; `/home/wanhr` must exist and be writable by it | §3.2 |
 | Docker with the NVIDIA runtime, `uv`, `git`, `rsync`, sudo | present | §3.1 |
-| An SSD of at least 2 TB that is not the root disk | present | §3.3 |
+| Time zone | UTC, as on the H200 box: SGLang and vLLM stamp their logs in local time, and §5.4's scripts read the stamps as UTC | §3.1, set in §3.4 |
+| An SSD of at least about 2.2 TB that is not the root disk (`env/host.md` item 4) | present | §3.3 |
 
 ## 3. Part 1: from the box to five check boots
 
@@ -156,9 +161,11 @@ echo "docker: $(docker info --format '{{.ServerVersion}}' 2>&1 | head -1); nvidi
 echo "uv: $(uv --version 2>&1 | head -1)"
 echo "cuda toolkits: $(ls -d /usr/local/cuda-* 2>/dev/null | tr '\n' ' ')"
 echo "memlock: $(ulimit -l)"
+echo "time zone: $(date +'%Z %z')"
 ```
 -> pass: about 1,744 GB of RAM (the plan's figure); a docker version and `nvidia runtime` at least 1; a `uv` version.
-The toolkits line may be empty for now (§3.8 says when one is needed).
+The toolkits line may be empty for now (§3.8 says when one is needed). Record the time zone; §3.4 sets it to UTC
+when it is not `+0000`.
 
 ```bash
 # host: the four GPUs every boot and run uses; record these lines in evaluations/rtx70b/LOG.md
@@ -236,19 +243,23 @@ lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,MODEL | grep -v loop
 echo "root source: $(findmnt -n -o SOURCE -T /)"
 echo "/mnt/ssd source: $(findmnt -n -o SOURCE -T /mnt/ssd 2>/dev/null || echo 'no such path')"
 ```
--> pick `<SSD_BLOCK>`: an NVMe of at least 2 TB that is not the root source's disk. If `/mnt/ssd` is already an SSD
+-> pick `<SSD_BLOCK>`: an NVMe of at least about 2.2 TB that is not the root source's disk (`env/host.md` item 4). If `/mnt/ssd` is already an SSD
 of its own (its source differs from the root source), skip the next block.
 
 ```bash
 # host: format a BLANK disk as ext4 and mount it at /mnt/ssd (destroys everything on <SSD_BLOCK>); it stops unless
-# the device has no filesystem, no partition and no mount
+# the device has no filesystem, no partition and no mount. The format flags are the H200 box's (RUNBOOK.md §2.2): no
+# 5 % root reserve, inode tables and journal written now instead of during the first runs; mounted noatime
 DEV=<SSD_BLOCK>
 { [ -b "$DEV" ] && [ "$(lsblk -n "$DEV" | wc -l)" = 1 ] && [ -z "$(lsblk -n -o FSTYPE,MOUNTPOINT "$DEV" | tr -d ' \n')" ] \
     || { echo "STOP: $DEV is missing, or has a filesystem, a partition or a mount: not formatting it"; false; }; } \
-&& sudo mkfs.ext4 -q -F "$DEV" && sudo mkdir -p /mnt/ssd && sudo mount "$DEV" /mnt/ssd \
-&& echo "mounted: $(findmnt -n -o SOURCE,FSTYPE,SIZE -T /mnt/ssd)"
+&& sudo mkfs.ext4 -q -F -m 0 -L ssd -E lazy_itable_init=0,lazy_journal_init=0,discard "$DEV" \
+&& sudo mkdir -p /mnt/ssd && sudo mount -o noatime "$DEV" /mnt/ssd \
+&& echo "mounted: $(findmnt -n -o SOURCE,FSTYPE,SIZE,OPTIONS -T /mnt/ssd)"
 ```
--> prints `mounted: <SSD_BLOCK> ext4 <size>`. A `STOP` line: the disk is not blank; ask the author which disk to use.
+-> prints `mounted: <SSD_BLOCK> ext4 <size> rw,noatime,...`. A `STOP` line: the disk is not blank; ask the author which
+disk to use. The H200 box also mounts with `discard`, but its device takes no discards (`discard_max_bytes` 0), so the
+option never sent anything there; leaving it off here keeps that.
 
 ```bash
 # host: the two store folders; the baselines write theirs as the login user
@@ -256,7 +267,25 @@ sudo mkdir -p /mnt/ssd/hicache_l3 /mnt/ssd/baselines && sudo chown "$(id -u):$(i
 echo "ssd: $(findmnt -n -o SOURCE,FSTYPE,SIZE,AVAIL -T /mnt/ssd)"
 echo "root: $(findmnt -n -o SOURCE -T /)"
 ```
--> pass: the `ssd` source differs from the `root` source; ext4 or xfs; at least 2 TB available. Record the line.
+-> pass: the `ssd` source differs from the `root` source; ext4 or xfs; at least about 2.2 TB available. On a smaller disk the SGLang cleaner can start deleting pages, which it never did on the H200: record the size and tell the author. Record the line.
+
+```bash
+# host: the SSD's format against the H200 box's (read-only): root reserve, features, lazy init, discard support
+DEV=$(findmnt -n -o SOURCE -T /mnt/ssd)
+DISK=$(lsblk -no PKNAME "$DEV" | head -1); [ -n "$DISK" ] || DISK=$(basename "$DEV")
+echo "reserved blocks: $(sudo tune2fs -l "$DEV" | sed -n 's/^Reserved block count: *//p')"
+echo "features: $(sudo tune2fs -l "$DEV" | sed -n 's/^Filesystem features: *//p')"
+echo "lazy init threads: $(pgrep -xc ext4lazyinit)"
+echo "discard_max_bytes: $(cat "/sys/class/block/$DISK/queue/discard_max_bytes")"
+echo "mount options: $(findmnt -n -o OPTIONS -T /mnt/ssd)"
+```
+-> pass: `reserved blocks: 0`, and `lazy init threads: 0` before the first run (another number: the kernel is still
+zeroing inode tables; wait until it prints 0). Record the other three lines. The H200 box prints (measured
+2026-12-14, `evaluations/env/host.md`): features `has_journal ext_attr resize_inode dir_index filetype needs_recovery
+extent 64bit flex_bg sparse_super large_file huge_file dir_nlink extra_isize metadata_csum`, `discard_max_bytes: 0`,
+mount options `rw,noatime,discard`. On xfs the first two lines print nothing (tune2fs reads ext4 only). An SSD that
+was already formatted (the first block skipped) and keeps a reserve: the cleaner's 90 % mark (§2's table) is then
+reached about 5 points early; record it and tell the author.
 
 ```bash
 # host: the SSD's sequential rates with O_DIRECT: writes a 20 GB file, reads it for 30 s, deletes it (about 2 min)
@@ -274,7 +303,7 @@ For comparison, the H200 box's volume reads about 2 GB/s raw (measured, `EVAL_PL
 recorded, so compare loosely).
 **If it differs:** the only SSD is the root disk: stop for the author. The filesystem is far over 3 TB: carry on and
 record its size; the SGLang cleaner's 90 % mark is then above LMCache's fixed 1,800 GB, which matters only if a store
-passes 1,800 GB (each `DONE` line prints `ssd used` and `baseline store`; the 14B's runs reached 710 GB, measured).
+passes 1,800 GB (each `DONE` line prints `ssd used` and `baseline store`). On the H200 the 14B's headline runs reached both limits: Continuum's LMCache store filled the 1.8 TB cap at cap 128, and unified's L3 held 1.92 TB at cap 96, 78 % of the disk (`env/host.md` item 4). The 70B writes 327,680 B of KV a token, twice the 14B's.
 **Expected lessons:** this SSD is probably faster than the H200 box's volume, which makes reading on demand cheaper for
 every system in this row. The plan assumed a cap at the H200 box's rate (§2, finding 10); none is applied, so the
 rate goes into the record and the author decides. The mount does not survive a reboot unless an `/etc/fstab` line is
@@ -284,60 +313,85 @@ added; §5.3's first block checks it before every launch.
 
 **Status:** not started
 **Goal:** one long-lived container `sglang_hicache` with the image and kernel package every SGLang number was taken
-with, which sees the GPUs, the repo, the weights folder and the SSD.
+with, which sees the GPUs, the repo, the weights folder and the SSD; and the host's clock in UTC, as on the H200 box.
 **Runs on:** host; inside it via `docker exec sglang_hicache ...`
-**Touches:** pulls about 20 GB into docker's storage; creates the container and `/home/wanhr/.cache/huggingface`;
-one `pip install` inside the container
+**Touches:** pulls about 20 GB into docker's storage and tags it; creates the container and
+`/home/wanhr/.cache/huggingface`; one `pip install` inside the container; the host's time zone when it is not UTC
 **Takes:** 15 to 30 min (estimate: the pull); GPU idle
 
 ```bash
-# host: pull the image (about 20 GB; skipped when present)
-IMAGE=lmsysorg/sglang:nightly-dev-20260907-30705c00
+# host: pull the image by its digest (about 20 GB; skipped when present), then give it the nightly tag the steps name
+IMAGE=lmsysorg/sglang@sha256:19b8fa1223cc339c1eae7a5b703f1a8c2543b5b119155bf3d7efaef18f77f007
+TAG=lmsysorg/sglang:nightly-dev-20260907-30705c00
 docker image inspect "$IMAGE" > /dev/null 2>&1 && echo "image: present" || { docker pull "$IMAGE" && echo "image: pulled"; }
+docker tag "$IMAGE" "$TAG" && echo "image: $(docker image inspect "$TAG" --format '{{index .RepoDigests 0}}')"
 ```
--> prints `image: present` or the pull's progress and `image: pulled`.
+-> prints `image: present` or the pull's progress and `image: pulled`, then
+`image: lmsysorg/sglang@sha256:19b8fa1223cc339c1eae7a5b703f1a8c2543b5b119155bf3d7efaef18f77f007`. `manifest unknown`:
+Docker Hub no longer holds the digest; stop for the author (no other image stands in for it).
 
 ```bash
-# host: create the container; refuses when the name exists or when /mnt/ssd is on the root disk. L3_DEVICE is the SSD
-# as the container sees it (our start script checks it); HF_HUB_OFFLINE keeps every boot off the network.
-IMAGE=lmsysorg/sglang:nightly-dev-20260907-30705c00
+# host: create the container; refuses when the name exists, when the tag is not the pinned digest, or when /mnt/ssd is
+# on the root disk. L3_DEVICE is the SSD as the container sees it (our start script checks it); HF_HUB_OFFLINE keeps
+# every boot off the network.
+IMAGE=lmsysorg/sglang@sha256:19b8fa1223cc339c1eae7a5b703f1a8c2543b5b119155bf3d7efaef18f77f007
+TAG=lmsysorg/sglang:nightly-dev-20260907-30705c00
+ID=$(docker image inspect -f '{{.Id}}' "$IMAGE" 2>/dev/null)
 mkdir -p /home/wanhr/.cache/huggingface
-SSD_SRC=$(docker run --rm --entrypoint findmnt -v /mnt/ssd:/mnt/ssd "$IMAGE" -n -o SOURCE -T /mnt/ssd | tail -1)
+SSD_SRC=$(docker run --rm --pull never --entrypoint findmnt -v /mnt/ssd:/mnt/ssd "$TAG" -n -o SOURCE -T /mnt/ssd | tail -1)
 echo "ssd source in a container: $SSD_SRC; root source: $(findmnt -n -o SOURCE -T /)"
-{ [ -n "$SSD_SRC" ] && [ "$SSD_SRC" != "$(findmnt -n -o SOURCE -T /)" ] || { echo "STOP: /mnt/ssd is on the root disk"; false; }; } \
+{ [ -n "$ID" ] && [ "$(docker image inspect -f '{{.Id}}' "$TAG" 2>/dev/null)" = "$ID" ] || { echo "STOP: $TAG is not the pinned digest"; false; }; } \
+&& { [ -n "$SSD_SRC" ] && [ "$SSD_SRC" != "$(findmnt -n -o SOURCE -T /)" ] || { echo "STOP: /mnt/ssd is on the root disk"; false; }; } \
 && { ! docker inspect sglang_hicache > /dev/null 2>&1 || { echo "STOP: sglang_hicache exists; docker start it, never recreate"; false; }; } \
-&& docker run -itd --name sglang_hicache \
+&& docker run -itd --pull never --name sglang_hicache \
      --gpus all --ipc=host --network=host --privileged \
      --ulimit memlock=-1:-1 --ulimit nofile=1048576:1048576 \
      -v /home/wanhr/sglang:/sgl-workspace/sglang \
      -v /home/wanhr/.cache/huggingface:/root/.cache/huggingface \
      -v /mnt/ssd:/mnt/ssd:rshared \
      -e L3_DEVICE="$SSD_SRC" -e HF_HUB_OFFLINE=1 \
-     "$IMAGE" /bin/zsh \
+     "$TAG" /bin/zsh \
 && echo "created: $(docker ps --format '{{.Names}} {{.Status}}' | grep sglang_hicache)"
 ```
 -> prints the two sources, a container id, then `created: sglang_hicache Up ...`. Flags as the H200 box's container
 (`RUNBOOK.md` §2.3) plus the two `-e`.
 
 ```bash
-# host: the kernel package the frozen engines need (ORACLE_PLAN.md:26-27), then what the container holds and sees
-docker exec sglang_hicache pip install --no-deps sglang-kernel==0.4.7 2>&1 | tail -1
+# host: the kernel package the frozen engines need, PyPI's sglang-kernel 0.4.7 wheel checked against its sha256
+docker exec sglang_hicache pip install --no-deps --require-hashes \
+    -r /sgl-workspace/sglang/agent_cache/evaluations/env/sglang_kernel.lock 2>&1 \
+  | grep -E '^(Successfully installed|Requirement already satisfied|ERROR)'
+```
+-> prints `Successfully installed sglang-kernel-0.4.7`. `ERROR: THESE PACKAGES DO NOT MATCH THE HASHES ...`: nothing
+was installed; stop for the author. Never install it by name alone (the engine's boot error suggests `pip install
+sglang-kernel --force-reinstall`): that brings the newest kernel and its dependencies.
+
+```bash
+# host: the host's time zone to UTC when it is not (the baselines run on the host and stamp their logs in its zone)
+[ "$(date +%z)" = +0000 ] && echo "host zone: already $(date +'%Z %z')" \
+  || { sudo timedatectl set-timezone Etc/UTC && echo "host zone: now $(date +'%Z %z')"; }
+```
+-> prints `host zone: already UTC +0000` or `host zone: now UTC +0000`. Record which in the log.
+
+```bash
+# host: what the container holds and sees
+docker exec sglang_hicache pip list --format=freeze | diff - /home/wanhr/sglang/agent_cache/evaluations/env/sglang_container_freeze.txt \
+  && echo "packages: equal to the H200 box's container"
 docker exec sglang_hicache bash -c 'pip list 2>/dev/null | grep -iE "^(torch|triton|sglang-kernel|flashinfer-python|nixl[a-z0-9-]*|transformers) "'
 docker exec sglang_hicache python3 -c "import torch; print('capability:', torch.cuda.get_device_capability(0), 'gpus:', torch.cuda.device_count())"
-docker exec sglang_hicache bash -c 'echo "memlock: $(ulimit -l)"; echo "L3_DEVICE: $L3_DEVICE"; echo "HF_HUB_OFFLINE: $HF_HUB_OFFLINE"; echo "repo: $(ls -d /sgl-workspace/sglang/agent_cache)"; echo "client: $(python3 -B /sgl-workspace/sglang/agent_cache/scripts/replay_programs.py --help | head -1 | cut -c1-40)"; echo "matplotlib: $(python3 -c "import matplotlib; print(matplotlib.__version__)" 2>&1 | tail -1)"'
+docker exec sglang_hicache bash -c 'echo "memlock: $(ulimit -l)"; echo "L3_DEVICE: $L3_DEVICE"; echo "HF_HUB_OFFLINE: $HF_HUB_OFFLINE"; echo "zone: $(date +"%Z %z")"; echo "repo: $(ls -d /sgl-workspace/sglang/agent_cache)"; echo "client: $(python3 -B /sgl-workspace/sglang/agent_cache/scripts/replay_programs.py --help | head -1 | cut -c1-40)"; echo "matplotlib: $(python3 -c "import matplotlib; print(matplotlib.__version__)" 2>&1 | tail -1)"'
 ```
--> pass: torch 2.13.0+cu130, triton 3.7.1, sglang-kernel 0.4.7, flashinfer-python 0.6.18, nixl 1.4.1, transformers
-5.12.1 (the image's pins, `RUNBOOK.md:455`, and `baselines/FROZEN.md` §3); `capability: (12, 0) gpus: 8`;
-`memlock: unlimited`; `L3_DEVICE` equal to the SSD source; `HF_HUB_OFFLINE: 1`; the repo path; a `usage:` line; a
-matplotlib version.
+-> pass: `packages: equal to the H200 box's container` (all 361 packages); torch 2.13.0+cu130, triton 3.7.1,
+sglang-kernel 0.4.7, flashinfer-python 0.6.18, nixl 1.4.1, transformers 5.12.1 (`baselines/FROZEN.md` §3,
+`evaluations/env/container.txt`); `capability: (12, 0) gpus: 8`; `memlock: unlimited`; `L3_DEVICE` equal to the SSD
+source; `HF_HUB_OFFLINE: 1`; `zone: UTC +0000`; the repo path; a `usage:` line; `matplotlib: 3.11.1`.
 
-**Expected result:** the four blocks' pass conditions.
-**If it differs:** another version of one of the six packages: stop; the image is the pin, do not upgrade inside it.
-`gpus: 0` or a CUDA error: the driver (§3.1). No matplotlib: `docker exec sglang_hicache pip install matplotlib`
-(figures only; it measures nothing).
-**Expected lessons:** the bind mount replaces only the Python package; the compiled kernels come from the image, which
-is why the image is fixed. After a reboot `docker start sglang_hicache` brings it back; never recreate it, or the
-first boots pay the kernel compiles again.
+**Expected result:** the five blocks' pass conditions.
+**If it differs:** a `<` or `>` line from the package check, or another version of one of the six packages: stop; the
+image and the kernel are the pin, do not upgrade inside it. `gpus: 0` or a CUDA error: the driver (§3.1).
+**Expected lessons:** the bind mount replaces only the Python package; the compiled kernels come from the image and
+the one kernel wheel, which is why both are pinned, the image by digest and the wheel by hash. After a reboot
+`docker start sglang_hicache` brings it back; never recreate it, or the first boots pay the kernel compiles again.
 
 ### 3.5 Engine copies, the trace, the weights
 
@@ -404,6 +458,11 @@ the commit: use the H200 box's copy as it is (it is what the 14B rows ran) and r
 **Expected lessons:** both SGLang lines need both engine copies (`unified` runs `engine_main1f68_20261201`,
 `sglang_hicache` runs `engine_fa3fix_20261122`); the launcher stops at its first check if either is missing.
 
+Enter the printed `<hash>` in place of `-` on the `llama3_3_70b.env` line of `evaluations/models/REVISIONS.txt`. The
+launcher refuses a profile without a pinned revision (`STOP: ...: .../REVISIONS.txt pins no revision for
+evaluations/models/llama3_3_70b.env (got '-')`). The copies rsynced from the H200 box must match
+`evaluations/ENGINES.txt`; check with `python3 -B evaluations/scripts/tree_id.py frozen/<copy>/python`.
+
 ### 3.6 The baselines' environments
 
 **Status:** not started
@@ -415,21 +474,23 @@ package: a recorded deviation)
 **Takes:** 30 to 60 min (estimate); GPU idle
 
 ```bash
-# host: the two PyPI environments from their lock files (setup.sh would resolve today's dependencies instead)
+# host: the two PyPI environments, installed from their lock files; each script then checks its venv against its lock
 cd /home/wanhr/sglang/agent_cache/baselines && for s in vllm_vanilla vllm_lmcache; do
-  ( cd "$s" && { [ -x .venv/bin/python ] || uv venv -q --python 3.12 .venv; } \
-      && uv pip install -q --python .venv/bin/python -r requirements.lock && echo "installed: $s" )
+  echo "$s: $(bash "$s/setup.sh" 2>&1 | tail -1)"
 done
 ```
--> prints `installed: vllm_vanilla` and `installed: vllm_lmcache`.
+-> prints `vllm_vanilla: vllm 0.33.0 torch 2.14.0... cuda available True` and `vllm_lmcache: vllm 0.33.0 lmcache
+0.5.7.post1 torch 2.14.0... cuda available True`. A `STOP: .venv differs from requirements.lock` line: stop and report
+what `bash <system>/setup.sh` prints above it.
 
 ```bash
-# host: the two forks at their pinned commits (each script clones, builds and rewrites its requirements.lock)
+# host: the two forks at their pinned commits (each script clones, builds, and stops when the venv differs from its
+# requirements.lock; neither rewrites the lock)
 cd /home/wanhr/sglang/agent_cache/baselines && bash tokencake/setup.sh 2>&1 | tail -2 && bash continuum/setup.sh 2>&1 | tail -2
 echo "lock files changed by the rebuild: $(git -C /home/wanhr/sglang status --short -- agent_cache/baselines | grep -c 'requirements.lock')"
 ```
 -> each script ends with a version line (`... tokencake ok`; `vllm 0.10.2 lmcache 0.3.6 torch 2.8.0 pin threshold
-...`). Pass: `lock files changed by the rebuild: 0`.
+...`). Pass: those two lines, and `lock files changed by the rebuild: 0`.
 
 ```bash
 # host: Continuum's environment gains FlashInfer 0.3.0, the release vLLM 0.10.2 expects, resolved as of its day
@@ -459,10 +520,10 @@ suffix is fine), torch 2.11.0+cu130, triton 3.6.0, flashinfer-python 0.6.11.post
 2.8.0, triton 3.4.0, flashinfer-python 0.3.0, lmcache 0.3.6; forks `1901ebf` and `316a587`.
 
 **Expected result:** the four blocks' pass conditions.
-**If it differs:** a lock changed in the second block: read its `git diff`. A different torch build for TokenCake
-(`+cu128` for `+cu130`) means its installer read another CUDA level from this driver: record it and carry on only if
-§3.8's boot passes; anything else: stop. FlashInfer 0.3.0 does not install as of 2025-09-16: stop; the plan's pin
-(`EVAL_PLAN.md` §3.7) is then wrong.
+**If it differs:** a `STOP: .venv differs from requirements.lock` line from a fork's script: stop and report the
+lines above it (`<` the lock, `>` the venv); the lock is unchanged. TokenCake's torch is the `+cu130` build whatever
+the driver (`tokencake/setup.sh` passes `--torch-backend=cu130`); a driver older than 580 cannot run it (§3.1).
+FlashInfer 0.3.0 does not install as of 2025-09-16: stop; the plan's pin (`EVAL_PLAN.md` §3.7) is then wrong.
 **Expected lessons:** the versions are the freeze. The one change, FlashInfer in Continuum's environment, is the
 deviation `EVAL_PLAN.md` §5.8 asks the author to accept; §5.5 reports it.
 
@@ -655,7 +716,8 @@ diverge, and the run hangs or computes on mismatched caches.
 Without `unified` there is no calibration (§5.1 measures `unified`'s capacity) and no sweep. Stop here, report Part 1
 (§5.5's list as far as it applies), and wait.
 
-When the author delivers `<ENGINE_TP>`:
+When the author delivers `<ENGINE_TP>`, it needs its own line in `evaluations/ENGINES.txt` (copy, commit,
+`git rev-parse <commit>:python`) before its first launch, or the launcher stops at its first check:
 
 ```bash
 # host: our arm's check boot on the delivered engine copy (replace <ENGINE_TP> with the folder's name; about 20 min)
@@ -989,6 +1051,9 @@ One line each, with the step it protects.
 - `plot_rate_sweep.py` and `rate_sweep_estimate.py` are wired to the 14B cell; use `plot_rate_ttft.py --cell --cap`
   (§5.4). `plot_ttft_over_time.py --footnote` says "one H200": do not pass `--footnote` here.
 - The mount at `/mnt/ssd` and the container do not come back by themselves after a reboot (§3.3, §3.4, §5.1's block).
+- A failed SGLang boot suggests `pip install sglang-kernel --force-reinstall`: never run it; reinstall from
+  `evaluations/env/sglang_kernel.lock` (§3.4).
+- A host clock outside UTC moves every server event §5.4's scripts place in a run's window; §3.4 sets the zone.
 - The token of §3.5 never goes into a file, a log or a command line that is recorded.
 
 ## 7. Layout and hygiene

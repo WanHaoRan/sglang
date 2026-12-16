@@ -19,7 +19,7 @@ def stamp(seconds: float) -> str:
 def step(at: float, *, analysis: str = "a", plan: str = "p", commands: list | None = None, complete: bool = False,
          screen: str = "New Terminal Output:\n$", prompt_tokens: int = 0, out: int = 9, message: str | None = None,
          reasoning: str | None = None) -> dict:
-    """An agent step whose reply arrived at `at`; commands are (keystrokes, duration) pairs."""
+    """An agent step stamped at `at`, once its commands have run; commands are (keystrokes, duration) pairs."""
     calls = [{"tool_call_id": f"c{i}", "function_name": "bash_command",
               "arguments": {"keystrokes": k, "duration": d}} for i, (k, d) in enumerate(commands or [])]
     if complete:
@@ -49,21 +49,28 @@ def calls_of(steps: list, *, latencies_s: list, stats: dict | None = None, **kw)
 
 
 def three_steps() -> list:
-    """Replies at 5 s, 20 s and 60 s; the calls behind the last two took 3 s and 10 s."""
-    return [step(5.0, commands=[("apt-get update && apt-get install -y r-base\n", 60)], prompt_tokens=100),
-            step(20.0, commands=[("cd /app && make\n", 30), ("ls\n", 0.1)], prompt_tokens=300),
-            step(60.0, complete=True, prompt_tokens=700)]
+    """The task prompt at 0 s; calls of 4, 3 and 10 s whose commands then ran 60.4, 30.5 and 0.2 s, so the steps are
+    stamped at 64.4, 97.9 and 108.1 s."""
+    return [step(64.4, commands=[("apt-get update && apt-get install -y r-base\n", 60)], prompt_tokens=100),
+            step(97.9, commands=[("cd /app && make\n", 30), ("ls\n", 0.1)], prompt_tokens=300),
+            step(108.1, complete=True, prompt_tokens=700)]
 
 
 class TrialCallsTest(unittest.TestCase):
-    def test_wait_is_the_step_gap_minus_the_next_latency(self):
+    def test_wait_is_the_previous_steps_command_run_time(self):
         calls, dropped = calls_of(three_steps(), latencies_s=[4.0, 3.0, 10.0])
         self.assertIsNone(dropped)
-        self.assertEqual([round(c["wait"], 3) for c in calls], [0.0, 12.0, 30.0])
+        self.assertEqual([round(c["wait"], 3) for c in calls], [0.0, 60.4, 30.5])
+
+    def test_the_first_run_time_starts_at_the_task_prompt(self):
+        calls, _ = calls_of([step(5.0, commands=[("ls\n", 1)]), step(9.0, complete=True)], latencies_s=[4.0, 1.0])
+        self.assertEqual([round(c["wait"], 3) for c in calls], [0.0, 1.0])
+        self.assertEqual(calls_of([step(3.0, commands=[("ls\n", 1)]), step(9.0, complete=True)],
+                                  latencies_s=[4.0, 1.0]), (None, "negative_wait"))
 
     def test_a_trial_cut_at_the_time_limit_has_one_more_latency(self):
         calls, _ = calls_of(three_steps(), latencies_s=[4.0, 3.0, 10.0, 7.0])
-        self.assertEqual([round(c["wait"], 3) for c in calls], [0.0, 12.0, 30.0])
+        self.assertEqual([round(c["wait"], 3) for c in calls], [0.0, 60.4, 30.5])
 
     def test_messages_are_the_chat_the_agent_keeps(self):
         calls, _ = calls_of(three_steps(), latencies_s=[4.0, 3.0, 10.0])
@@ -99,15 +106,15 @@ class TrialCallsTest(unittest.TestCase):
         self.assertEqual(calls_of([], latencies_s=[]), (None, "no_reply"))
         self.assertEqual(calls_of(three_steps(), latencies_s=[4.0, 3.0, 10.0], summarizations=1), (None, "summarized"))
         self.assertEqual(calls_of(three_steps(), latencies_s=[4.0, 3.0]), (None, "latency_count"))
-        self.assertEqual(calls_of(three_steps(), latencies_s=[4.0, 16.0, 10.0]), (None, "negative_wait"))
+        self.assertEqual(calls_of(three_steps(), latencies_s=[4.0, 40.0, 10.0]), (None, "negative_wait"))
         handoff = three_steps()
         handoff[1]["source"] = "user"
         self.assertEqual(calls_of(handoff, latencies_s=[4.0, 3.0, 10.0]), (None, "other_step_sources"))
 
     def test_clock_noise_is_clamped_not_dropped(self):
-        calls, dropped = calls_of(three_steps(), latencies_s=[4.0, 15.2, 10.0])
+        calls, dropped = calls_of(three_steps(), latencies_s=[4.0, 33.8, 10.0])
         self.assertIsNone(dropped)
-        self.assertEqual(calls[1]["wait"], 0.0)
+        self.assertEqual(calls[2]["wait"], 0.0)
 
 
 class ReplyTextTest(unittest.TestCase):

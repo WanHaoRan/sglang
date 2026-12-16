@@ -1,0 +1,50 @@
+2026-12-16T18:52:39Z disk: 4 writers x 400 files of 5242880 B = 8.39 GB: write 5.71 GB/s (1.5 s), read 3.09 GB/s (2.7 s)
+2026-12-16T18:52:44Z disk (16 writers): 16 writers x 100 files of 5242880 B = 8.39 GB: write 0.49 GB/s (17.2 s), read 5.49 GB/s (1.5 s)
+2026-12-16T18:53:15Z probe vllm_lmcache at 720000 tokens (58982400000 B of KV a GPU)
+connector:       kv_connector_module_path='lmcache.integration.vllm.lmcache_mp_connector'   (want lmcache.integration.vllm.lmcache_mp_connector unless CONNECTOR=bundled)
+LMCache L1:       now total is 28672 MB / 28672 MB   (want / 28610 MB: L1 pins memory as it grows)
+LMCache L2:       Created FS native L2 adapter: /mnt/ssd/baselines/lmcache (workers=4, odirect=True
+boot rc=0
+0, 92917 MiB, 4394 MiB, 97887 MiB
+1, 92917 MiB, 4394 MiB, 97887 MiB
+2, 92917 MiB, 4394 MiB, 97887 MiB
+3, 92917 MiB, 4394 MiB, 97887 MiB
+      1 GPU KV cache size: 720,000 tokens
+      4 Graph capturing finished in 5 secs, took 0.57 GiB
+      1 Initial free memory 93.41 GiB, reserved 54.93 GiB
+      3 Initial free memory 94.0 GiB, reserved 54.93 GiB
+      2 Model loading took 32.89 GiB memory and 15
+      2 Model loading took 32.89 GiB memory and 16
+stopped: vllm_lmcache_720000 (pid 75180); port 30000 free; GPU used 1 MiB
+2026-12-16T18:56:31Z probe continuum_lmcache at 720000 tokens (58982400000 B of KV a GPU)
+MoE kernel:          (want the Triton fused_moe H200 config)
+policy:          'scheduling_policy': 'continuum'   (want continuum; absent when fcfs, vLLM's default)
+LMCache:          LMCache INFO:[0m Initializing LRUCachePolicy [3m(lru.py:20:lmcache.v1.storage_backe
+boot rc=0
+0, 92238 MiB, 5073 MiB, 97887 MiB
+1, 92238 MiB, 5073 MiB, 97887 MiB
+2, 92238 MiB, 5073 MiB, 97887 MiB
+3, 92238 MiB, 5073 MiB, 97887 MiB
+      4 GPU KV cache size: 720,000 tokens
+      3 Model loading took 32.8894 GiB and 19
+      1 Model loading took 32.8894 GiB and 20
+stopped: continuum_lmcache_720000 (pid 76894); port 30000 free; GPU used 1 MiB
+2026-12-16T18:59:29Z probe tokencake at 720000 tokens (58982400000 B of KV a GPU)
+MoE kernel:          (want TRITON unless MOE_BACKEND=auto)
+TokenCake:        additional_config': {'tokencake': {}, TokenCakeConnector   (want {'tokencake': {} in offload-agent mode, and the connector when it offloads)
+events route:     400   (want 400: the route exists and rejects an empty event)
+boot rc=0
+0, 92502 MiB, 4809 MiB, 97887 MiB
+1, 92502 MiB, 4809 MiB, 97887 MiB
+2, 92502 MiB, 4809 MiB, 97887 MiB
+3, 92502 MiB, 4809 MiB, 97887 MiB
+      1 GPU KV cache size: 720,000 tokens
+      1 Graph capturing finished in 10 secs, took 0.59 GiB
+      4 Initial free memory 93.97 GiB, reserved 54.93 GiB
+      1 Model loading took 32.89 GiB memory and 18
+stopped: tokencake_720000 (pid 78024); port 30000 free; GPU used 1 MiB
+2026-12-16T19:02:59Z probes done
+4 writers x 3000 files of 5242880 B = 62.91 GB: write 5.06 GB/s (12.4 s), read 4.64 GB/s (13.6 s)
+8 writers x 1500 files of 5242880 B = 62.91 GB: write 0.23 GB/s (268.3 s), read 4.93 GB/s (12.8 s)
+16 writers: stopped at 19:09:39Z after the 8-writer run (it only wore the drive)
+2026-12-16T19:11:25Z after 3 min idle: 4 writers x 200 files of 5242880 B = 4.19 GB: write 0.08 GB/s (52.6 s), read 5.53 GB/s (0.8 s)

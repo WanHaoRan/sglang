@@ -22,6 +22,18 @@ the same tree at `/sgl-workspace/sglang/agent_cache/`.
 - `models/<model>.env`: a model profile, read by every launcher: model, weights, context, KV bytes per token, the GPU
   pool every system is pinned to, and the rope flags for SGLang and for the vLLMs.
 - `systems/unified.env`: our design's switches, copied from campaign 46's validated arm. Only our queue line names it.
+- `env/`: the environment every run ran in, recorded 2026-12-14:
+  - `container.txt`: the image's digest, id and build commit; CUDA, cuDNN, NCCL and Python; the container's options;
+  - `sglang_container_freeze.txt`: the container's 361 packages (`pip list --format=freeze`);
+  - `sglang_kernel.lock`: sglang-kernel 0.4.7 by hash, the one package installed after the image;
+  - `converters.lock`: the trace converters' venv;
+  - `host.md`: the H200 host, and what a rerun needs from its host.
+  `REPRODUCE.md`'s Environment section builds from them.
+- `ENGINES.txt`: the two engine copies the runs booted, each a git commit's `python/` with its tree id: `unified`'s
+  `engine_main1f68_20261201` is commit `1f68567e937674018752d908026b594da12c476b`, SGLang + HiCache's
+  `engine_fa3fix_20261122` is commit `a7791bd20ec7cd6594440a8f3ee1488bf3187cb1` (`REPRODUCE.md` §2);
+  `models/REVISIONS.txt`: the weights' Hugging Face revisions. The launcher checks both before every boot.
+- `REPRODUCE.md`: how a clone reruns a point and derives the tables and figures again.
 - `scripts/`:
   - `cut_trace.py`: one benchmark cut out of a converted trace (§2.3).
   - `make_cell.py`: writes a point folder from the validated and frozen queue lines (§2.4).
@@ -42,7 +54,24 @@ the same tree at `/sgl-workspace/sglang/agent_cache/`.
     or started mid-way, and each recorded request sent once, in order, with the trace's lengths (§2.6).
   - `closed_loop.py`: a cell's closed-loop accounting while every slot is in use, behind the cell's `KNEE.md`, with
     the work a request brought (mean prompt, uncached tokens, position k in its session) to compare caps.
+  - `plot_closed_loop.py`: `closed_loop.py`'s operating points as a figure, mean TTFT by cap while every slot is in
+    use (`headline/14B_FreeInference/figures/ttft_vs_sessions_s0.*`).
+  - `plot_time_points.py`: each 5-minute time point of a cell's runs, TTFT against the sessions in service and against
+    output tokens a second (`headline/14B_FreeInference/figures/time_points_*`).
   - `trace_profile.py`, `knees_c30.py`: planning profiles (`EVAL_PLAN.md` §3).
+  - `filter_trace.py`: a column trace derived from a converted one, sessions within a span bound (§2.3).
+  - `rate_sweep_estimate.py`: the arrival-rate sweep's planning model, from a cell's finished runs
+    (`profiles/rate_sweep_estimate_14B_FreeInference.txt`).
+  - `append_methods.py`: appends the three methods a cell's 0.125 and 0.025 pair left to those two points
+    (`rate/README.md`).
+  - `plot_rate_sweep.py`, `plot_rate_ttft.py`, `plot_rate_session_time.py`, `plot_rate_prefill_decode.py`: a rate
+    cell's figures over the arrival rate, each with its CSV, in `rate/figures/<cell>/`; `draw_cell_figures.sh` draws a
+    cell's ten (`rate/README.md`, "The figures, a folder a cell").
+  - `draw_timelines.sh`: the per-point figures (`plot_ttft_over_time.py`, `timeline_point.py`, `compare_point.py`) of
+    every point of the cells it is given.
+  - `check_readme_csv.py`: checks the numbers `rate/README.md` gives for a GAIA or Terminal-Bench cell against the
+    cell's CSV.
+  - `rate_tables.py`: the rate sweeps' cross-cell tables (`rate/README.md`, "The four cells' result").
 - `checks/<model>/`: check-boot logs, `summary.txt`, `rope/` probes.
 - `columns/<column>.md`: how each column trace was converted (written with its converter).
 - `headline/<model>_<benchmark>/` (e.g. `headline/14B_FreeInference/`): one cell of the headline (one model and
@@ -54,6 +83,20 @@ the same tree at `/sgl-workspace/sglang/agent_cache/`.
     `sglang_hicache`, `vllm_lmcache`, `continuum_lmcache`, `tokencake`;
   - `figures/`: the cell's figures, each as PNG, PDF and a CSV table view (e.g. `n24_s0_ttft_over_time.png`);
   - `runner.log`: the launcher's output; `README.md`: the cell's settings and status.
+- `rate/`: the arrival-rate sweeps (`EVAL_PLAN.md` §4.15 and §4.16), six cells at the rates 0.025 to 0.125:
+  - `README.md`: their settings, every run's result, the commands that ran and drew them;
+  - `r<rate>/<cell>/`: a rate's point and runs of a cell, laid out as `headline/<cell>/` (e.g.
+    `r125/14B_GAIA/points/n48_s0/`);
+  - `runner.log`, `runner_30B.log`, `runner_<cell>.log`: the launchers' output (the 14B and 30B SWE-bench sweeps,
+    then each GAIA and Terminal-Bench cell);
+  - `figures/<cell>/`: a cell's ten figures across the rates, every name starting with the cell;
+  - `launchers/`: the launch chains that ran the GAIA and Terminal-Bench cells, kept as records (`launchers/README.md`).
+- `profiles/`: the planning profiles of the traces and the rate sweep model's output.
+- `planning/gaia_tb_knee/`: the knee calculation of `EVAL_PLAN.md` §4.16.3, kept as records (its `README.md`).
+- `host_activity/`: the host's sysstat records of 2026-12-06 to 2026-12-14 and its boots (`README.md` there), and
+  `gpu_units.csv`, each run's launch time, boot and GPU unit (inferred for the 70 runs before 2026-12-08, whose
+  logs name no unit).
+- `KEEP.md`: the files outside this folder that running or re-deriving the evaluation needs.
 - Outside this folder:
   - `baselines/common/run_baselines.sh`: the launcher, shared with the baselines' records. It runs our arms and the
     baselines on one schedule; a point's `settings.env` names the model profile and, with `RUNS` and `POINT`, where
@@ -61,6 +104,7 @@ the same tree at `/sgl-workspace/sglang/agent_cache/`.
   - `baselines/FROZEN.md`: the frozen configuration of every baseline.
   - `data/eval/`: the column traces.
   - `results/eval_qwen3_14b_smoke_*`: the two smoke cells of §2.5, written before the evaluation layout.
+  - `scripts/srs_summary.py`: a run's SSD read dispatches and how many were refused host room (§2.6).
 
 ## 2. Steps
 
@@ -94,6 +138,12 @@ docker exec sglang_hicache bash /sgl-workspace/sglang/agent_cache/scripts/stop_s
 change the pool.
 **Expected lessons:** every system is pinned to this one number: SGLang in tokens (`--max-total-tokens`), the vLLMs in
 bytes (`GPU_KV_TOKENS x KV_BYTES_PER_TOKEN`), so "the same GPU memory" holds per model.
+
+The weights are pinned by revision. `models/REVISIONS.txt` gives each profile's Hugging Face repo and the snapshot
+its runs loaded: Qwen3-14B `40c069824f4251a91eefaf281ebe4c544efd3e18`, Qwen3-30B-A3B-Instruct-2507
+`0d7cf23991f47feeb3a57ecb4c9cee8ea4a17bfe`. The launcher stops unless the HF cache's `refs/main` names that snapshot;
+no engine is passed a revision, so each loads what `refs/main` names. The file's header has the download command. A
+new profile gets its line from its first download, and until then the launcher refuses it.
 
 ### 2.2 Check boots
 
@@ -135,34 +185,86 @@ under a burst; the check must leave it time, and the runs will show the same pre
 
 ### 2.3 Column traces
 
-**Status:** SWE-bench and LMCache's agentic traces done 2026-12-02; GitHub Copilot 2026 converted, verified and in
-`make_cell.py`'s columns with the settings the author chose 2026-12-02 (`columns/copilot.md`, section 8)
+**Status:** the evaluated columns' three traces are tracked in place under `data/eval/` with their `.stats.json`:
+FreeInference SWE-bench (cut 2026-12-02 by this step), GAIA (built 2026-12-08, `EVAL_PLAN.md` §4.16.1) and
+Terminal-Bench 2.0 (`terminal_bench_v2.programs.jsonl.gz`, rebuilt 2026-12-14 with the fixed converter; the 2026-12-08
+build `terminal_bench.programs.jsonl.gz` stays tracked as the record of the 50 superseded runs, `rate/README.md`, "The
+Terminal-Bench trace fix and rerun"). A clone needs none of the blocks below to rerun a point. The blocks rebuild the SWE-bench
+trace from the public release and check the result by its tree lines. LMCache's agentic traces and GitHub Copilot 2026
+were converted 2026-12-02 (`columns/lmcache.md`, `columns/copilot.md`); the author dropped both columns on 2026-12-08
+(D4), and their traces are not tracked
 **Goal:** one pinned trace file per column (`EVAL_PLAN.md` §3.2, D4).
-**Runs on:** host, CPU only
-**Touches:** `data/eval/` (new files; never overwritten)
-**Takes:** a few minutes for the cut
+**Runs on:** host, CPU only. The conversion needs the `zstd` command: the host has v1.5.5, the container
+`sglang_hicache` has none
+**Touches:** `data/freeinference_agentic/release/` (the download: 16 weeks, 135 files, 437 MB; files already there
+are kept); `data/rebuild/` (new: the rebuilt 16-week trace, 662 MB, its cut, their `.stats.json` and a log). The
+tracked traces are only read
+**Takes:** about 2 min to download (measured 2026-11-19 from the files' times: 15 weeks between 02:46 and 02:47 UTC);
+about 27 min for the 16-week conversion (measured 2026-11-19, one core); a few minutes for the cut; GPU idle
 
 ```bash
-# host: cut the SWE-bench agents out of the FreeInference trace
-cd /home/wanhr/sglang/agent_cache && python3 -B evaluations/scripts/cut_trace.py \
-  data/converted/freeinference_16w.programs.jsonl.gz data/eval/freeinference_swebench.programs.jsonl.gz --bench swe-bench
+# host: the 16 weeks the evaluated trace was built from (437 MB; skips files already on disk; stops if a week's
+# manifest changed since 2026-11-19)
+cd /home/wanhr/sglang/agent_cache && bash scripts/fetch_freeinference.sh
 ```
--> prints the stats and writes `<out>.stats.json`.
+-> one line a week, `<week>: <n> files listed, <k> downloaded now, <n> on disk` (7 or 8 files a week, 119 in all),
+then the folder's size, `418M`. Pass: no `FAILED` or `STOP` line. `STOP: ... differs from the one the evaluated
+trace was built from` means the publisher changed that week, so a conversion would build another trace. Set `REV=<commit>`
+(the script's `REV` line) to a dataset commit that holds the week's manifest and run again.
 
-**Expected result:** 1,035 sessions; 942 within 64K tokens (as the plan measured), 661 within 40,960, 1,033 within
-131,072 (measured 2026-12-02, `data/eval/freeinference_swebench.programs.jsonl.gz.stats.json`). The other columns, each
-converted by its own script and checked by an independent verifier (2026-12-02):
-- LMCache's agentic traces: `scripts/convert_lmcache_programs.py` ->
-  `data/eval/lmcache_agentic.programs.jsonl.gz`: 767 sessions, all within 131,072; rate 1.6 sessions a second (capped
-  mean span 119.6 s; durations fitted, the dataset records none); verdict sound (`columns/lmcache.md`).
-- GitHub Copilot 2026: `scripts/convert_copilot2026.py` -> `data/eval/copilot2026.programs.jsonl.gz`: 2,000 sessions
-  sampled uniformly from 115,425 eligible (multi-turn, within 131,072), rate 0.089 (capped mean span 2,146 s); verdict
-  fixable: at that rate runs at cap 128 take 4.5 to 6 h, past the 3 h wall cap, and the prefix rule is a choice
-  (`columns/copilot.md`). The author's settings (2026-12-02): `filter_trace.py` keeps the 1,836 sessions with a
-  capped span of at most 1.5 h under one system name (`data/eval/copilot2026_span90m_vs.programs.jsonl.gz`, rate
-  0.119), with the lengths prefix rule.
-**If it differs:** another count: the source trace or the harness grouping (`trace_profile.py`'s `BENCH`) changed.
-**Expected lessons:** a cut keeps the source's bytes, so a cell's sessions are FreeInference's, unchanged.
+```bash
+# host: convert the 16 weeks, in the build's order, into a new folder (about 27 min, one core)
+cd /home/wanhr/sglang/agent_cache && mkdir -p data/rebuild && nice -n 15 python3 -B scripts/convert_freeinference.py \
+  --input data/freeinference_agentic \
+  --weeks 2026-05-17_2026-05-23 2026-05-24_2026-05-30 2026-05-31_2026-06-06 2026-06-07_2026-06-13 \
+    2026-06-14_2026-06-20 2026-06-21_2026-06-27 2026-06-28_2026-07-04 2026-07-05_2026-07-11 \
+    2026-07-12_2026-07-18 2026-07-19_2026-07-25 2026-07-26_2026-08-01 2026-08-02_2026-08-08 \
+    2026-08-09_2026-08-15 2026-08-16_2026-08-22 2026-08-23_2026-08-29 2026-08-30_2026-09-05 \
+  --output data/rebuild/freeinference_16w.programs.jsonl.gz > data/rebuild/convert_freeinference_16w.log 2>&1
+echo "freeinference converter exit: $?"
+```
+-> `freeinference converter exit: 0`. The stats (at the end of the log, and in `<output>.stats.json`) hold
+`"files_verified": 119`, `"missing_files": []` and `"sessions": 12002`. `STOP: ... does not match its manifest
+entry` means a day file is short or changed: remove it and run the fetch again. The 2026-11-19 build ran these
+arguments with `--output data/converted/freeinference_16w.programs.jsonl.gz`. The weeks, in this order, and
+`--limit 0` are in the trace's header, which every FreeInference `client.jsonl` repeats. The converter overwrites an
+existing output, so a rebuild goes to `data/rebuild/`.
+
+```bash
+# host: cut the SWE-bench agents out of the rebuilt trace (a few minutes)
+cd /home/wanhr/sglang/agent_cache && python3 -B evaluations/scripts/cut_trace.py \
+  data/rebuild/freeinference_16w.programs.jsonl.gz data/rebuild/freeinference_swebench.programs.jsonl.gz --bench swe-bench
+```
+-> prints the stats and writes `<out>.stats.json`: `"trees": 1035`, and `"trees_within"` 661, 942 and 1033. The
+2026-12-02 cut wrote `data/eval/freeinference_swebench.programs.jsonl.gz` from `data/converted/`; `cut_trace.py`
+refuses to overwrite.
+
+```bash
+# host: the tree lines' hash of both rebuilt traces (CPU only, about 10 s)
+cd /home/wanhr/sglang/agent_cache && python3 -B -c "
+import sys; sys.path.insert(0, 'scripts'); import chat_calls
+for t in ('freeinference_16w', 'freeinference_swebench'):
+    print(t + ': trees_sha256', chat_calls.trees_sha256('data/rebuild/' + t + '.programs.jsonl.gz'))"
+```
+-> two lines. Pass, exactly:
+`freeinference_16w: trees_sha256 0014f33dc4bb60ca5ec01f695d1fae1ff511690ade60f97a9a38e25b2ca8876b`
+`freeinference_swebench: trees_sha256 5eb17d841cefdc98214fff85dd55ef746f0af6b057b8e0c5adfbb0b4f80fd286`
+
+**Expected result:** the two hashes above. They are those of the 2026-11-19 build (12,002 sessions, by
+`scripts/convert_freeinference.py` and `scripts/program_trace.py` at commit `ec73ba863e`) and of the tracked cut
+(measured 2026-12-14). The rebuilt files' own sha256 differ from the pins (`993523059a84...` for the 16 weeks,
+`4d318b19a461...` for the cut, which every FreeInference point pins), because the header carries the build's date
+and the gzip header its time. The tracked cut has 1,035 sessions: 942 within 64K tokens (as the plan measured), 661
+within 40,960 and 1,033 within 131,072 (measured 2026-12-02,
+`data/eval/freeinference_swebench.programs.jsonl.gz.stats.json`).
+**If it differs:** the 16 weeks' hash differs while every manifest passed: the converter changed since `ec73ba863e`
+(`git log -- scripts/convert_freeinference.py scripts/program_trace.py`). Only the cut's hash differs: the harness
+grouping changed (`trace_profile.py`'s `BENCH`).
+**Expected lessons:** a cut keeps the source's bytes, so a cell's sessions are FreeInference's, unchanged. The tree
+lines, not the file, identify a rebuilt trace. The cut's sessions come from five weeks: 6, 311, 339, 369 and 10 from
+the weeks starting 2026-05-31, 06-14, 06-21, 07-05 and 08-23. Fetching and converting those five alone (name them
+after `fetch_freeinference.sh`, and as `--weeks`) gives the same cut hash (checked 2026-12-14), but not the 16-week
+trace that `profiles/freeinference.json` describes.
 
 ### 2.4 A point folder
 
@@ -326,6 +428,18 @@ times). A `STOP` that a histogram's count differs from the client's answered req
 A `STOP` naming a request with no session means a stream no method recorded on a trace with more than one stream a
 session; `compare_point.py` names such a stream only when every record has one stream a session.
 
+```bash
+# host: one unified run's SSD read dispatches and how many were refused host room (CPU only, a few seconds)
+cd /home/wanhr/sglang/agent_cache && python3 -B scripts/srs_summary.py --run evaluations/headline/14B_FreeInference/unified/n128_s0
+```
+-> among its lines `srs_dispatch 46,393` and `srs_dispatch launched=0: 37,017`: the "37,017 of 46,393 refused" of
+`headline/14B_FreeInference/README.md` (measured 2026-12-14); every "N of M SSD read dispatches refused host room" in
+the cells' READMEs is this pair for the run named. Only `unified` logs these events. The counts are over the whole
+run. `--window START END` counts seconds from the server log's first `HICACHE_EVT` line, not from the client's start
+(the script looks for the client only in `client_*` folders, and evaluation runs have `programs_*`), so its 10-minute
+counts can differ by a few dispatches from those the READMEs give: `rate/r125/14B_GAIA/unified/n48_s0` at 0-600 s
+gives 23 of 80, where `rate/README.md` has 23 of 81 from the client's start.
+
 **Expected result:** on campaign 46 (a test), it reproduces the client's own mean TTFT, 10.987 s. The 2026-12-03
 changes (steady third by play id; a session finished only when all its requests were answered) left the pilot's cap-24
 values unchanged; at cap 128 each method's cut sessions' unsent requests equal the client's skipped count (checked).
@@ -371,3 +485,26 @@ rest after 1.29 s.
   `compare_point.py`, and `cell_summary.py`, `session_summary.py` and `plot_ttft_over_time.py`, which read points
   correctly.
 - **Wall cap and read timeout.** `DURATION=10800` stops new requests at 3 h; `--read-timeout 14400` stays above it.
+- **Arrivals and session order come from CPython's seeded `random`.** The client draws them
+  (`scripts/replay_programs.py:168` shuffles the trees with `random.Random("<seed>:order")`, `:628` draws the gaps
+  with `random.Random("<seed>:arrivals")`), and `cell_summary.py`, `session_summary.py`, `trace_fidelity.py`,
+  `rate_sweep_estimate.py` and the `plot_rate_*.py` draw them again rather than reading the runs' records. Every
+  client ran in the container on Python 3.12.3, and the tables and figures were derived on Python 3.12.3 too (the
+  host's and the container's): in all 170 runs each play record's `arrival_s` equals the re-derivation within
+  0.5 ms (checked 2026-12-14). Whether another
+  Python draws other sequences was not checked. If it does, `trace_fidelity.py` fails every run and
+  `plot_rate_sweep.py` stops at its 2 ms check, but `session_summary.py` times sessions from the wrong arrivals
+  without a warning. Derive the tables with Python 3.12 (§2.6).
+- **No measured run-to-run spread, so a reproduction has no tolerance yet.** Each point ran each method once, at seed
+  0 (seeds 1 and 2 are open), and `rate_sweep_estimate.py`'s spread over seeds comes from its model, not from runs.
+  The only repeat of a configuration is the 22-minute check of `unified` on `14B_GAIA` at 0.125 and cap 48
+  (`results/eval_r125_check/14B_GAIA/`; its queue line, `settings.env`, `inputs.sha256` and GPU unit equal
+  `rate/r125/14B_GAIA/points/n48_s0`'s). Over the requests sent in the first 1,200 s, all answered in both runs, it
+  sent 1,609 against the evaluation run's 1,642, with mean TTFT 12.09 against 12.78 s and median 6.36 against 7.20 s
+  (measured 2026-12-14): 2%, 5% and 12% apart. That is one method for 20 minutes; no baseline and no whole run was
+  repeated.
+- **The host keeps 7 days of sysstat.** `host_activity/` holds the only record of the host's CPU, memory and SSD load
+  during the runs: `/etc/sysstat/sysstat` sets `HISTORY=7`, and the `sysstat-summary` timer deletes older days at
+  00:07 UTC. Export each campaign's days and its boots right after it, as `host_activity/README.md` shows ("How it was
+  made"). The boots are recorded only in `/var/log/wtmp`, which `/etc/logrotate.d/wtmp` rotates monthly once it
+  passes 1 MB, keeping one old copy.

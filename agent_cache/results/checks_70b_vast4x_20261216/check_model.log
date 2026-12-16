@@ -1,0 +1,28 @@
+2026-12-16T17:21:14Z check_model.sh llama3_3_70b: ours hicache sglang_vanilla vllm_vanilla vllm_lmcache continuum continuum_lmcache tokencake
+=================== ours   2026-12-16T17:21:14Z   profile llama3_3_70b (meta-llama/Llama-3.3-70B-Instruct)
+retry interval:   'hicache_storage_prefetch_retry_poll_interval': 0   (want 0)
+read order:       'hicache_storage_read_order': 'deadline', 'hicache_storage_prefetch_pin_fraction': 0.3, srs banner 4 retry_poll_interval=0   (want deadline, pin 0.3, banner 1 retry_poll_interval=0)
+write policy:     'hicache_write_policy': 'write_through'   (want write_through)
+eviction policy:  'radix_eviction_policy': 'return_chance'   (want next_use)
+--- run dir: 20261216_172114_three_tier_wc_oracle_v2_nu_owned_custom_L1nat_H30
+server http://127.0.0.1:30000, model meta-llama/Llama-3.3-70B-Instruct, backend openai, prompt 20000 tokens, salt 18f1cbfee9d00373
+ok    cold       prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 29.581 s
+ok    warm       cached 19968 of 20000 (want all but one block of 64), TTFT 0.111 s against 29.581 s cold, first-token logprobs equal (largest difference 0.0088)
+ok    extend     prompt 22064, cached 19968 (want at least 19936), TTFT 2.648 s
+ok    host       after 150,000 filler tokens (164 s): cached 19968 of 20000 (want all but one block), TTFT 0.269 s against 0.111 s warm and 29.581 s cold, first-token logprobs against warm (19968 cached) equal (largest difference 0.0, tolerance 0.02); by tier {'device': 0, 'host': 19968, 'storage': 0}
+ok    ssd        after 400,000 filler tokens (439 s): cached 19968 of 20000 (want all but one block), TTFT 1.623 s against 0.111 s warm and 29.581 s cold, first-token logprobs against warm (19968 cached) equal (largest difference 0.0, tolerance 0.02); by tier {'device': 0, 'host': 0, 'storage': 19968}
+PASS: 5 of 5 checks passed
+ours: 8000 tokens, cached 0, 5 top logprobs, best 
+
+ours: 36000 tokens, cached 0, 5 top logprobs, best 	
+--- kernels and context in server.log:
+      1 'attention_backend': 'flashinfer'
+      1 'context_length': 65536
+      1 'json_model_override_args': '{}'
+      1 max_total_num_tokens=99968
+      1 'tp_size': 4
+=================== hicache   2026-12-16T17:39:47Z   profile llama3_3_70b (meta-llama/Llama-3.3-70B-Instruct)
+Multi-thread loading shards:   0% Completed | 0/30 [00:00<?, ?it/s]Multi-thread loading shards:   3% Completed | 1/30 [00:00<00:09,  3.09it/s]Multi-thread loading shards:   7% Completed | 2/30 [00:00<00:14,  1.98it/s]Multi-thread loading shards:  10% Completed | 3/30 [00:01<00:15,  1.72it/s]Multi-thread loading shards:  13% Completed | 4/30 [00:02<00:16,  1.62it/s]Multi-thread loading shards:  17% Completed | 5/30 [00:02<00:14,  1.68it/s]Multi-thread loading shards:  20% Completed | 6/30 [00:03<00:14,  1.62it/s]Multi-thread loading shards:  23% Completed | 7/30 [00:04<00:14,  1.59it/s]Multi-thread loading shards:  27% Completed | 8/30 [00:04<00:13,  1.58it/s]Multi-thread loading shards:  30% Completed | 9/30 [00:05<00:13,  1.56it/s]Multi-thread loading shards:  33% Completed | 10/30 [00:06<00:12,  1.63it/s]Multi-thread loading shards:  37% Completed | 11/30 [00:06<00:11,  1.61it/s]Multi-thread loading shards:  40% Completed | 12/30 [00:07<00:11,  1.58it/s]Multi-thread loading shards:  43% Completed | 13/30 [00:07<00:10,  1.58it/s]Multi-thread loading shards:  47% Completed | 14/30 [00:08<00:10,  1.56it/s]/opt/sglang_image/rootfs/usr/lib/python3.12/multiprocessing/resource_tracker.py:254: UserWarning: resource_tracker: There appear to be 4 leaked semaphore objects to clean up at shutdown
+  warnings.warn('resource_tracker: There appear to be %d '
+/opt/sglang_image/rootfs/usr/lib/python3.12/multiprocessing/resource_tracker.py:254: UserWarning: resource_tracker: There appear to be 1 leaked shared_memory objects to clean up at shutdown
+  warnings.warn('resource_tracker: There appear to be %d '

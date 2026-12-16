@@ -1,0 +1,45 @@
+{
+ "url": "http://127.0.0.1:30000",
+ "backend": "continuum",
+ "model": "meta-llama/Llama-3.3-70B-Instruct",
+ "prompt_tokens": 20000,
+ "stages": [
+  "gpu_evicted:150000:recomputed"
+ ],
+ "failed": 0,
+ "checks": [
+  {
+   "check": "cold",
+   "ok": true,
+   "text": "prompt 20000, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 40.318 s",
+   "ttft": 40.31755313114263,
+   "cached": 0
+  },
+  {
+   "check": "warm",
+   "ok": true,
+   "text": "cached 19984 of 20000 (want all but one block of 64), TTFT 0.102 s against 40.318 s cold, first-token logprobs equal (largest difference 0.0558)",
+   "ttft": 0.10186456609517336,
+   "cached": 19984,
+   "logprob_diff": 0.0558
+  },
+  {
+   "check": "extend",
+   "ok": true,
+   "text": "prompt 22064, cached 20000 (want at least 19936), TTFT 0.825 s",
+   "ttft": 0.8252020580694079,
+   "cached": 20000
+  },
+  {
+   "check": "gpu_evicted",
+   "ok": true,
+   "text": "after 150,000 filler tokens (50 s): cached 0 (want 0: recomputed), TTFT 6.788 s against 40.318 s cold, first-token logprobs equal (largest difference 0.0)",
+   "ttft": 6.788345493143424,
+   "cached": 0,
+   "logprob_diff": 0.0,
+   "fill_s": 50.185589587083086,
+   "metrics_moved": {},
+   "tiers": null
+  }
+ ]
+}

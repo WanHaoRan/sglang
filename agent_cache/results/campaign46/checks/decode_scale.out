@@ -1,0 +1,21 @@
+decode log intervals: 6619; with no prefill batch inside: 1364
+no prefill inside: running requests | intervals | context in decode K (median) | output tokens/s | ms per step
+       1 |  179 |     18 |    257 |    3.9
+       2 |   89 |     52 |    404 |    5.0
+       3 |  104 |     86 |    466 |    6.4
+       4 |   78 |     96 |    576 |    6.9
+       5 |   55 |    144 |    610 |    8.2
+       6 |   68 |    144 |    665 |    9.0
+     7-9 |   96 |    185 |    742 |   10.2
+   10-13 |   75 |    302 |    809 |   13.7
+   14-17 |  159 |    601 |    766 |   21.4
+   18-20 |  294 |    635 |    820 |   23.0
+   21-23 |  149 |    635 |    937 |   23.1
+   24-26 |   18 |    632 |   1055 |   23.3
+fit on them: ms per step = 3.4 + 0.52 x running + 0.0147 x context K; R2 0.97
+   1 running,     5 K context:   4.0 ms per step,   250 output tokens/s with no prefill
+  11 running,   320 K context:  13.9 ms per step,   794 output tokens/s with no prefill
+  22 running,   635 K context:  24.2 ms per step,   908 output tokens/s with no prefill
+  44 running,  1270 K context:  45.0 ms per step,   977 output tokens/s with no prefill
+  44 running,   635 K context:  35.7 ms per step,  1233 output tokens/s with no prefill
+full pool: 3553 intervals, 4285 s; 40 decode steps each by the fit: 3345 s (78 %); prefilled 16.8 M tokens in the other 941 s: 0.056 ms a token

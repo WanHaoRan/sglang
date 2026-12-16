@@ -1,0 +1,62 @@
+{
+ "url": "http://127.0.0.1:30000",
+ "backend": "vllm",
+ "model": "meta-llama/Llama-3.3-70B-Instruct",
+ "prompt_tokens": 19969,
+ "stages": [
+  "l1_cpu:150000:cached",
+  "l2_ssd:400000:cached"
+ ],
+ "failed": 0,
+ "checks": [
+  {
+   "check": "cold",
+   "ok": true,
+   "text": "prompt 19969, cached 0 (want 0), output 16 with 16 ids (want 16), TTFT 7.425 s",
+   "ttft": 7.424968279898167,
+   "cached": 0
+  },
+  {
+   "check": "warm",
+   "ok": true,
+   "text": "cached 19968 of 19969 (want all but one block of 256), TTFT 0.084 s against 7.425 s cold, first-token logprobs equal (largest difference 0.0173)",
+   "ttft": 0.08418932394124568,
+   "cached": 19968,
+   "logprob_diff": 0.0173
+  },
+  {
+   "check": "extend",
+   "ok": true,
+   "text": "prompt 22033, cached 19984 (want at least 19713), TTFT 5.177 s",
+   "ttft": 5.1771661271341145,
+   "cached": 19984
+  },
+  {
+   "check": "l1_cpu",
+   "ok": true,
+   "text": "after 150,000 filler tokens (83 s): cached 19968 of 19969 (want all but one block), TTFT 0.296 s against 0.084 s warm and 7.425 s cold, first-token logprobs against warm (19968 cached) equal (largest difference 0.0, tolerance 0.02)",
+   "ttft": 0.29622770799323916,
+   "cached": 19968,
+   "logprob_diff": 0.0,
+   "fill_s": 83.25992821995169,
+   "metrics_moved": {
+    "lmcache_mp_lookup_hit_l1_tokens_total{cache_salt=\"\",model_name=\"/home/wanhr/.cache/huggingface/hub/models--meta-llama--Llama-3.3-70B-Instruct/snapshots/6f6073b423013f6a7d4d9f39144961bfbfbc386b\"}": 19968.0
+   },
+   "tiers": null
+  },
+  {
+   "check": "l2_ssd",
+   "ok": true,
+   "text": "after 400,000 filler tokens (414 s): cached 19968 of 19969 (want all but one block), TTFT 19.337 s against 0.084 s warm and 7.425 s cold, first-token logprobs against warm (19968 cached) equal (largest difference 0.0, tolerance 0.02)",
+   "ttft": 19.336704693967476,
+   "cached": 19968,
+   "logprob_diff": 0.0,
+   "fill_s": 413.8129464800004,
+   "metrics_moved": {
+    "lmcache_mp_l2_load_completed_requests_total{l2_name=\"fs_native\"}": 1.0,
+    "lmcache_mp_lookup_hit_l2_tokens_total{cache_salt=\"\",model_name=\"/home/wanhr/.cache/huggingface/hub/models--meta-llama--Llama-3.3-70B-Instruct/snapshots/6f6073b423013f6a7d4d9f39144961bfbfbc386b\"}": 19968.0
+   },
+   "tiers": null
+  }
+ ]
+}

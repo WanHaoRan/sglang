@@ -1,0 +1,70 @@
+2026-12-16T17:51:44Z check_model.sh llama3_3_70b: ours hicache sglang_vanilla vllm_vanilla vllm_lmcache continuum continuum_lmcache tokencake
+ours: PASS (check and probe; run 20261216_175148_three_tier_wc_oracle_v2_nu_owned_custom_L1nat_H30)
+hicache: PASS (check and probe; run 20261216_180013_three_tier_wc_custom_L1100000_H30)
+sglang_vanilla: PASS (check and probe; run 20261216_180835_hbm_lru_custom_L1100000_H160)
+vllm_vanilla: PASS (check and probe; run 20261216_181239_vllm_vanilla)
+vllm_lmcache: PASS (check and probe; run 20261216_181843_vllm_lmcache)
+continuum: PASS (check and probe; run 20261216_183349_continuum_continuum)
+continuum_lmcache: PASS (check and probe; run 20261216_183917_continuum_continuum_lmcache)
+tokencake: PASS (check and probe; run 20261216_184601_tokencake_offload-agent)
+--- rope probes across engines (control_no_yarn: our engine without the override, if probed):
+prompt 8000 tokens: largest logprob difference over shared top tokens (top token agrees?)
+           continuum vs continuum_lmcache  0.0  same top
+           continuum vs hicache            0.0443  same top
+           continuum vs ours               0.0443  same top
+           continuum vs sglang_vanilla     0.0443  same top
+           continuum vs tokencake          0.0502  same top
+           continuum vs vllm_lmcache       0.0514  same top
+           continuum vs vllm_vanilla       0.039  same top
+   continuum_lmcache vs hicache            0.0443  same top
+   continuum_lmcache vs ours               0.0443  same top
+   continuum_lmcache vs sglang_vanilla     0.0443  same top
+   continuum_lmcache vs tokencake          0.0502  same top
+   continuum_lmcache vs vllm_lmcache       0.0514  same top
+   continuum_lmcache vs vllm_vanilla       0.039  same top
+             hicache vs ours               0.0  same top
+             hicache vs sglang_vanilla     0.0  same top
+             hicache vs tokencake          0.0319  same top
+             hicache vs vllm_lmcache       0.0488  same top
+             hicache vs vllm_vanilla       0.0416  same top
+                ours vs sglang_vanilla     0.0  same top
+                ours vs tokencake          0.0319  same top
+                ours vs vllm_lmcache       0.0488  same top
+                ours vs vllm_vanilla       0.0416  same top
+      sglang_vanilla vs tokencake          0.0319  same top
+      sglang_vanilla vs vllm_lmcache       0.0488  same top
+      sglang_vanilla vs vllm_vanilla       0.0416  same top
+           tokencake vs vllm_lmcache       0.0325  same top
+           tokencake vs vllm_vanilla       0.0423  same top
+        vllm_lmcache vs vllm_vanilla       0.0592  same top
+prompt 36000 tokens: largest logprob difference over shared top tokens (top token agrees?)
+           continuum vs continuum_lmcache  0.0  same top
+           continuum vs hicache            0.0447  same top
+           continuum vs ours               0.0447  same top
+           continuum vs sglang_vanilla     0.0447  same top
+           continuum vs tokencake          0.0521  DIFFERENT top
+           continuum vs vllm_lmcache       0.0508  same top
+           continuum vs vllm_vanilla       0.0375  same top
+   continuum_lmcache vs hicache            0.0447  same top
+   continuum_lmcache vs ours               0.0447  same top
+   continuum_lmcache vs sglang_vanilla     0.0447  same top
+   continuum_lmcache vs tokencake          0.0521  DIFFERENT top
+   continuum_lmcache vs vllm_lmcache       0.0508  same top
+   continuum_lmcache vs vllm_vanilla       0.0375  same top
+             hicache vs ours               0.0  same top
+             hicache vs sglang_vanilla     0.0  same top
+             hicache vs tokencake          0.0387  DIFFERENT top
+             hicache vs vllm_lmcache       0.0062  same top
+             hicache vs vllm_vanilla       0.0428  same top
+                ours vs sglang_vanilla     0.0  same top
+                ours vs tokencake          0.0387  DIFFERENT top
+                ours vs vllm_lmcache       0.0062  same top
+                ours vs vllm_vanilla       0.0428  same top
+      sglang_vanilla vs tokencake          0.0387  DIFFERENT top
+      sglang_vanilla vs vllm_lmcache       0.0062  same top
+      sglang_vanilla vs vllm_vanilla       0.0428  same top
+           tokencake vs vllm_lmcache       0.0325  DIFFERENT top
+           tokencake vs vllm_vanilla       0.0667  DIFFERENT top
+        vllm_lmcache vs vllm_vanilla       0.0367  same top
+largest difference between engines: 0.0667
+2026-12-16T18:52:28Z ALL CHECKS ENDED

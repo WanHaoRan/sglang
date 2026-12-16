@@ -1,0 +1,33 @@
+nothing to stop here: n48_s0 is not a host-side baseline boot
+already stopped: n48_s0 (pid 96338)
+SSD stores wiped: 0 files left
+switches from evaluations/systems/unified.env: 32 env flags
+L3 cleaner marks: 92.344,83.663 (L3_BUDGET_GIB 1600; 292 of 2048 GiB in use)
+arm: three_tier_wc_oracle_v2_nu_owned  level: custom_L1nat_H100 (L1=natural tokens, host=100 GB)  model: meta-llama/Llama-3.3-70B-Instruct  ctx: 131072  run dir: /sgl-workspace/sglang/agent_cache/results/../results/calib_70b_vast4x_20261216/check_h400/unified/70B_FreeInference/unified/n48_s0  extra: --attention-backend fa3 --max-total-tokens 720000 --host 127.0.0.1 --hicache-storage-next-turn-read-timing expected_cost --hicache-storage-next-turn-memory-price 5e-5 --hicache-storage-next-turn-price-learning off --hicache-storage-next-turn-soft-pins on --radix-eviction-policy return_chance --radix-eviction-policy-config {"horizon_s":30,"queued_order":"farthest"} --hicache-size 100 --tp-size 4 --attention-backend flashinfer --mem-fraction-static 0.94
+engine: /sgl-workspace/sglang/agent_cache/frozen/engine_tp_20261206/python/sglang
+launched three_tier_wc_oracle_v2_nu_owned: pid 99394   (watch: tail -f /sgl-workspace/sglang/agent_cache/results/../results/calib_70b_vast4x_20261216/check_h400/unified/70B_FreeInference/unified/n48_s0/server.log)
+/sgl-workspace/sglang/agent_cache/scripts/start_server.sh: line 221: 99394 Killed                  env SGLANG_LOG_MS=1 "${ENVV[@]}" setsid nohup python3 -m sglang.launch_server "${ARGS[@]}" > "$RUN/server.log" 2>&1 < /dev/null
+STOP: three_tier_wc_oracle_v2_nu_owned died during startup; last lines:
+  File "/sgl-workspace/sglang/agent_cache/frozen/engine_tp_20261206/python/sglang/srt/mem_cache/hybrid_cache/hybrid_pool_assembler.py", line 2146, in build
+    host_pool_group, cache_controller = build_kv_only_stack(
+                                        ^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/agent_cache/frozen/engine_tp_20261206/python/sglang/srt/mem_cache/hybrid_cache/hybrid_pool_assembler.py", line 410, in build_kv_only_stack
+    host_pool_group = build_kv_only_group(
+                      ^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/agent_cache/frozen/engine_tp_20261206/python/sglang/srt/mem_cache/hybrid_cache/hybrid_pool_assembler.py", line 239, in build_kv_only_group
+    kv_host_pool = build_kv_host_pool(
+                   ^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/agent_cache/frozen/engine_tp_20261206/python/sglang/srt/mem_cache/hybrid_cache/hybrid_pool_assembler.py", line 167, in build_kv_host_pool
+    return kv_host_pool_cls(
+           ^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/agent_cache/frozen/engine_tp_20261206/python/sglang/srt/mem_cache/pool_host/mha.py", line 143, in __init__
+    super().__init__(
+  File "/sgl-workspace/sglang/agent_cache/frozen/engine_tp_20261206/python/sglang/srt/mem_cache/pool_host/base.py", line 226, in __init__
+    raise ValueError(
+ValueError: Not enough host memory available. Requesting 100.00 GB but only have 70.10 GB free. Please reduce the size of the hierarchical cache.
+
+[2026-12-16 20:11:31.753] Received sigquit from a child process. It usually means the child failed.
+[2026-12-16 20:11:31.753] kill_process_tree called: parent_pid=99394, include_parent=True, pid=99394
+STAGE FAILED unified (boot)
+nothing to stop here: n48_s0 is not a host-side baseline boot
+already stopped: n48_s0 (pid 99394)

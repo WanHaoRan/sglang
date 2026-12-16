@@ -1,0 +1,38 @@
+# The Hugging Face revision each model profile's runs loaded (evaluations/models/<model>.env). No engine is passed a
+# revision: each loads the snapshot that the HF cache's refs/main names, and the vLLM-family servers on the host resolve
+# main at the Hub on every boot, rewriting refs/main (a moved main would download another snapshot). So, before the
+# first boot, before each boot and after each arm, baselines/common/run_baselines.sh stops unless refs/main equals the
+# profile's revision here and that snapshot holds the weights; each LAUNCH line records it (model_rev=). A folder
+# without MODEL_PROFILE runs qwen3_30b_a3b.env's model. "-": no run yet; the launcher refuses the profile until its
+# first download's snapshot is entered here.
+#
+# How the two revisions were established (2026-12-14, host, read-only):
+# - the HF cache (/home/wanhr/.cache/huggingface/hub, the container's /root/.cache/huggingface/hub) holds one snapshot
+#   of each model, and refs/main names it; no snapshot was added after the downloads (snapshots/ last changed
+#   2026-12-02 05:47 UTC for the 14B, before its first run, and 2026-09-22 02:24 UTC for the 30B);
+# - every SGLang run of the evaluation logs that snapshot in its server.log ("Found local HF snapshot"): 38 runs of the
+#   14B and 30 of the 30B, no other revision (counted 2026-12-14, the 20 of the Terminal-Bench v1 runs included, now
+#   in results/eval_tb_v1_20261214/);
+# - the 102 baseline runs (the 30 of the Terminal-Bench v1 runs included) log revision None or main, which resolve to refs/main; their boots rewrote refs/main with the
+#   same id (its mtime follows a TokenCake boot of the 14B, 2026-12-12 23:24 UTC, and a Continuum boot of the 30B,
+#   2026-12-13 22:58 UTC), and none downloaded a second snapshot.
+#
+# Download a pinned snapshot (container sglang_hicache, which binds the host's HF cache; writes the snapshot and points
+# refs/main at it, which a download by commit id does not do; set REPO and REV from a line below):
+#   docker exec -e REPO=Qwen/Qwen3-14B -e REV=40c069824f4251a91eefaf281ebe4c544efd3e18 sglang_hicache python3 -c "
+#   import os
+#   from huggingface_hub import snapshot_download
+#   path = snapshot_download(os.environ['REPO'], revision=os.environ['REV'])
+#   ref = os.path.join(os.path.dirname(os.path.dirname(path)), 'refs', 'main')
+#   os.makedirs(os.path.dirname(ref), exist_ok=True)
+#   open(ref, 'w').write(os.environ['REV'])  # no newline: huggingface_hub reads the file whole
+#   print('snapshot:', path, 'refs/main:', open(ref).read())"
+#   -> prints "snapshot: /root/.cache/huggingface/hub/models--Qwen--Qwen3-14B/snapshots/<REV> refs/main: <REV>".
+#
+# <profile> <Hugging Face repo id> <revision>
+evaluations/models/qwen3_14b.env Qwen/Qwen3-14B 40c069824f4251a91eefaf281ebe4c544efd3e18
+evaluations/models/qwen3_30b_a3b.env Qwen/Qwen3-30B-A3B-Instruct-2507 0d7cf23991f47feeb3a57ecb4c9cee8ea4a17bfe
+# The 70B on the 4x RTX PRO 6000 box (2026-12-16): the official repo is gated and no token was used, so its 36 files
+# came from a public mirror and each was checked against the official tree at this revision (sha256 of the LFS
+# files, git blob ids of the rest; evaluations/rtx70b/LOG.md, evaluations/rtx70b/setup/fetch_llama33_mirror.py).
+evaluations/models/llama3_3_70b.env meta-llama/Llama-3.3-70B-Instruct 6f6073b423013f6a7d4d9f39144961bfbfbc386b

@@ -6,6 +6,25 @@ how the sessions were selected, what `trace_profile.py` measures on it, the arri
 caveats. Written 2026-12-02 (UTC). Paths are under `/home/wanhr/sglang/agent_cache/` unless they start with `/`. Numbers
 are tagged measured (with a source), derived (with the inputs) or estimate.
 
+**A planning record.** The author dropped this column on 2026-12-08 (`EVAL_PLAN.md` D4), so it was never evaluated.
+Its trace and raw data (`data/eval/lmcache_agentic.programs.jsonl.gz`, `/home/wanhr/data/lmcache/`) and §6's venv and
+rebuild folder (under `/home/wanhr/agent_cache_dev/`) are not in the repository, so the numbers below cannot be rebuilt
+from a clone alone. §6.1's venv, with transformers unpinned, is not the one the GAIA and Terminal-Bench converters ran
+in: that one is `evaluations/env/converters.lock` (`EVAL_PLAN.md` §4.16.1). §2's duration fit is still in use: those
+converters take its constants (`--dur-model 0.742,0.00850,0.0000770`), and they re-derive from the tracked SWE-bench
+trace:
+
+```bash
+# host: the duration fit on the SWE-bench column's sessions within 64K (stdlib python; under a second)
+cd /home/wanhr/sglang/agent_cache && python3 -B -c "
+import sys; sys.path.insert(0, 'scripts'); import convert_lmcache_programs as c
+m = c.fit_dur_model('data/eval/freeinference_swebench.programs.jsonl.gz', max_context=65536)
+print('dur fit:', {k: m[k] for k in ('a', 'b_per_out', 'c_per_new', 'r2', 'requests')})"
+```
+-> `dur fit: {'a': 0.7421507974489847, 'b_per_out': 0.00850081647146657, 'c_per_new': 7.695737096707984e-05, 'r2':
+0.6013, 'requests': 49210}` (checked 2026-12-14). Pass: a, b and c round to the converters' 0.742, 0.00850 and
+0.0000770, with R^2 0.6013 over 49,210 requests.
+
 ## 0. The short version
 
 - **Trace:** `data/eval/lmcache_agentic.programs.jsonl.gz`, 4,094,073 bytes; its decompressed content has sha256

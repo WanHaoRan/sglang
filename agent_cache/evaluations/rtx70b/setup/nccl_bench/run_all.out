@@ -1,0 +1,93 @@
+=== sglang_image default () 2026-12-16T17:41:07Z
+rc=0
+python 3.12.3  torch 2.13.0+cu130  nccl 2.29.7  NCCL env: NCCL_DEBUG=INFO NCCL_DEBUG_SUBSYS=INIT,GRAPH NCCL_VERSION=2.28.3-1
+allreduce prefill 1024 tok       16.0 MiB      5.757 ms  algbw    2.91 GB/s  busbw    4.37 GB/s
+allreduce prefill 8192 tok      128.0 MiB     45.583 ms  algbw    2.94 GB/s  busbw    4.42 GB/s
+allreduce x160 at 8192 tokens (one chunk's): 7.203 s
+gemm gpu 0 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 396 TFLOPS
+gemm gpu 1 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 386 TFLOPS
+gemm gpu 2 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 391 TFLOPS
+gemm gpu 3 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 390 TFLOPS
+      6 via SHM/direct
+      1 via SHM/dire/0-82000
+      1 via SHM/diallreduce
+=== sglang_image p2p_off (NCCL_P2P_DISABLE=1) 2026-12-16T17:41:43Z
+rc=0
+python 3.12.3  torch 2.13.0+cu130  nccl 2.29.7  NCCL env: NCCL_DEBUG=INFO NCCL_DEBUG_SUBSYS=INIT,GRAPH NCCL_P2P_DISABLE=1 NCCL_VERSION=2.28.3-1
+allreduce prefill 1024 tok       16.0 MiB      5.587 ms  algbw    3.00 GB/s  busbw    4.50 GB/s
+allreduce prefill 8192 tok      128.0 MiB     40.334 ms  algbw    3.33 GB/s  busbw    4.99 GB/s
+allreduce x160 at 8192 tokens (one chunk's): 7.022 s
+gemm gpu 0 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 395 TFLOPS
+gemm gpu 1 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 394 TFLOPS
+gemm gpu 2 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 395 TFLOPS
+gemm gpu 3 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 397 TFLOPS
+      8 via SHM/direct
+=== vllm_lmcache default () 2026-12-16T17:42:06Z
+rc=0
+python 3.12.14  torch 2.14.0+cu130  nccl 2.30.7  NCCL env: NCCL_DEBUG=INFO NCCL_DEBUG_SUBSYS=INIT,GRAPH NCCL_VERSION=2.28.3-1
+allreduce prefill 1024 tok       16.0 MiB      5.137 ms  algbw    3.27 GB/s  busbw    4.90 GB/s
+allreduce prefill 8192 tok      128.0 MiB     38.414 ms  algbw    3.49 GB/s  busbw    5.24 GB/s
+allreduce x160 at 8192 tokens (one chunk's): 6.442 s
+gemm gpu 0 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 390 TFLOPS
+gemm gpu 1 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 390 TFLOPS
+gemm gpu 2 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 390 TFLOPS
+gemm gpu 3 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 391 TFLOPS
+      6 via SHM/direct
+      1 via SHM/di/0-82000
+      1 via SHM/allreduce
+=== vllm_lmcache p2p_off (NCCL_P2P_DISABLE=1) 2026-12-16T17:42:41Z
+rc=0
+python 3.12.14  torch 2.14.0+cu130  nccl 2.30.7  NCCL env: NCCL_DEBUG=INFO NCCL_DEBUG_SUBSYS=INIT,GRAPH NCCL_P2P_DISABLE=1 NCCL_VERSION=2.28.3-1
+allreduce prefill 1024 tok       16.0 MiB      5.814 ms  algbw    2.89 GB/s  busbw    4.33 GB/s
+allreduce prefill 8192 tok      128.0 MiB     41.478 ms  algbw    3.24 GB/s  busbw    4.85 GB/s
+allreduce x160 at 8192 tokens (one chunk's): 6.943 s
+gemm gpu 0 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 396 TFLOPS
+gemm gpu 1 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 395 TFLOPS
+gemm gpu 2 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 396 TFLOPS
+gemm gpu 3 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 396 TFLOPS
+      8 via SHM/direct
+=== tokencake default () 2026-12-16T17:43:04Z
+rc=0
+python 3.12.14  torch 2.11.0+cu130  nccl 2.28.9  NCCL env: NCCL_DEBUG=INFO NCCL_DEBUG_SUBSYS=INIT,GRAPH NCCL_VERSION=2.28.3-1
+allreduce prefill 1024 tok       16.0 MiB      5.775 ms  algbw    2.91 GB/s  busbw    4.36 GB/s
+allreduce prefill 8192 tok      128.0 MiB     44.462 ms  algbw    3.02 GB/s  busbw    4.53 GB/s
+allreduce x160 at 8192 tokens (one chunk's): 7.169 s
+gemm gpu 0 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 397 TFLOPS
+gemm gpu 1 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 394 TFLOPS
+gemm gpu 2 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 396 TFLOPS
+gemm gpu 3 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 397 TFLOPS
+      8 via SHM/direct/direct
+=== tokencake p2p_off (NCCL_P2P_DISABLE=1) 2026-12-16T17:43:29Z
+rc=0
+python 3.12.14  torch 2.11.0+cu130  nccl 2.28.9  NCCL env: NCCL_DEBUG=INFO NCCL_DEBUG_SUBSYS=INIT,GRAPH NCCL_P2P_DISABLE=1 NCCL_VERSION=2.28.3-1
+allreduce prefill 1024 tok       16.0 MiB      5.706 ms  algbw    2.94 GB/s  busbw    4.41 GB/s
+allreduce prefill 8192 tok      128.0 MiB     44.429 ms  algbw    3.02 GB/s  busbw    4.53 GB/s
+allreduce x160 at 8192 tokens (one chunk's): 7.207 s
+gemm gpu 0 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 397 TFLOPS
+gemm gpu 1 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 394 TFLOPS
+gemm gpu 2 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 396 TFLOPS
+gemm gpu 3 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 397 TFLOPS
+      8 via SHM/direct/direct
+=== continuum default () 2026-12-16T17:43:54Z
+rc=0
+python 3.12.14  torch 2.8.0+cu128  nccl 2.27.3  NCCL env: NCCL_DEBUG=INFO NCCL_DEBUG_SUBSYS=INIT,GRAPH NCCL_VERSION=2.28.3-1
+allreduce prefill 1024 tok       16.0 MiB      5.458 ms  algbw    3.07 GB/s  busbw    4.61 GB/s
+allreduce prefill 8192 tok      128.0 MiB     44.162 ms  algbw    3.04 GB/s  busbw    4.56 GB/s
+allreduce x160 at 8192 tokens (one chunk's): 6.891 s
+gemm gpu 0 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 363 TFLOPS
+gemm gpu 1 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 360 TFLOPS
+gemm gpu 2 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 362 TFLOPS
+gemm gpu 3 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 363 TFLOPS
+      8 via SHM/direct/direct
+=== continuum p2p_off (NCCL_P2P_DISABLE=1) 2026-12-16T17:44:19Z
+rc=0
+python 3.12.14  torch 2.8.0+cu128  nccl 2.27.3  NCCL env: NCCL_DEBUG=INFO NCCL_DEBUG_SUBSYS=INIT,GRAPH NCCL_P2P_DISABLE=1 NCCL_VERSION=2.28.3-1
+allreduce prefill 1024 tok       16.0 MiB      5.677 ms  algbw    2.96 GB/s  busbw    4.43 GB/s
+allreduce prefill 8192 tok      128.0 MiB     46.614 ms  algbw    2.88 GB/s  busbw    4.32 GB/s
+allreduce x160 at 8192 tokens (one chunk's): 7.379 s
+gemm gpu 0 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 362 TFLOPS
+gemm gpu 1 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 359 TFLOPS
+gemm gpu 2 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 361 TFLOPS
+gemm gpu 3 (NVIDIA RTX PRO 6000 Blackwell Workstation Edition): 363 TFLOPS
+      8 via SHM/direct/direct
+=== done 2026-12-16T17:44:43Z

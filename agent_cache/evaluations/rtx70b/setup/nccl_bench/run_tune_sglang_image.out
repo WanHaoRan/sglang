@@ -1,0 +1,51 @@
+=== sglang_image p2p_sys (NCCL_P2P_LEVEL=SYS) 2026-12-16T17:45:03Z
+rc=0
+allreduce decode 64 req           1.0 MiB      0.102 ms  algbw   10.33 GB/s  busbw   15.49 GB/s
+allreduce prefill 1024 tok       16.0 MiB      1.372 ms  algbw   12.23 GB/s  busbw   18.34 GB/s
+allreduce prefill 8192 tok      128.0 MiB     10.778 ms  algbw   12.45 GB/s  busbw   18.68 GB/s
+allreduce x160 at 8192 tokens (one chunk's): 1.725 s
+      8 via P2P/CUMEM
+Channel 01/02 : 0 1 2 3
+=== sglang_image p2p_sys_ce (NCCL_P2P_LEVEL=SYS NCCL_P2P_USE_CUDA_MEMCPY=1) 2026-12-16T17:45:14Z
+rc=0
+allreduce decode 64 req           1.0 MiB      0.357 ms  algbw    2.94 GB/s  busbw    4.41 GB/s
+allreduce prefill 1024 tok       16.0 MiB      1.089 ms  algbw   15.41 GB/s  busbw   23.12 GB/s
+allreduce prefill 8192 tok      128.0 MiB      8.456 ms  algbw   15.87 GB/s  busbw   23.81 GB/s
+allreduce x160 at 8192 tokens (one chunk's): 1.350 s
+      8 via P2P/CUMEM/CE
+Channel 01/02 : 0 1 2 3
+=== sglang_image p2p_sys_ch8 (NCCL_P2P_LEVEL=SYS NCCL_MIN_NCHANNELS=8) 2026-12-16T17:45:26Z
+rc=0
+allreduce decode 64 req           1.0 MiB      0.128 ms  algbw    8.20 GB/s  busbw   12.31 GB/s
+allreduce prefill 1024 tok       16.0 MiB      1.422 ms  algbw   11.80 GB/s  busbw   17.70 GB/s
+allreduce prefill 8192 tok      128.0 MiB     11.052 ms  algbw   12.14 GB/s  busbw   18.22 GB/s
+allreduce x160 at 8192 tokens (one chunk's): 1.767 s
+     32 via P2P/CUMEM
+Channel 07/08 : 0 1 2 3
+=== sglang_image shm_ce (NCCL_SHM_USE_CUDA_MEMCPY=1 NCCL_SHM_MEMCPY_MODE=3) 2026-12-16T17:45:38Z
+rc=0
+allreduce decode 64 req           1.0 MiB      0.379 ms  algbw    2.77 GB/s  busbw    4.15 GB/s
+allreduce prefill 1024 tok       16.0 MiB      5.909 ms  algbw    2.84 GB/s  busbw    4.26 GB/s
+allreduce prefill 8192 tok      128.0 MiB     47.798 ms  algbw    2.81 GB/s  busbw    4.21 GB/s
+allreduce x160 at 8192 tokens (one chunk's): 7.611 s
+      6 via SHM/direct
+      1 via SHM/diallreduce
+      1 via SHM/d/
+Channel 01/02 : 0 1 2 3
+=== sglang_image shm_ch8 (NCCL_MIN_NCHANNELS=8) 2026-12-16T17:46:03Z
+rc=0
+allreduce decode 64 req           1.0 MiB      0.481 ms  algbw    2.18 GB/s  busbw    3.27 GB/s
+allreduce prefill 1024 tok       16.0 MiB     12.157 ms  algbw    1.38 GB/s  busbw    2.07 GB/s
+allreduce prefill 8192 tok      128.0 MiB     96.246 ms  algbw    1.39 GB/s  busbw    2.09 GB/s
+allreduce x160 at 8192 tokens (one chunk's): 15.359 s
+     32 via SHM/direct
+Channel 07/08 : 0 1 2 3
+=== sglang_image shm_ch16 (NCCL_MIN_NCHANNELS=16) 2026-12-16T17:46:44Z
+rc=0
+allreduce decode 64 req           1.0 MiB      0.446 ms  algbw    2.35 GB/s  busbw    3.53 GB/s
+allreduce prefill 1024 tok       16.0 MiB     11.201 ms  algbw    1.50 GB/s  busbw    2.25 GB/s
+allreduce prefill 8192 tok      128.0 MiB     94.980 ms  algbw    1.41 GB/s  busbw    2.12 GB/s
+allreduce x160 at 8192 tokens (one chunk's): 15.241 s
+     64 via SHM/direct
+Channel 15/16 : 0 1 2 3
+=== done 2026-12-16T17:47:26Z

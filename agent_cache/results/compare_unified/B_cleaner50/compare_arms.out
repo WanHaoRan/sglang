@@ -1,0 +1,62 @@
+===== B_cleaner50: freeinference_16w.programs.jsonl.gz; 0.1 users/s, cap 128, 160 GB, gaps x1, 7200 s; requests sent before 6600 s
+play numbers name one session across arms: yes
+
+arm          | users in finished | requests req/min out tok/s | TTFT mean     p50     p90     p99 |   first returning |   GPU  host   SSD recomputed delivered/ideal | errors longest s
+ec_full      |      613      485 |    15370   139.7       655 |     11.56    8.48   25.06   57.48 |   11.39     11.56 |  0.20  0.60  0.14       0.07           0.991 |      0       716
+unified      |      624      496 |    15675   142.5       668 |     10.86    8.46   23.33   55.60 |   11.33     10.84 |  0.19  0.60  0.15       0.06           0.998 |      0       667
+unified_load |      636      508 |    16040   145.8       682 |      9.66    7.20   21.01   50.07 |    9.83      9.65 |  0.20  0.61  0.13       0.06           0.997 |      0       638
+users in: users with a request sent before the cut; finished: sessions that ended before it; first: a user's first request; longest: the slowest recorded request (over 600 s means some sent before the cut may be missing)
+
+by send time: requests | TTFT mean s | returning requests that read from SSD | prompt tokens recomputed
+  minutes |             ec_full             |             unified             |          unified_load          
+     0-10 |   1028     0.15    0.1%    8.0% |   1025     0.14    0.0%    8.0% |   1029     0.14    0.0%    8.0%
+    10-30 |   3168     0.52    3.4%    6.1% |   3172     0.50    2.4%    6.1% |   3180     0.49    2.2%    6.0%
+    30-60 |   4597     6.29    8.2%    6.4% |   4630     6.20   11.0%    6.1% |   4703     5.20    9.8%    6.1%
+   60-110 |   6577    22.34   26.1%    7.0% |   6848    20.42   24.9%    5.7% |   7128    18.06   22.1%    5.8%
+
+users: wait for a slot (first send - arrival) and session length; 613 users started before the cut in every arm, 485 sessions ended before it in every arm
+arm          | slot wait mean     p50     max | shared users mean     p50 | session mean, shared     p50
+ec_full      |           71.3     0.0   591.1 |              71.3     0.0 |                901.1   629.7
+unified      |           63.2     0.0   518.5 |              55.6     0.0 |                879.0   612.5
+unified_load |           47.9     0.0   401.2 |              36.1     0.0 |                837.7   587.8
+
+requests sent before the cut in every arm: 15366, of 613 users
+arm          | TTFT mean     p50     p90
+ec_full      |     11.55    8.47   25.01
+unified      |     10.56    8.16   22.45
+unified_load |      9.06    6.56   19.91
+
+pairs (B - A on the requests both sent before the cut; interval over users, 95 %)
+A            B            | requests users |   A mean   B mean |    B - A            interval | B faster
+ec_full      unified      |    15366   613 |    11.55    10.56 |    -0.99 [   -1.18,    -0.81] |    58.6%
+ec_full      unified_load |    15370   613 |    11.56     9.07 |    -2.49 [   -2.75,    -2.22] |    66.0%
+unified      unified_load |    15675   624 |    10.86     9.41 |    -1.45 [   -1.62,    -1.28] |    59.2%
+
+by harness: requests, TTFT mean s (each arm's own requests before the cut)
+harness              |     ec_full      |     unified      |   unified_load  
+eval:swe-bench       |   7135    10.36  |   7308     9.50  |   7494     8.53 
+hermes               |   2770    13.17  |   2806    12.59  |   2868    11.11 
+pi                   |   1215     9.97  |   1250     9.36  |   1281     8.80 
+opencode             |    922    11.51  |    943    11.02  |    967     9.73 
+kilo                 |    686    16.51  |    685    15.62  |    700    13.84 
+codex                |    639     8.91  |    641     8.76  |    645     7.26 
+claude-code          |    598    13.82  |    614    14.02  |    628    11.83 
+oh-my-pi             |    385    19.17  |    399    18.14  |    406    16.18 
+all but eval:swe-ben |   8235    12.59  |   8367    12.05  |   8546    10.65 
+
+by harness, on the requests every arm sent before the cut: requests, TTFT mean s
+harness              | requests |   ec_full |   unified | unified_load
+eval:swe-bench       |     7135 |     10.36 |      9.14 |      7.89
+hermes               |     2769 |     13.16 |     12.36 |     10.57
+pi                   |     1215 |      9.97 |      8.85 |      7.89
+opencode             |      922 |     11.51 |     10.67 |      8.94
+kilo                 |      683 |     16.45 |     15.57 |     13.59
+codex                |      639 |      8.91 |      8.70 |      7.16
+claude-code          |      598 |     13.82 |     13.64 |     11.13
+oh-my-pi             |      385 |     19.17 |     17.85 |     15.87
+all but eval:swe-ben |     8231 |     12.59 |     11.78 |     10.08
+
+hints sent (requests before the cut that name a next request)
+ec_full      | table: 14869 hints of a wait and 501 of a session's end; of the first, 97.3% with an entry (by level {'*': 1712, 'tool': 4987, 'tool/word': 7767}), no-call replies 8.1%; true wait inside p10-p90: 72.0%; p50 / true wait: median 0.98, p10 0.13, p90 3.21
+unified      | table: 15162 hints of a wait and 513 of a session's end; of the first, 97.3% with an entry (by level {'*': 1730, 'tool': 5088, 'tool/word': 7939}), no-call replies 8.1%; true wait inside p10-p90: 72.2%; p50 / true wait: median 0.98, p10 0.13, p90 3.18
+unified_load | table: 15517 hints of a wait and 523 of a session's end; of the first, 97.4% with an entry (by level {'*': 1743, 'tool': 5213, 'tool/word': 8151}), no-call replies 8.1%; true wait inside p10-p90: 72.2%; p50 / true wait: median 0.98, p10 0.13, p90 3.17

@@ -11,7 +11,8 @@ the knee.
 `/home/wanhr/agent_cache_dev/gaia_tb_knee/chain_14b.sh`; at 01:20 UTC that chain was stopped before its Terminal-Bench
 part (the knee estimates had moved) and `/home/wanhr/agent_cache_dev/gaia_tb_knee/chain_rest.sh` queued cap 12 here,
 then the other three cells' test flights; the author stopped that queue at
-01:20 UTC (below)
+01:20 UTC (below). Both chains are kept, byte for byte, as records in `evaluations/rate/launchers/`, whose
+README says what each ran
 **Goal:** `unified`'s window throughput and cycle below the knee (12), just past it (16) and at the candidate cap (32).
 **Runs on:** the H200, one run at a time (`baselines/common/run_baselines.sh`, container `sglang_hicache`); GPU unit
 `GPU-2eb1bb10-d60c-8de3-8829-efc16d740cba` (the box was preempted twice on 2026-12-08; every SWE-bench run was on
