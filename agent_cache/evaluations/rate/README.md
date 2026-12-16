@@ -1351,6 +1351,8 @@ only the output name changed (log `data/eval/convert_terminal_bench_v2.log`).
 - **Launched** 05:17:31 UTC 2026-12-14 by `launchers/chain_tb_v2.sh` from zsh with `&` (its lines in
   `runner_TerminalBench_v2.log`), on `GPU-6c5e15e6-320e-0807-642b-f64f97098a18`, the unit of the v1 runs since
   2026-12-11. The first `LAUNCH` line: `engine_tree=ce2c4b15...`, `model_rev=40c06982...` (the 14B), `nice=5`.
+- **Done** 10:33:10 UTC 2026-12-16 (`ALL DONE`): 50 runs, all 0 errors, in one boot on the same GPU unit (no
+  preemption); the result is "The rerun's result" below.
 
 ### The rerun's runs
 
@@ -1426,6 +1428,74 @@ reads them; each compares with the same method's v1 run at that rate (archived) 
 `30B_TerminalBench` (v2) at 0.075, `tokencake`: done 04:06 UTC, 4,503 requests, 0 errors, `trace_fidelity.py` PASS (203 of 276 started, 73 never); all 64 slots in use from 1,440 s; window 900-3000 s: 1.373 requests a second (v1 1.367), mean TTFT 13.22 s (13.60), p50 3.45 (3.42), p95 52.8 (59.3), p99 150.5 s (158.8); 41.0 ms an output token; 3,102 of a request's 18,000 prompt tokens uncached on average; of the window's 161 sessions the median waited 138 s for a slot (195), 26 never started (27) and 41 were still waiting at 3,000 s (43).
 `30B_TerminalBench` (v2) at 0.075, `sglang_hicache`: done 05:09 UTC, 5,125 requests, 0 errors, `trace_fidelity.py` PASS (223 of 276 started, 53 never); all 64 slots in use from 2,400 s; window 900-3000 s: 1.640 requests a second (v1 1.640), mean TTFT 9.51 s (9.75), p50 6.20 (6.58), p95 31.3 (33.0), p99 67.2 s (67.5); 25.8 ms an output token; 1,859 of a request's 22,286 prompt tokens uncached on average; of the window's 161 sessions 6 never started (4) and 18 were still waiting at 3,000 s (18).
 **`30B_TerminalBench` (v2) 0.075 complete (05:09 UTC 12-16).** Requests answered a second: `unified` 1.710, vLLM + LMCache 1.641, HiCache 1.640, TokenCake 1.373, Continuum 1.250, so `unified` serves 1.04 times the best baseline (v1: 1.04). Mean TTFT: `unified` 8.69 s, HiCache 9.51, vLLM + LMCache 10.31, TokenCake 13.22, Continuum 22.36; p95: `unified` 24.3 s, vLLM + LMCache 27.2, HiCache 31.3, TokenCake 52.8, Continuum 83.3; p99: `unified` 34.6 s, vLLM + LMCache 35.0, HiCache 67.2, TokenCake 150.5, Continuum 477.6. The p50 is lower for Continuum (3.20 s), TokenCake (3.45) and HiCache (6.20) than for `unified` (6.90). The runner went on to 0.100 (`sglang_hicache` first) at 05:09:36 UTC.
+`30B_TerminalBench` (v2) at 0.100, `sglang_hicache`: done 06:13 UTC, 4,664 requests, 0 errors, `trace_fidelity.py` PASS (211 of 372 started, 161 never); all 64 slots in use from 1,020 s; window 900-3000 s: 1.353 requests a second (v1 1.394), mean TTFT 20.92 s (19.93), p50 14.25 (14.38), p95 70.2 (71.6), p99 90.9 s (94.5); 26.5 ms an output token; 4,430 of a request's 22,967 prompt tokens uncached on average; of the window's 208 sessions the median waited 777 s for a slot (723), 96 never started (95) and 109 were still waiting at 3,000 s (106).
+`30B_TerminalBench` (v2) at 0.100, `tokencake`: done 07:17 UTC, 4,218 requests, 0 errors, `trace_fidelity.py` PASS (194 of 372 started, 178 never); all 64 slots in use from 900 s; window 900-3000 s: 1.191 requests a second (v1 1.312), mean TTFT 19.20 s (17.66), p50 7.67 (6.03), p95 68.6 (77.0), p99 177.7 s (163.8); 47.3 ms an output token; 3,664 of a request's 18,025 prompt tokens uncached on average; of the window's 208 sessions the median waited 952 s for a slot (851), 113 never started (102) and 129 were still waiting at 3,000 s (113).
+`30B_TerminalBench` (v2) at 0.100, `unified`: done 08:21 UTC, 5,896 requests, 0 errors, `trace_fidelity.py` PASS (244 of 372 started, 128 never); all 64 slots in use from 1,020 s; window 900-3000 s: 1.615 requests a second (v1 1.614), mean TTFT 15.73 s (15.80), p50 15.54 (15.31), p95 28.3 (30.8), p99 34.0 s (37.5); 25.6 ms an output token; of the window's 208 sessions the median waited 676 s for a slot (676), 63 never started (65) and 90 were still waiting at 3,000 s (90); 0 of 296 SSD read dispatches refused host room. Its hints over the hour: the next pause inside the picked entry's [p10, p90] for 73 % of requests (v1 74 %), the typical p50 miss x2.15 (v1 x2.57).
+`30B_TerminalBench` (v2) at 0.100, `continuum_lmcache`: done 09:28 UTC, 4,314 requests, 0 errors, `trace_fidelity.py` PASS (196 of 372 started, 176 never; 1 request retried by the client); all 64 slots in use from 960 s; window 900-3000 s: 1.114 requests a second (v1 1.106), mean TTFT 26.65 s (26.74), p50 4.59 (3.96), p95 139.1 (153.6), p99 360.4 s (297.6); 36.5 ms an output token; a session's first request 135.3 s, later ones 22.9 s (v1 167.8 and 21.8); of the window's 208 sessions the median waited 1,033 s for a slot (1,029), 111 never started (112) and 129 were still waiting at 3,000 s (129).
+`30B_TerminalBench` (v2) at 0.100, `vllm_lmcache`: done 10:33 UTC, 5,499 requests, 0 errors, `trace_fidelity.py` PASS (234 of 372 started, 138 never); all 64 slots in use from 1,020 s; window 900-3000 s: 1.525 requests a second (v1 1.524), mean TTFT 17.16 s (17.35), p50 15.77 (15.87), p95 34.5 (38.9), p99 45.9 s (51.5); 27.4 ms an output token; of the window's 208 sessions the median waited 746 s for a slot (699), 73 never started (71) and 98 were still waiting at 3,000 s (99).
+**`30B_TerminalBench` (v2) 0.100 complete (10:33 UTC 12-16).** Requests answered a second: `unified` 1.615, vLLM + LMCache 1.525, HiCache 1.353, TokenCake 1.191, Continuum 1.114, so `unified` serves 1.06 times the best baseline (v1: 1.06). Mean TTFT: `unified` 15.73 s, vLLM + LMCache 17.16, TokenCake 19.20, HiCache 20.92, Continuum 26.65; p95: `unified` 28.3 s, vLLM + LMCache 34.5, TokenCake 68.6, HiCache 70.2, Continuum 139.1; p99: `unified` 34.0 s, vLLM + LMCache 45.9, HiCache 90.9, TokenCake 177.7, Continuum 360.4. The p50 is lower for Continuum (4.59 s), TokenCake (7.67) and HiCache (14.25) than for `unified` (15.54). The chain ended with `ALL DONE` at 10:33:10 UTC: the rerun's 50 runs are done.
+
+### The rerun's result (50 runs, done 2026-12-16 10:33 UTC)
+
+**Checks (2026-12-16 about 10:40 UTC).** All 50 runs ended with 0 errors and `trace_fidelity.py` PASS on every one of
+the ten points. `python3 -B evaluations/scripts/check_readme_csv.py <cell> --tag v2` matches every v2 number above
+with the final CSVs: 215 of 215 for `14B_TerminalBench`, 205 of 205 for `30B_TerminalBench`. Both cells' final figures
+(no "(interim)") are in `figures/<cell>/`, and each point's timelines in `r*/<cell>/figures/`
+(`evaluations/scripts/draw_cell_figures.sh`, `draw_timelines.sh`). `unified` refused host room to none of its 4,358
+SSD read dispatches over the ten points. Its hints over each hour: the next pause inside the picked entry's
+[p10, p90] for 72 to 74 % of requests on v2 (73 to 74 % on v1), and the typical p50 miss x1.94 to x2.17 on v2
+(x2.34 to x2.58 on v1), at all ten points (`/home/wanhr/agent_cache_dev/tbfix_20261214/smoke_hints.py`).
+
+**`unified` over the best baseline in requests answered a second**, v1 then v2:
+
+| Cell (cap) | 0.025 | 0.050 | 0.075 | 0.100 | 0.125 |
+|---|---|---|---|---|---|
+| `14B_TerminalBench` (48) | 1.00, 1.00 | 1.07, 1.06 | 1.09, 1.09 | 1.07, 1.06 | 1.05, 1.07 |
+| `30B_TerminalBench` (64) | 1.00, 1.00 | 1.00, 1.00 | 1.04, 1.04 | 1.06, 1.06 | 1.04, 1.05 |
+
+The best baseline at 0.075 to 0.125 is vLLM + LMCache in both cells on v2 (on v1 HiCache at the 30B's 0.075, by
+0.002 requests a second).
+
+**Lowest TTFT on v2.** `unified` has the lowest mean, p95 and p99 TTFT at every Terminal-Bench point except:
+- `14B_TerminalBench` at 0.025: HiCache's p95 is 0.491 s against `unified`'s 0.494 s (a tie).
+- `30B_TerminalBench` at 0.025: HiCache's p99 is 0.437 s against `unified`'s 0.440 s (a tie).
+- `30B_TerminalBench` at 0.050, where the 64 slots never fill: HiCache has the lowest mean (0.180 against 0.199 s),
+  p95 (0.398 against 0.484 s) and p99 (2.19 against 2.88 s); `unified` has the lowest p50 (0.085 against 0.100 s),
+  and the two tie on throughput. HiCache's p95 and p99 were lower on v1 too. The slow requests are returning ones
+  that hit the cache, bunched in minutes 30 to 50 (the 0.050 paragraph above).
+
+On v1 the exceptions were TokenCake's mean at the 14B's 0.050 (8.82 against 9.66 s; on v2 `unified` has it, 9.62
+against 9.68 s) and HiCache's mean, p95 and p99 at the 30B's 0.050; the two ties at 0.025 are new on v2.
+
+**The six cells with the v2 rows** (`python3 -B evaluations/scripts/rate_tables.py`, 2026-12-16), `unified` over the
+best baseline:
+
+| Cell (cap) | 0.025 | 0.050 | 0.075 | 0.100 | 0.125 |
+|---|---|---|---|---|---|
+| `14B_FreeInference` (48) | 1.00 | 1.03 | 1.62 | 1.61 | 1.59 |
+| `30B_FreeInference` (64) | 0.99 | 1.00 | 1.02 | 1.09 | 1.14 |
+| `14B_GAIA` (48) | 1.00 | 1.01 | 1.24 | 1.17 | 1.11 |
+| `30B_GAIA` (64) | 0.98 | 1.00 | 1.01 | 1.09 | 1.14 |
+| `14B_TerminalBench` (48) | 1.00 | 1.06 | 1.09 | 1.06 | 1.07 |
+| `30B_TerminalBench` (64) | 1.00 | 1.00 | 1.04 | 1.06 | 1.05 |
+
+p99 TTFT in seconds, `unified` / the lowest baseline:
+
+| Cell (cap) | 0.075 | 0.100 | 0.125 |
+|---|---|---|---|
+| `14B_FreeInference` (48) | 34.8 / 56.2 | 35.4 / 60.5 | 37.3 / 62.2 |
+| `30B_FreeInference` (64) | 7.5 / 8.8 | 16.4 / 26.3 | 16.7 / 29.4 |
+| `14B_GAIA` (48) | 77.8 / 85.0 | 82.2 / 100.0 | 90.7 / 100.4 |
+| `30B_GAIA` (64) | 13.4 / 14.5 | 36.2 / 55.6 | 41.8 / 58.4 |
+| `14B_TerminalBench` (48) | 38.2 / 54.7 | 47.1 / 52.8 | 43.4 / 54.5 |
+| `30B_TerminalBench` (64) | 34.6 / 35.0 | 34.0 / 45.9 | 41.8 / 49.2 |
+
+The script's notes on the four GAIA and Terminal-Bench cells: lowest mean TTFT `unified` everywhere except `14B_GAIA`
+at 0.050 (HiCache 4.33 against 4.39 s), `14B_GAIA` at 0.125 (Continuum 30.07 against 32.82 s) and `30B_TerminalBench`
+at 0.050 (HiCache 0.18 against 0.20 s); lowest p99 `unified` everywhere except `14B_GAIA` at 0.025 (HiCache 1.6
+against 2.1 s), `30B_GAIA` at 0.025 (TokenCake 1.2 against 1.4 s), `30B_GAIA` at 0.050 (HiCache 1.5 against 1.6 s),
+`30B_TerminalBench` at 0.025 (HiCache 0.437 against 0.440 s) and `30B_TerminalBench` at 0.050 (HiCache 2.2 against
+2.9 s).
 
 ## The figures, a folder a cell (2026-12-09, the author's request)
 

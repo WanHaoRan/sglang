@@ -3,9 +3,11 @@
 These are the H200 host's own records of CPU, load, memory and disk activity for the days the evaluation ran. Use them
 to compare a reproduction's conditions with the original runs': concurrent CPU work, SSD queueing, free memory and
 reboots. The host's sysstat keeps only 7 days (`HISTORY=7` in `/etc/sysstat/sysstat`), so these copies were exported
-on 2026-12-14 at 03:30 UTC, before the oldest day was deleted.
+on 2026-12-14 at 03:30 UTC, before the oldest day was deleted; the 2026-12-14 files were exported again and the
+2026-12-15 and 2026-12-16 files added on 2026-12-16 after the Terminal-Bench rerun (`evaluations/rate/README.md`, "The
+Terminal-Bench trace fix and rerun"), the same way.
 
-**What is here.** sysstat samples every 10 minutes, from 2026-12-06 00:10 to 2026-12-14 03:20 UTC. Days before
+**What is here.** sysstat samples every 10 minutes, from 2026-12-06 00:10 UTC to the rerun's end on 2026-12-16. Days before
 2026-12-06 were already gone, which leaves out the headline cell and the 14B SWE-bench sweep. Each file is
 semicolon-separated, with a header line; times are UTC.
 - `cpu_2026-12-DD.csv`: all CPUs. %user, %nice, %system, %iowait, %steal, %idle.
@@ -37,7 +39,8 @@ inherit. The SGLang servers and every client start through `docker exec`, at nic
 CPU time is counted under %nice and SGLang's under %user. The CPU was about 90 % idle in the median run window, so the
 effect is probably small, but it was not measured.
 
-**`gpu_units.csv`** (written 2026-12-14): one row per evaluation run, 170 in all, in launch order. Its columns are the
+**`gpu_units.csv`** (written 2026-12-14; the rerun's 50 runs appended 2026-12-16): one row per evaluation run, 220 in
+all, in launch order (the 170 earlier runs, then the rerun's 50). Its columns are the
 point (relative to `evaluations/`; the 50 Terminal-Bench runs on the v1 trace, archived 2026-12-14, under
 `../results/eval_tb_v1_20261214/`), the method, the run's `LAUNCH` time (from the point's `launcher.log`), the boot it
 ran in (the `reboot` line of `boots.txt` whose span holds that time), the GPU unit, whether the unit is inferred, and
@@ -50,5 +53,6 @@ boot names the same unit.
   `evaluations/rate/README.md` (2026-12-04) record `GPU-dfe98332-eaaa-89ef-7c02-f98ece56f758`; `inferred` is `yes`.
 
 Runs a unit: `GPU-dfe98332` 70 (boot 2026-12-01 19:59), `GPU-2eb1bb10` 26 (2026-12-08 23:26), `GPU-225725de` 20
-(2026-12-10 13:08), `GPU-6c5e15e6` 54 (2026-12-11 13:35). Runs launched since 2026-12-14 carry their unit in their
-`LAUNCH` line (`gpu=`).
+(2026-12-10 13:08), `GPU-6c5e15e6` 104 (2026-12-11 13:35; 54 before the rerun). Runs launched since 2026-12-14 carry their unit in their
+`LAUNCH` line (`gpu=`). The rerun's 50 runs (2026-12-14 05:17 to 2026-12-16 10:33 UTC) all ran in the boot of
+2026-12-11 13:35 on `GPU-6c5e15e6`, the unit their `LAUNCH` lines name (`uuid_source` gives the line).
