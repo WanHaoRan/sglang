@@ -236,7 +236,8 @@ class BuildTreeTest(unittest.TestCase):
         prompts = [len(char_tokens(c["messages"])) for c in calls_of(three_replies())]
         self.assertEqual([(r["keep"] + len(r["new"])) * 16 + r["tail"] for r in reqs], prompts)
         self.assertTrue(all(r["keep"] > 0 for r in reqs[1:]))
-        self.assertEqual((tree["harness"], tree["system"], tree["scope"]), ("gaia", ["openhands"], "openhands-gaia"))
+        self.assertEqual((tree["harness"], tree["system"], tree["scope"]),
+                         ("gaia", ["openhands", "M"], "openhands-gaia"))
         self.assertEqual(stats["calls"], 3)
         # dur = 1 + 0.1 x out, and t follows from durs and waits
         self.assertAlmostEqual(reqs[1]["t"], reqs[0]["dur"] + 0.5, places=3)

@@ -37,8 +37,8 @@ METHODS = {"unified": ("ours: unified design", "sglang"),
            "tokencake": ("TokenCake, CPU tier", "vllm")}
 BENCHMARKS = {"freeinference_swebench": "FreeInference SWE-bench", "lmcache_agentic": "LMCache agentic",
               "copilot2026_span90m_vs": "GitHub Copilot 2026", "openhands_gaia": "GAIA",
-              "terminal_bench": "Terminal-Bench 2.0",
-              "terminal_bench_v2": "Terminal-Bench 2.0"}
+              "openhands_gaia_bymodel": "GAIA", "terminal_bench": "Terminal-Bench 2.0",
+              "terminal_bench_v2": "Terminal-Bench 2.0", "terminal_bench_v2_bymodel": "Terminal-Bench 2.0"}
 
 
 def env(path: str) -> dict:

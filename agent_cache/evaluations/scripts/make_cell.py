@@ -46,12 +46,16 @@ COLUMNS = {
     # The author's columns 2 and 3 since 2026-12-08 (EVAL_PLAN.md section 3.2, D4; the traces: section 4.16.1): GAIA as
     # OpenHands ran it and Terminal-Bench 2.0 as Terminus-2 ran it. Rates by section 3.1's rule over the sessions within
     # 128K: 192 / 124.3 s and 192 / 429.8 s. A rate-sweep point sets its own RATE after this generator (section 4.16.4).
-    "gaia": {"name": "GAIA", "trace": "data/eval/openhands_gaia.programs.jsonl.gz", "rate": 1.5,
+    # Both traces key each session's system as [agent, group] (filter_trace.py --system-by-group, the author's choice
+    # of 2026-12-18): one online wait table per source run, as FreeInference keys by harness and model. Their sources,
+    # openhands_gaia.programs.jsonl.gz and terminal_bench_v2.programs.jsonl.gz (one table per agent), stay as the
+    # inputs the 14B and 30B GAIA and Terminal-Bench records pin.
+    "gaia": {"name": "GAIA", "trace": "data/eval/openhands_gaia_bymodel.programs.jsonl.gz", "rate": 1.5,
              "max_context": 131072},
-    # v2 since 2026-12-14: terminal_bench.programs.jsonl.gz played each command's run time one request early
-    # (rate/README.md, "The Terminal-Bench trace fix"); it stays only as the record of the 50 runs made with it.
-    "terminal-bench": {"name": "TerminalBench", "trace": "data/eval/terminal_bench_v2.programs.jsonl.gz", "rate": 0.45,
-                       "max_context": 131072},
+    # terminal_bench.programs.jsonl.gz (v1) played each command's run time one request early (rate/README.md, "The
+    # Terminal-Bench trace fix"); it stays only as the record of the 50 runs made with it.
+    "terminal-bench": {"name": "TerminalBench", "trace": "data/eval/terminal_bench_v2_bymodel.programs.jsonl.gz",
+                       "rate": 0.45, "max_context": 131072},
 }
 # Folder names of the paper's three models (D3), by model profile (evaluations/models/<profile>.env).
 MODEL_NAMES = {"qwen3_14b": "14B", "qwen3_30b_a3b": "30B", "llama3_3_70b": "70B"}

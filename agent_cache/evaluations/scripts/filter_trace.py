@@ -1,14 +1,17 @@
 """Derive a column trace from a converted one: keep the sessions whose capped span is within a bound, optionally give
-every session one system name (the key of the replay's online wait tables), and recompute lambda_b by the rate rule
-of EVAL_PLAN.md section 3.1 (lambda_b x capped mean span = 1.5 x 128 sessions offered). The source is never changed.
+every session one system name (the key of the replay's online wait tables) or the system [agent, group] (one table per
+agent and source run, as scripts/chat_calls.py writes it), and recompute lambda_b by the rate rule of EVAL_PLAN.md
+section 3.1 (lambda_b x capped mean span = 1.5 x 128 sessions offered). The source is never changed.
 
-    python3 -B filter_trace.py <source .programs.jsonl.gz> <out .programs.jsonl.gz> [--max-span-s 5400] [--system NAME]
+    python3 -B filter_trace.py <source .programs.jsonl.gz> <out .programs.jsonl.gz> [--max-span-s 5400]
+        [--system NAME | --system-by-group]
 
 The capped span is trace_profile.py's span_capped: the root stream's waits, each capped at GAP_CAP (1,200 s), plus its
 recorded durations. Writes <out> and <out>.stats.json (source and its sha256, the bound, sessions kept and dropped,
 the capped mean span before and after, lambda_b). The header line is copied with a "derived" entry added.
 """
 import argparse
+import collections
 import gzip
 import hashlib
 import json
@@ -35,11 +38,14 @@ def main() -> int:
     ap.add_argument("source")
     ap.add_argument("out")
     ap.add_argument("--max-span-s", type=float, default=0.0, help="keep sessions whose capped span is at most this")
-    ap.add_argument("--system", default=None, help="one system name for every session")
+    names = ap.add_mutually_exclusive_group()
+    names.add_argument("--system", default=None, help="one system name for every session")
+    names.add_argument("--system-by-group", action="store_true",
+                       help="give each session the system [agent, group]; every tree must carry both")
     a = ap.parse_args()
     if os.path.exists(a.out):
         sys.exit(f"STOP: {a.out} exists; derived traces are inputs that runs pin, so they are never overwritten")
-    kept_spans, all_spans, dropped = [], [], 0
+    kept_spans, all_spans, dropped, systems = [], [], 0, collections.Counter()
     tmp = a.out + ".part"
     with gzip.open(a.source, "rt") as src, gzip.open(tmp, "wt") as dst:
         header = json.loads(src.readline())
@@ -48,6 +54,8 @@ def main() -> int:
         B, content = header.get("block_tokens"), header.get("content")
         header["derived"] = {"script": "evaluations/scripts/filter_trace.py", "source": os.path.basename(a.source),
                              "max_span_s": a.max_span_s or None, "system": a.system}
+        if a.system_by_group:
+            header["derived"]["system_by_group"] = "[agent, group]"
         dst.write(json.dumps(header) + "\n")
         for line in src:
             tree = json.loads(line)
@@ -58,6 +66,11 @@ def main() -> int:
                 continue
             if a.system:
                 tree["system"] = [a.system]
+            elif a.system_by_group:
+                if not (tree.get("agent") and tree.get("group")):
+                    sys.exit(f"STOP: tree {tree.get('tree')} has no agent or no group; nothing to key its system by")
+                tree["system"] = [tree["agent"], tree["group"]]
+                systems["|".join(tree["system"])] += 1
             dst.write(json.dumps(tree) + "\n")
             kept_spans.append(span)
     os.replace(tmp, a.out)
@@ -68,6 +81,9 @@ def main() -> int:
              "capped_mean_span_s_in": round(st.mean(all_spans), 1) if all_spans else None,
              "capped_mean_span_s_kept": round(mean, 1),
              "rate_lambda": round(OFFERED / mean, 3) if mean else None}
+    if a.system_by_group:
+        stats["system_by_group"] = "[agent, group]"
+        stats["systems"] = dict(sorted(systems.items()))
     with open(a.out + ".stats.json", "w") as f:
         json.dump(stats, f, indent=1)
     print(json.dumps(stats, indent=1))

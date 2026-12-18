@@ -77,7 +77,9 @@ def build_tree(session: dict, *, tokenize, blocks: BlockIds, dur_model: tuple, s
         peak = max(peak, len(tokens) + out)
     stats["peak"][session["id"]] = peak
     stats["calls"] += len(reqs)
-    return {"kind": "tree", "tree": session["id"], "source": scope, "system": [session["agent"]],
+    # system keys the replay's online wait tables (replay_programs.py, replay_baseline.py): one table per agent and
+    # source run (model), as convert_freeinference.py keys by harness and model.
+    return {"kind": "tree", "tree": session["id"], "source": scope, "system": [session["agent"], session["group"]],
             "harness": session["harness"], "agent": session["agent"], "group": session["group"], "scope": scope,
             "setup": 0, "midrun_start": False,
             "streams": [{"name": "main", "role": "main", "model": session["model"], "requests": reqs}]}

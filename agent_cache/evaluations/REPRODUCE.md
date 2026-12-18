@@ -332,6 +332,8 @@ header carries the build's time. So a rebuild is checked by `trees_sha256`, and 
 | `freeinference_swebench.programs.jsonl.gz` (7,490,610 B) | 14: `headline/14B_FreeInference/` (4), `rate/r*/14B_FreeInference/` and `rate/r*/30B_FreeInference/` (10) | 1,035 | `4d318b19a461d7b54153276e38ff36a64d0dc20401744ca175c8de1cc7d99ac6` | `5eb17d841cefdc98214fff85dd55ef746f0af6b057b8e0c5adfbb0b4f80fd286` |
 | `openhands_gaia.programs.jsonl.gz` (7,858,418 B) | 10: `rate/r*/14B_GAIA/` and `rate/r*/30B_GAIA/` | 1,237 | `134819021abe231b8759183deae47d55338d2fcfc3eacab2e3f72573c585ad69` | `b04580a9d5096c1d700267ee4a7e1d6e3f3e3f09ceb5d40f7776fb120ad953b7` |
 | `terminal_bench_v2.programs.jsonl.gz` (6,601,764 B) | 10: `rate/r*/14B_TerminalBench/` and `rate/r*/30B_TerminalBench/`, the rerun of 2026-12-14 | 1,310 | `faadb62a0edd27398836305cffac0670a73087fdefd924eaa3d11ede20753323` | `9ed5200aea632a36a693a4445b6b309d59441948474a01e8cbdf76aca13b8ebf` |
+| `openhands_gaia_bymodel.programs.jsonl.gz` (8,030,646 B) | none yet; `make_cell.py`'s `gaia` column since 2026-12-18, for the 70B points | 1,237 | `ce461c291a923bc19ce3cbdb3f8c98468e02272891ad62df08de62aa5ddd5fe7` | `babc7fbf4dbb777d1ce56cc3a0f43b2af9b969ebf6a8d5190815b138cf5838ee` |
+| `terminal_bench_v2_bymodel.programs.jsonl.gz` (6,662,958 B) | none yet; `make_cell.py`'s `terminal-bench` column since 2026-12-18, for the 70B points | 1,310 | `d41a8e8ac72e9b8c6fe4a9e5dd6effd85f9cce25b919a8ed60f04058032237e6` | `5bea34fbcdec41f38a70d3b3531fbba89c7651b27dc649ab691cc88495097452` |
 | `terminal_bench.programs.jsonl.gz` (6,601,646 B), v1 | 10: the 50 superseded runs, now under `results/eval_tb_v1_20261214/` | 1,310 | `4d112d0a8aab9150b8f67e62ffea0deec7b5037b4f389507a1ddb7050a404cba` | `1d76089056afa514879ebe036af417c727744891ecbded50db0e6f5b56f57865` |
 
 How each was built (the commands and their expected output are where each item points):
@@ -357,6 +359,12 @@ How each was built (the commands and their expected output are where each item p
   command's run time one request early; v2 was rebuilt on 2026-12-14 from the same files by the fixed converter, with
   only the output name changed, and only its waits moved (`evaluations/rate/README.md`, "The Terminal-Bench trace fix
   and rerun"; `evaluations/scripts/compare_trace_waits.py`, `check_wait_alignment.py`).
+- **The `_bymodel` traces.** `openhands_gaia` and `terminal_bench_v2` with each session's `system`, the key of the
+  replay's online wait tables, set to `[agent, group]`: one table per source run (model) in place of one per agent, as
+  FreeInference keys by harness and model. Derived on 2026-12-18 by `evaluations/scripts/filter_trace.py
+  <source> <out> --system-by-group`; the sessions, their order, waits, durations and blocks are the source's.
+  `scripts/chat_calls.py` writes this `system` since the same day, so a conversion from the raw files gives it
+  directly. A rebuild by the same command has the table's `trees_sha256`.
 
 The traces hold no message text, only ids, model names, tool keys (at most 56 characters), token counts, block ids,
 waits and durations. All their lines are ASCII.
@@ -381,13 +389,14 @@ print('mismatches:', len(bad), bad)"
 `mismatches: 0 []`
 
 ```bash
-# host: the tree lines' hash of the three tracked traces (CPU only, about 2 s)
+# host: the tree lines' hash of the tracked traces (CPU only, about 3 s)
 cd /home/wanhr/sglang/agent_cache && python3 -B -c "
 import sys; sys.path.insert(0, 'scripts'); import chat_calls
-for t in ('freeinference_swebench', 'openhands_gaia', 'terminal_bench_v2', 'terminal_bench'):
+for t in ('freeinference_swebench', 'openhands_gaia', 'terminal_bench_v2', 'openhands_gaia_bymodel',
+          'terminal_bench_v2_bymodel', 'terminal_bench'):
     print(t + ': trees_sha256', chat_calls.trees_sha256('data/eval/' + t + '.programs.jsonl.gz'))"
 ```
--> four lines, each with its trace's `trees_sha256` from the table. To check a rebuilt trace, put its path in place
+-> six lines, each with its trace's `trees_sha256` from the table. To check a rebuilt trace, put its path in place
 of the tracked one.
 
 `evaluations/scripts/cell_summary.py` and `plot_rate_sweep.py` also check a point's trace against its pin before they
@@ -414,7 +423,8 @@ Every trace can also be checked for how its waits line up with the tool keys, wi
 # host: each trace's waits against the previous reply's tool and the request's own (CPU only, about 1 min)
 cd /home/wanhr/sglang/agent_cache && python3 -B evaluations/scripts/check_wait_alignment.py \
   data/eval/freeinference_swebench.programs.jsonl.gz data/eval/openhands_gaia.programs.jsonl.gz \
-  data/eval/terminal_bench_v2.programs.jsonl.gz
+  data/eval/terminal_bench_v2.programs.jsonl.gz data/eval/openhands_gaia_bymodel.programs.jsonl.gz \
+  data/eval/terminal_bench_v2_bymodel.programs.jsonl.gz
 ```
 -> one line a trace, each ending `aligned`, and exit status 0. The v1 Terminal-Bench trace reads `SHIFTED`.
 

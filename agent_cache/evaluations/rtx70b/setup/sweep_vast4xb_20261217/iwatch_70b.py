@@ -561,7 +561,7 @@ def ssd_free():
 def live_run():
     """The newest driver log of a rate point, its label, last time, errors and age; the runner's last run line."""
     best = None
-    for g in glob.glob(f"{AC}/evaluations/rate/r*/70B_FreeInference/points/n40_s0/driver_*.log"):
+    for g in glob.glob(f"{AC}/evaluations/rate/r*/70B_FreeInference/points/n*_s0/driver_*.log"):
         try:
             st = os.stat(g)
         except Exception:
