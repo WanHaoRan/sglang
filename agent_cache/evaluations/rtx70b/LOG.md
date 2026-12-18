@@ -3144,3 +3144,98 @@ the arrival rate sweep for the evaluations in this setting." The steps are the n
   - READY (three_tier_wc) after 98 s;
   - 416.9 GB of ours on node 0, with 230.2 GB free; 0.7 GB on node 1, as before;
   - 27 requests and 0 errors at 60 s.
+- **SGLang-HiCache at 0.05 done** at 14:26:42Z: 3,243 requests and 0 errors
+  (`r050/70B_FreeInference/sglang_hicache/n64_s0/programs_132554_sglang_hicache`).
+  - At its end the drive was 54% used, with a baseline store of 0.
+  - vLLM-LMCache at r050 launched at 14:26:42Z (`--trees 186`, HOST_GB=400, SSD_CAP_GB=1600). Its driver log is
+    `driver_vllm_lmcache_1218_142642.log`. Watchers: `run_wait_sweep.sh 157 754221` and
+    `boot_wait_point.sh 157 <r050 point>`.
+- **vLLM-LMCache at 0.05 booted normally** (`boot_wait_point.sh`, 14:29:22Z):
+  - READY after 49 s; LMCache L1 at 358,400 of 381,504 MB and growing, L2 on `/mnt/ssd/baselines/lmcache` with
+    O_DIRECT;
+  - 391.2 GB of ours on node 0, with 251.1 GB free; 0.7 GB on node 1, as before;
+  - 27 requests and 0 errors at 60 s.
+- **vLLM-LMCache at 0.05 done** at 15:29:05Z: 4,384 requests and 0 errors
+  (`r050/70B_FreeInference/vllm_lmcache/n64_s0/programs_142817_vllm_lmcache`).
+  - At its end the drive was 56% used, with a baseline store of 840G.
+  - TokenCake at r050 launched at 15:29:05Z (`--trees 186`, MODE=offload-agent, HOST_GB=400, CPU_GIB_MAX=400). Its
+    driver log is `driver_tokencake_1218_152905.log`. Watchers: `run_wait_sweep.sh 159 754221` and
+    `boot_wait_point.sh 159 <r050 point>`.
+- **TokenCake at 0.05 booted normally** (`boot_wait_point.sh`, 15:31:50Z):
+  - READY after 68 s;
+  - 561.3 GB of ours on node 0, with 84.0 GB free, as before;
+  - 27 requests and 0 errors at 60 s.
+  - Ours on node 1 rose from 0.7 to 1.5 GB between 14:28Z and 15:29Z. This is a VS Code server session of ours
+    started about 14:31Z, about 0.9 GB RSS on node-1 CPUs. No LMCache server was left over from the vLLM run.
+- **TokenCake at 0.05 done** at 16:31:38Z: 4,245 requests and 0 errors
+  (`r050/70B_FreeInference/tokencake/n64_s0/programs_153044_tokencake`).
+  - At its end the drive was 15% used, with a baseline store of 0.
+  - unified at r050 launched at 16:31:38Z (`--hint-no-call --trees 186`), the last run of 0.05. Its driver log is
+    `driver_unified_1218_163138.log`. Watchers: `run_wait_sweep.sh 161 754221` and
+    `boot_wait_point.sh 161 <r050 point>`.
+- **unified at 0.05 booted normally** (`boot_wait_point.sh`, 16:34:59Z):
+  - READY (three_tier_wc_oracle_v2_nu_owned) after 97 s;
+  - 416.9 GB of ours on node 0, with 230.3 GB free; 1.5 GB on node 1, as at TokenCake's boot (the VS Code session);
+  - 27 requests and 0 errors at 60 s.
+- **unified at 0.05 done** at 17:34:35Z: 4,620 requests and 0 errors
+  (`r050/70B_FreeInference/unified/n64_s0/programs_163352_unified`). Rate 0.05 has all five methods.
+  - At its end the drive was 69% used, with a baseline store of 0.
+  - Rate 0.125 started: an ENV line, then vLLM-LMCache at r125 launched at 17:34:35Z (`--trees 461`, HOST_GB=400,
+    SSD_CAP_GB=1600). Its driver log is `r125/.../points/n64_s0/driver_vllm_lmcache_1218_173435.log`. Watchers:
+    `run_wait_sweep.sh 164 754221` and `boot_wait_point.sh 164 <r125 point>`.
+
+### Rate 0.05 at CAP 64: all five methods (17:41Z)
+
+- **The 900-3,000 s window** (`rate_check_70b.py --cap 64`; p95 from the scratch `ttft_table.py`). There were 107 arrivals
+  in the window (0.0510 a second), offering 2.801 requests a second.
+
+  | Method | X /s | TTFT mean s | p95 s | p99 s | All slots from s |
+  |---|---|---|---|---|---|
+  | unified | 1.369 | 18.22 | 38.64 | 45.94 | 1,740 |
+  | vllm_lmcache | 1.270 | 19.91 | 46.28 | 52.94 | 1,740 |
+  | tokencake | 1.249 | 17.01 | 67.98 | 107.80 | 1,680 |
+  | continuum_lmcache | 1.082 | 33.29 | 91.22 | 1,128.28 | 1,620 |
+  | sglang_hicache | 0.930 | 29.02 | 125.11 | 148.35 | 1,680 |
+
+  - unified's X over the best baseline's (vLLM-LMCache, 1.270): 1.078.
+  - TokenCake has the lowest window mean, 17.01 s against unified's 18.22 s. Its median is 5.70 s against 18.81 s,
+    and its p95 and p99 are 1.8 and 2.3 times unified's.
+  - Every method fills its 64 slots only at 1,620 to 1,740 s, so about a third of the window comes before
+    saturation. At 0.075 and 0.1 they were full by 1,080 s.
+  - unified's SSD reads: 694 events, none refused for host room.
+  - Continuum's mean and p99 are lower bounds; it starves new sessions (BASELINES_HANDOFF.md:121-129).
+- **Figures** drawn at 17:39:33Z into `r050/70B_FreeInference/figures/`: ttft_over_time, compare and five timelines.
+  The author was sent ttft_over_time, compare and timeline_unified.
+- **The drive's other tenants, per run** (`iomon_70B_vast4xb_20261217.log`; average read and write in MB/s, samples
+  with a read or write over 100 MB/s, peak read in MB/s):
+
+  | Run | Read | Write | Over 100 MB/s | Peak read |
+  |---|---|---|---|---|
+  | continuum | 8.3 | 2.6 | 3 of 374 | 1,870 |
+  | hicache | 10.1 | 12.4 | 39 of 378 | 483 |
+  | vllm | 26.1 | 3.0 | 66 of 374 | 665 |
+  | tokencake | 3.7 | 1.8 | 4 of 376 | 436 |
+  | unified | 23.3 | 36.7 | 102 of 377 | 682 |
+
+  - unified's run had the most: from 16:45Z to 17:30Z the other tenants wrote 50.5 MB/s on average.
+  - unified still leads X, p95 and p99 as at 0.1 and 0.075, so there is no discrepancy and no rerun
+    (GRID §11, decision 18).
+- **Memory outside our cgroup** (`memory_70B_vast4xb_20261217.tsv`: node MemTotal minus our anon and file, minus
+  free):
+  - On node 0 it was 102 to 107 GB all day, then rose to about 136 GB at 16:57Z and about 190 GB from 17:27Z.
+  - On node 1 it went from about 179 GB to about 235 GB at about 17:19Z.
+  - Per `/sys/devices/system/node/node*/meminfo` at about 17:40Z:
+    - node 0: page cache 191.4 GB, of which ours 6.2 GB;
+    - node 1: anon 56.0 GB, of which ours 1.3 GB.
+  - So another tenant holds about 185 GB of page cache on node 0 and about 55 GB of anon memory on node 1. The
+    page cache matches its drive writes during unified's run.
+  - Our runs were not touched: no spill to node 1, oom_kill 0.
+  - Node 0 had 572.6 GB free before vLLM's r125 boot, against about 656 GB before. TokenCake at r125 needs about
+    561.3 GB on node 0. If the other tenant grows, TokenCake will spill onto node 1, which is accepted (GRID §11,
+    decisions 4 and 8).
+- **GRID_70B_vast4xb_20261217.md** (17:42Z):
+  - §0 is now as of 17:42Z, with 10 runs left. 0.125 ends about 22:50Z and 0.025 about 04:00Z Dec 19. The r050 runs
+    took 3,743 to 3,784 s each.
+  - §0 also gained a bullet with rate 0.05's results.
+  - §1 ends with rate 0.05's window table, runs, drive tenants and memory note. No whole-run table, per decision 22.
+  - Anchor check: 64 anchors, 0 problems.
