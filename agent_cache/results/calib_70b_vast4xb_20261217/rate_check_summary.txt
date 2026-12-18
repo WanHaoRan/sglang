@@ -1,0 +1,22 @@
+2026-12-17T16:48:39Z rate_check_70b.py --cap 40 --c 0.02205217 --cycle 18.62 --middle evaluations/rate/r0495/70B_FreeInference/points/n40_s0 evaluations/rate/r0495/70B_FreeInference/points/n40_s0 evaluations/rate/r0275/70B_FreeInference/points/n40_s0 (rc 0)
+rate check at CAP 40; model c 0.022052, L0 1071 s
+
+point evaluations/rate/r0495/70B_FreeInference/points/n40_s0: rate 0.0495, K 186, CAP 40; finished: unified, vllm_lmcache, continuum_lmcache
+  window 900-3000 s: 107 arrivals (0.0510 a second = 2.31 c), offered 2.799 requests a second = 2.21 c
+  method               X /s  TTFT s   p99 s  live  late  all slots from s  model first-full s; launcher
+  unified             1.323    8.28   22.04  39.9  0.92             1,020  1,061 at 1.0c; 4720 requests, 0 errors
+  unified's SSD reads: 80 srs_dispatch lines = 20.00 events, refused host room 0 (0.0 %)
+  vllm_lmcache        1.196    9.89   26.35  39.8  0.84             1,080  960 at 0.85c, 904 at 0.57c; 4285 requests, 0 errors
+  continuum_lmcache   1.084   11.73  264.48  39.9  1.03               960  960 at 0.85c, 904 at 0.57c; 3967 requests, 0 errors
+  the middle-point rows: both baselines full by 1,500 s: yes (vllm_lmcache 1,080, continuum_lmcache 960); unified X over the better baseline's (vllm_lmcache 1.196): 1.106 (at least 1.05: yes); unified's mean TTFT the lowest: yes (8.28 s; vllm_lmcache 9.89, continuum_lmcache 11.73)
+  the middle-point property at evaluations/rate/r0495/70B_FreeInference/points/n40_s0: HOLDS
+
+point evaluations/rate/r0275/70B_FreeInference/points/n40_s0: rate 0.0275, K 109, CAP 40; finished: unified, vllm_lmcache, continuum_lmcache
+  window 900-3000 s: 69 arrivals (0.0329 a second = 1.49 c), offered 1.925 requests a second = 1.52 c
+  method               X /s  TTFT s   p99 s  live  late  all slots from s  model first-full s; launcher
+  unified             1.319    2.02   15.02  25.5  0.88             2,940  2,965 at 1.0c; 4230 requests, 0 errors
+  unified's SSD reads: 40 srs_dispatch lines = 10.00 events, refused host room 0 (0.0 %)
+  vllm_lmcache        1.352    1.87   13.74  24.5  0.79             3,060  2,897 at 0.85c, 2,306 at 0.57c; 4227 requests, 0 errors
+  continuum_lmcache   1.151    5.62  114.60  28.9  0.90             2,880  2,897 at 0.85c, 2,306 at 0.57c; 3517 requests, 0 errors
+  the middle-point rows: both baselines full by 1,500 s: no (vllm_lmcache 3,060, continuum_lmcache 2,880); unified X over the better baseline's (vllm_lmcache 1.352): 0.976 (at least 1.05: no); unified's mean TTFT the lowest: no (2.02 s; vllm_lmcache 1.87, continuum_lmcache 5.62)
+VERDICT point=evaluations/rate/r0495/70B_FreeInference/points/n40_s0 holds=yes full_by_1500=yes lead=1.106 ttft_lowest=yes

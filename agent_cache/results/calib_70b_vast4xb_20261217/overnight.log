@@ -1,0 +1,191 @@
+2026-12-17T09:27:31Z overnight start: pid 384310, sid 384310, CPUs 0-63,128-191, nice 0
+2026-12-17T09:27:31Z the chain ended: 2026-12-17T08:57:17Z chain end; the gate said: check: FAIL
+  | check sglang_hicache: sglang_hicache STOP 2026-12-17T05:32:08Z, 3423 client errors in 3596 requests: read /home/wanhr/sglang/agent_cache/results/calib_70b_vast4xb_20261217/check_h400/sglang_hicache/70B_FreeInference/points/n48_s0/driver_sglang_hicache_1217_051828.log
+2026-12-17T09:27:52Z calib_rule.py 400 (rc 0), for the record:
+  | == cap 12: 3324 requests
+  |     900-3000 s: X 0.904 /s, TTFT 0.33 s, cycle 13.23 s, live 12.0, prompt 26964, uncached 632 tokens a request
+  |    1800-2400 s: X 0.957 /s, TTFT 0.34 s, cycle 12.56 s, live 12.0, prompt 28447, uncached 585 tokens a request
+  |    2400-3000 s: X 0.822 /s, TTFT 0.30 s, cycle 14.60 s, live 12.0, prompt 25004, uncached 603 tokens a request
+  |    late test: live at the cap in both parts True; X 2400-3000 over 1800-2400 0.86 (prompt 0.88 x); read dispatches 20 lines = 5 events, refused host room 0 (0.0 %) -> passes: False
+  |    5-minute mean TTFTs over 900-3000 s: 0.34, 0.30, 0.35, 0.26, 0.42, 0.32, 0.29 s
+  | == cap 24: 4646 requests
+  |     900-3000 s: X 1.268 /s, TTFT 0.46 s, cycle 18.62 s, live 24.0, prompt 27013, uncached 600 tokens a request
+  |    1800-2400 s: X 1.195 /s, TTFT 0.49 s, cycle 19.60 s, live 24.0, prompt 26086, uncached 675 tokens a request
+  |    2400-3000 s: X 1.178 /s, TTFT 0.56 s, cycle 19.63 s, live 24.0, prompt 31353, uncached 548 tokens a request
+  |    late test: live at the cap in both parts True; X 2400-3000 over 1800-2400 0.99 (prompt 1.20 x); read dispatches 40 lines = 10 events, refused host room 0 (0.0 %) -> passes: True
+  |    5-minute mean TTFTs over 900-3000 s: 0.42, 0.40, 0.34, 0.42, 0.56, 0.35, 0.84 s
+  | == cap 48: 4872 requests
+  |     900-3000 s: X 1.140 /s, TTFT 18.08 s, cycle 42.22 s, live 48.0, prompt 24976, uncached 610 tokens a request
+  |    1800-2400 s: X 1.042 /s, TTFT 21.48 s, cycle 46.95 s, live 48.0, prompt 26993, uncached 665 tokens a request
+  |    2400-3000 s: X 0.975 /s, TTFT 22.93 s, cycle 47.58 s, live 48.0, prompt 25091, uncached 578 tokens a request
+  |    late test: live at the cap in both parts True; X 2400-3000 over 1800-2400 0.94 (prompt 0.93 x); read dispatches 1540 lines = 385 events, refused host room 0 (0.0 %) -> passes: True
+  |    5-minute mean TTFTs over 900-3000 s: 8.43, 14.72, 21.61, 20.86, 22.11, 23.28, 22.59 s
+  | 
+  | X at the highest cap (48) over the next lower (24): 0.899 -> stopped rising (under 5 %): the ceiling is known
+  | 
+  | rule (EVAL_PLAN.md 4.16.3): X_max 1.268 /s (cap 24); cycle below the knee 18.62 s (cap 24, TTFT 0.46 s); N* = 23.6; 1.85 N* = 43.7 -> CAP 40 (1.77 N* = 41.8 -> 40)
+  |    c = 1.268 / 57.5 = 0.02205 sessions a second; a session at the cap lives about 30 min (derived: CAP x 57.5 / X_max; the H200's SWE-bench cells about 16 to 18 min)
+  |    beside it, KNEE.md 3's second form: cap 24's TTFT with cap 24's decode and think, 0.46 + 15.34 + 2.81 = 18.61 s; N* = 23.6; 1.85 N* -> 40, 1.77 N* -> 40
+  |    the 1 s rule (the 30B's): the knee lies above cap 24 (every 5-minute TTFT under 1 s) and at or below cap 48 (every one over)
+  |    the former rule (the largest cap passing the late test with X at least 0.9 X_max): 24
+  |    the ceiling holds from cap 24 to CAP 40 on the caps measured there (X within 10 % of X_max; under 5 % refused where a cap had 25 or more read events)
+  |    note: CAP 40 was not measured; the sweep's first run, unified at 2.5 c, is its check (EVAL_PLAN.md 4.16.5: within 10 % of 1.268 /s with all slots in use): stage1_70B.py reads it after the pair and stops the chain before the rest on main's stop
+  |    0.5 c = 0.011: tag 011, K 39, arrivals in 900-3000 s 18, the 40 slots fill after about 61 min if no session ends  <- fewer than 25 arrivals in the window
+  |    1.0 c = 0.022: tag 022, K 81, arrivals in 900-3000 s 50, the 40 slots fill after about 30 min if no session ends
+  |    1.5 c = 0.033: tag 033, K 126, arrivals in 900-3000 s 86, the 40 slots fill after about 20 min if no session ends
+  |    2.0 c = 0.044: tag 044, K 166, arrivals in 900-3000 s 98, the 40 slots fill after about 15 min if no session ends
+  |    2.5 c = 0.055: tag 055, K 210, arrivals in 900-3000 s 118, the 40 slots fill after about 12 min if no session ends
+  | main's five rates above, for reference only: this box's rates follow the baselines' pilots (LOG.md)
+2026-12-17T09:27:52Z calib_next.py (rc 0):
+  | == cap 12: 3324 requests; window 900-3000 s: X 0.904 /s, TTFT 0.33 s, cycle 13.23 s, live 12.0
+  |    late: X 2400-3000 over 1800-2400 0.86, live at the cap in both parts True; read dispatches 20 lines = 5.00 events, refused host room 0 (0.0 %), a refused-read problem (5 % or more of 25 or more events): False; calib_rule.py's late test passes: False
+  |    5-minute mean TTFTs over 900-3000 s: 0.34, 0.30, 0.35, 0.26, 0.42, 0.32, 0.29 s
+  | == cap 24: 4646 requests; window 900-3000 s: X 1.268 /s, TTFT 0.46 s, cycle 18.62 s, live 24.0
+  |    late: X 2400-3000 over 1800-2400 0.99, live at the cap in both parts True; read dispatches 40 lines = 10.00 events, refused host room 0 (0.0 %), a refused-read problem (5 % or more of 25 or more events): False; calib_rule.py's late test passes: True
+  |    5-minute mean TTFTs over 900-3000 s: 0.42, 0.40, 0.34, 0.42, 0.56, 0.35, 0.84 s
+  | == cap 48: 4872 requests; window 900-3000 s: X 1.140 /s, TTFT 18.08 s, cycle 42.22 s, live 48.0
+  |    late: X 2400-3000 over 1800-2400 0.94, live at the cap in both parts True; read dispatches 1540 lines = 385.00 events, refused host room 0 (0.0 %), a refused-read problem (5 % or more of 25 or more events): False; calib_rule.py's late test passes: True
+  |    5-minute mean TTFTs over 900-3000 s: 8.43, 14.72, 21.61, 20.86, 22.11, 23.28, 22.59 s
+  | 
+  | rule over caps 12, 24, 48 (calib_rule.py's computations): X_max 1.268 /s at cap 24; X at cap 48 over cap 24: 0.899; added caps: none (at most 4)
+  |    cb 24 (TTFT 0.46 s, cycle 18.62 s); N* = 23.61; 1.85 N* -> CAP 40; c = X_max / 57.5 = 0.022052 sessions a second
+  | decision: add: CAP 40 (1.85 N* = 43.7) is not measured (calib_rule.py:186-189): measured before the rates rest on it, as main's top-rate run checks it (EVAL_PLAN.md:2293)
+  | ACTION add 40 CAP 40 (1.85 N* = 43.7) is not measured (calib_rule.py:186-189): measured before the rates rest on it, as main's top-rate run checks it (EVAL_PLAN.md:2293)
+2026-12-17T09:28:12Z cap 40: METHODS=none bash results/calib_70b_vast4xb_20261217/chain.sh 40 >> results/calib_70b_vast4xb_20261217/chain.log 2>&1 < /dev/null (about 1 h 15 min, to about 10:43Z)
+2026-12-17T10:32:13Z cap 40: chain.sh rc 0; cap 40 start; cap 40 end (run_baselines rc 0); chain end
+2026-12-17T10:32:13Z calib_rule.py 400 (rc 0), for the record:
+  | == cap 12: 3324 requests
+  |     900-3000 s: X 0.904 /s, TTFT 0.33 s, cycle 13.23 s, live 12.0, prompt 26964, uncached 632 tokens a request
+  |    1800-2400 s: X 0.957 /s, TTFT 0.34 s, cycle 12.56 s, live 12.0, prompt 28447, uncached 585 tokens a request
+  |    2400-3000 s: X 0.822 /s, TTFT 0.30 s, cycle 14.60 s, live 12.0, prompt 25004, uncached 603 tokens a request
+  |    late test: live at the cap in both parts True; X 2400-3000 over 1800-2400 0.86 (prompt 0.88 x); read dispatches 20 lines = 5 events, refused host room 0 (0.0 %) -> passes: False
+  |    5-minute mean TTFTs over 900-3000 s: 0.34, 0.30, 0.35, 0.26, 0.42, 0.32, 0.29 s
+  | == cap 24: 4646 requests
+  |     900-3000 s: X 1.268 /s, TTFT 0.46 s, cycle 18.62 s, live 24.0, prompt 27013, uncached 600 tokens a request
+  |    1800-2400 s: X 1.195 /s, TTFT 0.49 s, cycle 19.60 s, live 24.0, prompt 26086, uncached 675 tokens a request
+  |    2400-3000 s: X 1.178 /s, TTFT 0.56 s, cycle 19.63 s, live 24.0, prompt 31353, uncached 548 tokens a request
+  |    late test: live at the cap in both parts True; X 2400-3000 over 1800-2400 0.99 (prompt 1.20 x); read dispatches 40 lines = 10 events, refused host room 0 (0.0 %) -> passes: True
+  |    5-minute mean TTFTs over 900-3000 s: 0.42, 0.40, 0.34, 0.42, 0.56, 0.35, 0.84 s
+  | == cap 40: 5090 requests
+  |     900-3000 s: X 1.205 /s, TTFT 11.04 s, cycle 33.33 s, live 40.0, prompt 25683, uncached 617 tokens a request
+  |    1800-2400 s: X 1.138 /s, TTFT 13.52 s, cycle 35.27 s, live 40.0, prompt 27696, uncached 706 tokens a request
+  |    2400-3000 s: X 1.120 /s, TTFT 12.26 s, cycle 35.86 s, live 40.0, prompt 25060, uncached 592 tokens a request
+  |    late test: live at the cap in both parts True; X 2400-3000 over 1800-2400 0.98 (prompt 0.90 x); read dispatches 80 lines = 20 events, refused host room 0 (0.0 %) -> passes: True
+  |    5-minute mean TTFTs over 900-3000 s: 4.98, 11.06, 11.88, 12.74, 14.36, 14.77, 10.12 s
+  | == cap 48: 4872 requests
+  |     900-3000 s: X 1.140 /s, TTFT 18.08 s, cycle 42.22 s, live 48.0, prompt 24976, uncached 610 tokens a request
+  |    1800-2400 s: X 1.042 /s, TTFT 21.48 s, cycle 46.95 s, live 48.0, prompt 26993, uncached 665 tokens a request
+  |    2400-3000 s: X 0.975 /s, TTFT 22.93 s, cycle 47.58 s, live 48.0, prompt 25091, uncached 578 tokens a request
+  |    late test: live at the cap in both parts True; X 2400-3000 over 1800-2400 0.94 (prompt 0.93 x); read dispatches 1540 lines = 385 events, refused host room 0 (0.0 %) -> passes: True
+  |    5-minute mean TTFTs over 900-3000 s: 8.43, 14.72, 21.61, 20.86, 22.11, 23.28, 22.59 s
+  | 
+  | X at the highest cap (48) over the next lower (40): 0.946 -> stopped rising (under 5 %): the ceiling is known
+  | 
+  | rule (EVAL_PLAN.md 4.16.3): X_max 1.268 /s (cap 24); cycle below the knee 18.62 s (cap 24, TTFT 0.46 s); N* = 23.6; 1.85 N* = 43.7 -> CAP 40 (1.77 N* = 41.8 -> 40)
+  |    c = 1.268 / 57.5 = 0.02205 sessions a second; a session at the cap lives about 30 min (derived: CAP x 57.5 / X_max; the H200's SWE-bench cells about 16 to 18 min)
+  |    beside it, KNEE.md 3's second form: cap 24's TTFT with cap 24's decode and think, 0.46 + 15.34 + 2.81 = 18.61 s; N* = 23.6; 1.85 N* -> 40, 1.77 N* -> 40
+  |    the 1 s rule (the 30B's): the knee lies above cap 24 (every 5-minute TTFT under 1 s) and at or below cap 40 (every one over)
+  |    the former rule (the largest cap passing the late test with X at least 0.9 X_max): 40
+  |    the ceiling holds from cap 24 to CAP 40 on the caps measured there (X within 10 % of X_max; under 5 % refused where a cap had 25 or more read events)
+  |    0.5 c = 0.011: tag 011, K 39, arrivals in 900-3000 s 18, the 40 slots fill after about 61 min if no session ends  <- fewer than 25 arrivals in the window
+  |    1.0 c = 0.022: tag 022, K 81, arrivals in 900-3000 s 50, the 40 slots fill after about 30 min if no session ends
+  |    1.5 c = 0.033: tag 033, K 126, arrivals in 900-3000 s 86, the 40 slots fill after about 20 min if no session ends
+  |    2.0 c = 0.044: tag 044, K 166, arrivals in 900-3000 s 98, the 40 slots fill after about 15 min if no session ends
+  |    2.5 c = 0.055: tag 055, K 210, arrivals in 900-3000 s 118, the 40 slots fill after about 12 min if no session ends
+  | main's five rates above, for reference only: this box's rates follow the baselines' pilots (LOG.md)
+2026-12-17T10:32:14Z calib_next.py (rc 0):
+  | == cap 12: 3324 requests; window 900-3000 s: X 0.904 /s, TTFT 0.33 s, cycle 13.23 s, live 12.0
+  |    late: X 2400-3000 over 1800-2400 0.86, live at the cap in both parts True; read dispatches 20 lines = 5.00 events, refused host room 0 (0.0 %), a refused-read problem (5 % or more of 25 or more events): False; calib_rule.py's late test passes: False
+  |    5-minute mean TTFTs over 900-3000 s: 0.34, 0.30, 0.35, 0.26, 0.42, 0.32, 0.29 s
+  | == cap 24: 4646 requests; window 900-3000 s: X 1.268 /s, TTFT 0.46 s, cycle 18.62 s, live 24.0
+  |    late: X 2400-3000 over 1800-2400 0.99, live at the cap in both parts True; read dispatches 40 lines = 10.00 events, refused host room 0 (0.0 %), a refused-read problem (5 % or more of 25 or more events): False; calib_rule.py's late test passes: True
+  |    5-minute mean TTFTs over 900-3000 s: 0.42, 0.40, 0.34, 0.42, 0.56, 0.35, 0.84 s
+  | == cap 40: 5090 requests; window 900-3000 s: X 1.205 /s, TTFT 11.04 s, cycle 33.33 s, live 40.0
+  |    late: X 2400-3000 over 1800-2400 0.98, live at the cap in both parts True; read dispatches 80 lines = 20.00 events, refused host room 0 (0.0 %), a refused-read problem (5 % or more of 25 or more events): False; calib_rule.py's late test passes: True
+  |    5-minute mean TTFTs over 900-3000 s: 4.98, 11.06, 11.88, 12.74, 14.36, 14.77, 10.12 s
+  | == cap 48: 4872 requests; window 900-3000 s: X 1.140 /s, TTFT 18.08 s, cycle 42.22 s, live 48.0
+  |    late: X 2400-3000 over 1800-2400 0.94, live at the cap in both parts True; read dispatches 1540 lines = 385.00 events, refused host room 0 (0.0 %), a refused-read problem (5 % or more of 25 or more events): False; calib_rule.py's late test passes: True
+  |    5-minute mean TTFTs over 900-3000 s: 8.43, 14.72, 21.61, 20.86, 22.11, 23.28, 22.59 s
+  | 
+  | rule over caps 12, 24, 40, 48 (calib_rule.py's computations): X_max 1.268 /s at cap 24; X at cap 48 over cap 40: 0.946; added caps: 40 (at most 4)
+  |    cb 24 (TTFT 0.46 s, cycle 18.62 s); N* = 23.61; 1.85 N* -> CAP 40; c = X_max / 57.5 = 0.022052 sessions a second
+  | decision: final: CAP 40 is measured and keeps the ceiling (X 1.205 /s = 0.950 X_max; read events 20, refused 0.0 %)
+  | ACTION final CAP=40 XMAX=1.268 C=0.02205217 TOP=24 CB=24 CYCLE=18.62 NSTAR=23.61 XCAP=1.205
+2026-12-17T10:32:14Z the calibration is final: CAP 40, c 0.02205217, cycle at cb 18.62 s; caps added tonight: 1
+2026-12-17T10:32:14Z rate_grid_70b.py --c 0.02205217 --cap 40 --cycle 18.62 --need 2,3 (rc 0):
+  | fluid model self-test: 15 of 15 validation rows reproduced (model first-full s [measured]): 14B unified 0.05: never [never]; 14B unified 0.075: 1,080 [1,140]; 14B unified 0.1: 770 [840]; 14B unified 0.125: 525 [540]; 14B continuum 0.05: 1,612 [1,740]; 14B continuum 0.075: 906 [1,080]; 14B continuum 0.1: 634 [660]; 14B continuum 0.125: 451 [540]; 30B unified 0.05: never [never]; 30B unified 0.075: never [never]; 30B unified 0.1: 1,571 [1,740]; 30B unified 0.125: 809 [840]; 30B continuum 0.075: 1,463 [2,100]; 30B continuum 0.1: 906 [960]; 30B continuum 0.125: 663 [720]
+  | client /home/wanhr/sglang/agent_cache/results/calib_70b_vast4xb_20261217/h400/70B_FreeInference/unified/n12_s0/programs_065142_unified/client.jsonl: 1033 programs, 57.53 requests a session over the first 288; grid 0.0005 to 0.2860
+  | c 0.022052 sessions a second (X_max 1.268 requests a second), CAP 40, cycle 18.62 s (L0 = 57.5 x cycle = 1071 s)
+  | 
+  | the middle point's candidates (3s = m x c):
+  |     m  target    rate  tag    K  win  arr/c  off/c err %   model first-full s / mean in service 900-3000 s: unified 1.0c, baselines 0.85c and 0.57c
+  |  1.50  0.0331  0.0275 0275  109   69   1.49   1.52   1.2    2,965/26.5   2,897/28.3   2,306/31.6
+  |  1.75  0.0386  0.0310 0310  125   81   1.75   1.72   1.9    2,570/31.3   2,484/32.7   1,973/34.7
+  |  2.00  0.0441  0.0360 0360  136   95   2.05   1.97   2.6    1,912/35.9   1,761/36.5   1,459/37.6
+  |  2.25  0.0496  0.0495 0495  186  107   2.31   2.21   2.7    1,061/39.8     960/39.9     904/40.0
+  |  2.50  0.0551  0.0550 0550  210  118   2.55   2.46   1.9      864/40.0     859/40.0     798/40.0
+  |  2.75  0.0606  0.0580 0580  215  128   2.76   2.77   0.6      814/40.0     806/40.0     753/40.0
+  |  3.00  0.0662  0.0615 0615  227  139   3.00   2.99   0.2      768/40.0     727/40.0     710/40.0
+  |  3.25  0.0717  0.0695 0695  260  152   3.28   3.25   1.0      644/40.0     632/40.0     613/40.0
+  |  3.50  0.0772  0.0760 0760  281  166   3.58   3.46   2.4      578/40.0     575/40.0     561/40.0
+  |  3.75  0.0827  0.0805 0805  294  177   3.82   3.68   1.9      543/40.0     543/40.0     526/40.0
+  |  4.00  0.0882  0.0890 0890  334  189   4.08   3.98   2.0      479/40.0     479/40.0     476/40.0
+  | m_mid = 2.25: the smallest m whose 0.85c baseline fills every slot by 1,100 s (model)
+  | beside it, the model at the nominal rate m x c instead of the matched one (the research's estimates, LOG.md:1685-1686) gives m_mid 2.25
+  | 
+  | the five rates, s = m_mid / 3 = 0.7500 c (point 3 the middle, point 2 the second):
+  |        m  target    rate  tag    K  win  arr/c  off/c err %   model first-full s / mean in service 900-3000 s: unified 1.0c, baselines 0.85c and 0.57c
+  | 1:  0.75  0.0165  0.0145 0145   54   35   0.76   0.79   4.7    never/11.6   never/11.6   never/11.8
+  | 2:  1.50  0.0331  0.0275 0275  109   69   1.49   1.52   1.2    2,965/26.5   2,897/28.3   2,306/31.6
+  | 3:  2.25  0.0496  0.0495 0495  186  107   2.31   2.21   2.7    1,061/39.8     960/39.9     904/40.0
+  | 4:  3.00  0.0662  0.0615 0615  227  139   3.00   2.99   0.2      768/40.0     727/40.0     710/40.0
+  | 5:  3.75  0.0827  0.0805 0805  294  177   3.82   3.68   1.9      543/40.0     543/40.0     526/40.0
+  | GRID m_mid=2.25 m_nominal=2.25 s_over_c=0.7500
+  | RATE point=1 m=0.7500 rate=0.0145 tag=0145 K=54 win=35 err=0.047
+  | RATE point=2 m=1.5000 rate=0.0275 tag=0275 K=109 win=69 err=0.012
+  | RATE point=3 m=2.2500 rate=0.0495 tag=0495 K=186 win=107 err=0.027
+  | RATE point=4 m=3.0000 rate=0.0615 tag=0615 K=227 win=139 err=0.002
+  | RATE point=5 m=3.7500 rate=0.0805 tag=0805 K=294 win=177 err=0.019
+2026-12-17T10:32:14Z the rate check's points: the middle evaluations/rate/r0495/70B_FreeInference/points/n40_s0 (K 186), the second evaluations/rate/r0275/70B_FreeInference/points/n40_s0 (K 109); m_mid 2.25 set the rates (the fill model at the window-matched rates; at the nominal rates m x c it gives 2.25)
+2026-12-17T10:32:14Z sglang_hicache's check: ran: sglang_hicache DONE 2026-12-17T09:13:47Z requests 1227 errors 0, ssd used: 30%; baseline store: 0, run ../results/calib_70b_vast4xb_20261217/check_h400/sglang_hicache/70B_FreeInference/sglang_hicache/n48_s0/programs; its pool 720000 tokens (the profile's 720000)
+2026-12-17T10:32:15Z unified's check: ran: unified DONE 2026-12-17T09:26:50Z requests 1234 errors 0, ssd used: 30%; baseline store: 0, run ../results/calib_70b_vast4xb_20261217/check_h400/unified/70B_FreeInference/unified/n48_s0/programs_091607_unified; its pool 720000 tokens (the profile's 720000)
+2026-12-17T10:32:15Z check_gate.sh (rc 0):
+  |   tokencake: tokencake DONE 2026-12-17T04:53:37Z requests 1276 errors 0; CPU tier: 'CPU KV: 372.53 GiB' lines 1, ranks allocating 4 of 4; no disk tier; held rose 564.4 GB to 568.9 GB, least headroom 532.5 GB, OOM kills +0, over 155 samples; bound: LAUNCH 1, boot 1; anon + shmem rose 562.0 GB on node 0, 0.0 GB on node 1; from the boot (2026-12-17T04:41:14Z), node 0's least free 131.6 GB, our page cache there at most 5.1 GB; GPU most in use (MiB): 94529 94529 94529 94529 of 97887
+  |   vllm_lmcache: vllm_lmcache DONE 2026-12-17T05:06:02Z requests 1309 errors 0; LMCache allocation or pinning failures: 0; ssd used: 29%; baseline store: 284G; O_DIRECT lines 1 of 1; held rose 414.5 GB to 419.0 GB, least headroom 682.4 GB, OOM kills +0, over 148 samples; bound: LAUNCH 1, boot 1; anon + shmem rose 413.5 GB on node 0, 0.1 GB on node 1; from the boot (2026-12-17T04:54:12Z), node 0's least free 276.4 GB, our page cache there at most 5.5 GB; GPU most in use (MiB): 95804 95804 95804 95804 of 97887
+  |   continuum_lmcache: continuum_lmcache DONE 2026-12-17T05:18:22Z requests 1052 errors 0; LMCache allocation or pinning failures: 0; ssd used: 29%; baseline store: 280G; O_DIRECT lines 4 of 4, buffered-read warnings 0; held rose 414.5 GB to 419.0 GB, least headroom 682.4 GB, OOM kills +0, over 148 samples; bound: LAUNCH 1, boot 1; anon + shmem rose 412.4 GB on node 0, 0.4 GB on node 1; from the boot (2026-12-17T05:06:34Z), node 0's least free 282.7 GB, our page cache there at most 6.2 GB; GPU most in use (MiB): 94327 94327 94327 94327 of 97887
+  |   sglang_hicache: sglang_hicache DONE 2026-12-17T09:13:47Z requests 1227 errors 0; host pools of 100 GB: 4 of 4; L3 cleaner marks: 92.686,84.005; O_DIRECT lines 4 of 4; held rose 419.3 GB to 422.9 GB, least headroom 678.5 GB, OOM kills +0, over 157 samples; bound: LAUNCH 1, boot 1; anon + shmem rose 417.1 GB on node 0, 0.0 GB on node 1; from the boot (2026-12-17T09:01:18Z), node 0's least free 278.4 GB, our page cache there at most 5.4 GB; GPU most in use (MiB): 96581 96605 96607 96487 of 97887
+  |   unified: unified DONE 2026-12-17T09:26:50Z requests 1234 errors 0; host pools of 100 GB: 4 of 4; L3 cleaner marks: 92.685,84.005; O_DIRECT lines 4 of 4; held rose 419.4 GB to 423.0 GB, least headroom 678.5 GB, OOM kills +0, over 156 samples; bound: LAUNCH 1, boot 1; anon + shmem rose 417.2 GB on node 0, 0.0 GB on node 1; from the boot (2026-12-17T09:14:21Z), node 0's least free 277.7 GB, our page cache there at most 5.4 GB; GPU most in use (MiB): 96695 96717 96719 96597 of 97887
+  | check: PASS
+2026-12-17T10:32:15Z write: env HOST_TIER_NODE=0 SSD_GIB=1600 SETTLE=no bash evaluations/rtx70b/setup/sweep/write_points.sh swe-bench 40 0495:186 0275:109
+  | evaluations/rate/r0495/70B_FreeInference/points/n40_s0: written
+  | evaluations/rate/r0495/70B_FreeInference/points/n40_s0: ok (rate 0.0495, K 186, order sglang_hicache tokencake unified vllm_lmcache continuum_lmcache)
+  | evaluations/rate/r0275/70B_FreeInference/points/n40_s0: written
+  | evaluations/rate/r0275/70B_FreeInference/points/n40_s0: ok (rate 0.0275, K 109, order unified tokencake sglang_hicache continuum_lmcache vllm_lmcache)
+2026-12-17T10:32:15Z evaluations/rate/r0495/70B_FreeInference/points/n40_s0: runs unified vllm_lmcache continuum_lmcache; sglang_hicache and tokencake commented out (the full queue: evaluations/rate/r0495/70B_FreeInference/points/n40_s0/queue.txt.full)
+2026-12-17T10:32:15Z evaluations/rate/r0275/70B_FreeInference/points/n40_s0: runs unified continuum_lmcache vllm_lmcache; sglang_hicache and tokencake commented out (the full queue: evaluations/rate/r0275/70B_FreeInference/points/n40_s0/queue.txt.full)
+2026-12-17T10:32:35Z rate check: env RATE_CHECK=1 bash evaluations/rtx70b/setup/sweep_vast4xb_20261217/sweep_70B.sh evaluations/rate/r0495/70B_FreeInference/points/n40_s0 evaluations/rate/r0275/70B_FreeInference/points/n40_s0 >> evaluations/rate/runner_70B.log 2>&1 < /dev/null (six runs of about 1 h 10 min, to about 17:32Z)
+2026-12-17T16:48:38Z rate check: sweep_70B.sh rc 0; 2026-12-17T16:48:38Z sweep end (run_baselines rc 0)
+2026-12-17T16:48:39Z rate_check_70b.py (rc 0) -> results/calib_70b_vast4xb_20261217/rate_check_summary.txt:
+  | rate check at CAP 40; model c 0.022052, L0 1071 s
+  | 
+  | point evaluations/rate/r0495/70B_FreeInference/points/n40_s0: rate 0.0495, K 186, CAP 40; finished: unified, vllm_lmcache, continuum_lmcache
+  |   window 900-3000 s: 107 arrivals (0.0510 a second = 2.31 c), offered 2.799 requests a second = 2.21 c
+  |   method               X /s  TTFT s   p99 s  live  late  all slots from s  model first-full s; launcher
+  |   unified             1.323    8.28   22.04  39.9  0.92             1,020  1,061 at 1.0c; 4720 requests, 0 errors
+  |   unified's SSD reads: 80 srs_dispatch lines = 20.00 events, refused host room 0 (0.0 %)
+  |   vllm_lmcache        1.196    9.89   26.35  39.8  0.84             1,080  960 at 0.85c, 904 at 0.57c; 4285 requests, 0 errors
+  |   continuum_lmcache   1.084   11.73  264.48  39.9  1.03               960  960 at 0.85c, 904 at 0.57c; 3967 requests, 0 errors
+  |   the middle-point rows: both baselines full by 1,500 s: yes (vllm_lmcache 1,080, continuum_lmcache 960); unified X over the better baseline's (vllm_lmcache 1.196): 1.106 (at least 1.05: yes); unified's mean TTFT the lowest: yes (8.28 s; vllm_lmcache 9.89, continuum_lmcache 11.73)
+  |   the middle-point property at evaluations/rate/r0495/70B_FreeInference/points/n40_s0: HOLDS
+  | 
+  | point evaluations/rate/r0275/70B_FreeInference/points/n40_s0: rate 0.0275, K 109, CAP 40; finished: unified, vllm_lmcache, continuum_lmcache
+  |   window 900-3000 s: 69 arrivals (0.0329 a second = 1.49 c), offered 1.925 requests a second = 1.52 c
+  |   method               X /s  TTFT s   p99 s  live  late  all slots from s  model first-full s; launcher
+  |   unified             1.319    2.02   15.02  25.5  0.88             2,940  2,965 at 1.0c; 4230 requests, 0 errors
+  |   unified's SSD reads: 40 srs_dispatch lines = 10.00 events, refused host room 0 (0.0 %)
+  |   vllm_lmcache        1.352    1.87   13.74  24.5  0.79             3,060  2,897 at 0.85c, 2,306 at 0.57c; 4227 requests, 0 errors
+  |   continuum_lmcache   1.151    5.62  114.60  28.9  0.90             2,880  2,897 at 0.85c, 2,306 at 0.57c; 3517 requests, 0 errors
+  |   the middle-point rows: both baselines full by 1,500 s: no (vllm_lmcache 3,060, continuum_lmcache 2,880); unified X over the better baseline's (vllm_lmcache 1.352): 0.976 (at least 1.05: no); unified's mean TTFT the lowest: no (2.02 s; vllm_lmcache 1.87, continuum_lmcache 5.62)
+  | VERDICT point=evaluations/rate/r0495/70B_FreeInference/points/n40_s0 holds=yes full_by_1500=yes lead=1.106 ttft_lowest=yes
+2026-12-17T16:48:39Z the full sweep later: copy each point's queue.txt.full back over its queue.txt first (sweep_70B.sh needs five methods), and the check at H = 400 must pass (sweep_70B.sh stops otherwise; before the rate check it said check: PASS)
+2026-12-17T16:48:39Z overnight end: VERDICT point=evaluations/rate/r0495/70B_FreeInference/points/n40_s0 holds=yes full_by_1500=yes lead=1.106 ttft_lowest=yes

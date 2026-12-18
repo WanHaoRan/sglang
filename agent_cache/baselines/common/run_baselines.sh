@@ -31,6 +31,13 @@
 #                  relative to agent_cache/ taking <files> <writers> and printing "write <x> GB/s"), a 2.1 GB burst of
 #                  page files must then write at 3 GB/s or more, retried each minute up to 30 times, then the arm boots
 #                  anyway. For the 4x RTX PRO 6000 box's drive (evaluations/rtx70b/LOG.md, 2026-12-16). Without it: no rest.
+#   HOST_TIER_NODE optional in settings.env, 0 or 1 on a box of two NUMA nodes: the node the host tiers should land on.
+#                  A container that allows no memory bind (vast4xb_20261217; evaluations/rtx70b/LOG.md, 2026-12-17) puts
+#                  a page on the node of the CPU that first touches it: the launcher must run on that node's CPUs or it
+#                  stops before the first boot, and before each boot node_room drops our page cache and reads the
+#                  weights on the other node's CPUs. The driver log records each node's memory; a tier that does not
+#                  fit on the node spills to the other, recorded, not stopped (the author, LOG.md 2026-12-17). Only
+#                  settings.env sets it, not the launcher's environment. Without it: as before.
 # Where the launcher's cgroup has a memory limit, an SGLang arm's weights leave the page cache once every rank has loaded
 # them: the engines' host-pool check counts page cache charged to that cgroup as used, and with the weights cached (read
 # just before the boot) refused a 100 GB pool a rank on the 4x RTX PRO 6000 box (evaluations/rtx70b/LOG.md,
@@ -62,6 +69,7 @@
 # Stop: pkill -f "[r]un_baselines.sh"; docker exec sglang_hicache pkill -f "[r]eplay_"; then stop the server
 #       (bash baselines/common/stop_server.sh; docker exec sglang_hicache bash /sgl-workspace/sglang/agent_cache/scripts/stop_server.sh)
 set -uo pipefail
+unset HOST_TIER_NODE   # from each folder's settings.env alone, which its LAUNCH lines record
 AC=/home/wanhr/sglang/agent_cache
 CAC=/sgl-workspace/sglang/agent_cache
 BL=$AC/baselines
@@ -156,6 +164,13 @@ for C in "$@"; do
   (
     set -a; . "$CD/settings.env"; set +a
     for v in $NEEDS; do [ -n "${!v:-}" ] || { echo "STOP: $CD/settings.env sets no $v"; exit 1; }; done
+    if [ -n "${HOST_TIER_NODE:-}" ]; then
+      case "$HOST_TIER_NODE" in 0|1) ;; *) echo "STOP: $C: HOST_TIER_NODE is 0 or 1 (got $HOST_TIER_NODE)"; exit 1 ;; esac
+      [ -d /sys/devices/system/node/node1 ] && [ ! -d /sys/devices/system/node/node2 ] \
+        || { echo "STOP: $C: HOST_TIER_NODE needs a box of two NUMA nodes"; exit 1; }
+      NC=$(cat "/sys/devices/system/node/node$HOST_TIER_NODE/cpulist"); LC=$(taskset -cp $$ | awk '{print $NF}')
+      [ "$LC" = "$NC" ] || { echo "STOP: $C: HOST_TIER_NODE=$HOST_TIER_NODE needs this launcher on node $HOST_TIER_NODE's CPUs ($NC), not $LC: start it under taskset -c $NC"; exit 1; }
+    fi
     if [ -n "${RUNS:-}${POINT:-}" ]; then
       [ -n "${RUNS:-}" ] && [ -n "${POINT:-}" ] || { echo "STOP: $CD/settings.env sets one of RUNS and POINT, not both"; exit 1; }
       [ -d "$AC/$RUNS" ] || { echo "STOP: $C: RUNS folder $AC/$RUNS is missing"; exit 1; }
@@ -298,6 +313,55 @@ for root, _, files in os.walk(sys.argv[1], followlinks=True):
   echo "weight cache: dropped $(date -u +%FT%TZ), after $tp 'Load weight end' lines (cgroup memory.max $(cat /sys/fs/cgroup/memory.max) B): cgroup in use $((before / 1000000000)) GB -> $((after / 1000000000)) GB"
 }
 
+# HOST_TIER_NODE: a line labelled $1: the launcher's CPUs, then on each node our cgroup's anon + shmem and page cache,
+# and the node's free memory (every tenant's), GB
+node_mem() {
+  awk -v label="$1" -v t="$(date -u +%FT%TZ)" -v cpus="$(taskset -cp $$ | awk '{print $NF}')" '
+    FILENAME ~ /numa_stat$/ {for (i = 2; i <= NF; i++) {split($i, a, "="); v[$1, substr(a[1], 2)] = a[2]}}
+    FILENAME ~ /meminfo$/ && $3 == "MemFree:" {fr[$2] = $4 * 1024}
+    END {g = 1e9; s = label " (" t "): cpus " cpus
+      for (n = 0; n <= 1; n++) s = s sprintf("; node %d: ours anon+shmem %.1f GB, page cache %.1f GB, free %.1f GB", n, (v["anon", n] + v["shmem", n]) / g, (v["file", n] - v["shmem", n]) / g, fr[n] / g)
+      print s}' /sys/fs/cgroup/memory.numa_stat /sys/devices/system/node/node0/meminfo /sys/devices/system/node/node1/meminfo
+}
+
+# HOST_TIER_NODE: room on node $1 before a boot: the last tier gone, our page cache dropped (mapped pages and root-only
+# files stay), the weights ($2) read back by the other node's CPUs, as page cache lands on the reader's node
+node_room() {
+  local n=$1 snaps=$2 held pc i
+  for i in $(seq 1 120); do
+    held=$(awk -v k="N$n" '$1 == "anon" || $1 == "shmem" {for (i = 2; i <= NF; i++) {split($i, a, "="); if (a[1] == k) s += a[2]}} END {printf "%d", s / 1e9}' /sys/fs/cgroup/memory.numa_stat)
+    [ "$held" -lt 40 ] && break
+    sleep 5
+  done
+  [ "$held" -lt 40 ] || { echo "node room: our cgroup still holds $held GB of anon and shmem on node $n after 10 min"; return 1; }
+  node_mem "node memory before the drop"
+  /usr/bin/python3 -I -c '
+import os, stat, sys
+for top in sys.argv[1:]:
+    for root, _, files in os.walk(top):
+        for f in files:
+            p = os.path.join(root, f)
+            try:
+                if not stat.S_ISREG(os.lstat(p).st_mode):
+                    continue
+                fd = os.open(p, os.O_RDONLY)
+            except OSError:
+                continue
+            try:
+                os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+            except OSError:
+                pass
+            finally:
+                os.close(fd)' /home/wanhr /opt/sglang_image /workspace \
+    || { echo "node room: dropping our page cache failed (rc $?)"; return 1; }
+  taskset -c "$(cat "/sys/devices/system/node/node$((1 - n))/cpulist")" cat "$snaps"/*/model-*.safetensors > /dev/null \
+    || { echo "node room: reading the weights on node $((1 - n)) failed"; return 1; }
+  node_mem "node memory before the boot"
+  # the drop and the read took if little of our page cache is left on node $n; if not, a tier may spill: said, no stop
+  pc=$(awk -v k="N$n" '$1 == "file" || $1 == "shmem" {for (i = 2; i <= NF; i++) {split($i, a, "="); if (a[1] == k) v[$1] = a[2]}} END {printf "%d", (v["file"] - v["shmem"]) / 1e9}' /sys/fs/cgroup/memory.numa_stat)
+  [ "$pc" -lt 30 ] || echo "node room: WARNING: $pc GB of our page cache is still on node $n, not under 30 GB: the drop or the read on node $((1 - n)) did not take; booting anyway"
+}
+
 stop_servers() {
   bash "$BL/common/stop_server.sh"
   docker exec "$BOX" bash "$CAC/scripts/stop_server.sh"
@@ -305,7 +369,7 @@ stop_servers() {
 
 run_arm() {  # campaign folder, label, system, hints, client flags, then the system's arguments
   local C=$1 L=$2 S=$3 H=$4 CF=$5; shift 5
-  local CD LOG RUN OUT SUM ERR REQ RP ENG ETREE='' MREV
+  local CD LOG RUN OUT SUM ERR REQ RP ENG ETREE='' MREV RC
   CD=$(cell_dir "$C")
   [ "$CF" = - ] && CF=
   ( cd "$AC" && sha256sum --quiet -c "$CD/inputs.sha256" ) > /dev/null 2>&1 \
@@ -342,8 +406,12 @@ run_arm() {  # campaign folder, label, system, hints, client flags, then the sys
     : > "$AC/results/.current_run"
     docker exec "$BOX" bash -c 'mkdir -p /mnt/ssd/baselines && find /mnt/ssd/hicache_l3 /mnt/ssd/baselines -mindepth 1 -delete; chown '"$(id -u):$(id -g)"' /mnt/ssd/baselines; echo "SSD stores wiped: $(find /mnt/ssd/hicache_l3 /mnt/ssd/baselines -type f | wc -l) files left"'
     disk_settle "$ARM_T0"
-    # the page cache loses the weights during a run with a large host tier; a boot would then crawl
-    cat "$SNAPS"/*/model-*.safetensors > /dev/null
+    if [ -n "${HOST_TIER_NODE:-}" ]; then
+      node_room "$HOST_TIER_NODE" "$SNAPS" || { echo "STAGE FAILED $L: no room made on node $HOST_TIER_NODE"; exit 3; }
+    else
+      # the page cache loses the weights during a run with a large host tier; a boot would then crawl
+      cat "$SNAPS"/*/model-*.safetensors > /dev/null
+    fi
     if [ "$S" = sglang ]; then
       read -r A E X <<< "$*"
       SW=()
@@ -380,6 +448,7 @@ run_arm() {  # campaign folder, label, system, hints, client flags, then the sys
       [ "$seen" = 1 ] || [ -z "$MF" ] || KV+=("SERVER_EXTRA=$MF")
       env HOST_GB="$HOST_GB" RUN_PATH="$RP" "${KV[@]}" bash "$BL/$S/start_server.sh" || { echo "STAGE FAILED $L (boot)"; stop_servers; exit 3; }
     fi
+    [ -z "${HOST_TIER_NODE:-}" ] || node_mem "node memory after the boot"
     # server.pid holds a host pid for a baseline, and a pid in the container for an SGLang server
     SP=$(cat "$AC/results/$(cat "$AC/results/.current_run")/server.pid" 2>/dev/null)
     case "$S" in sglang|sglang_*) SN=$(docker exec "$BOX" ps -o ni= -p "${SP:-0}" 2>/dev/null) ;; *) SN=$(ps -o ni= -p "${SP:-0}" 2>/dev/null) ;; esac
@@ -403,6 +472,12 @@ run_arm() {  # campaign folder, label, system, hints, client flags, then the sys
     [ -x "$BL/$S/after_run.sh" ] && bash "$BL/$S/after_run.sh" "$AC/results/$(cat "$AC/results/.current_run")"
     stop_servers
   ) > "$LOG" 2>&1
+  RC=$?
+  # a stage that failed names itself: the run dir check below would blame results/? for a stop before the boot
+  if [ "$RC" != 0 ] && grep -qa '^STAGE FAILED' "$LOG"; then
+    say "$C" "$L STOP $(date -u +%FT%TZ): $(grep -am1 '^STAGE FAILED' "$LOG") (rc $RC): read $LOG"
+    return 1
+  fi
   # a vLLM boot on the host resolves main at the Hub: a main that moved during the arm loaded another revision
   MREV=$(folder_rev "$CD") || { say "$C" "$L STOP $(date -u +%FT%TZ): after the arm, $MREV: read $LOG"; return 1; }
   RUN=$(cat "$AC/results/.current_run" 2>/dev/null); OUT=

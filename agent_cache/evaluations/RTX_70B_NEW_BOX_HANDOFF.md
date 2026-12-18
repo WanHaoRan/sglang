@@ -729,13 +729,17 @@ tightest method boots and serves with.
 **Status:** not started
 **Goal:** each method booted with the sweep's sizes, and serving 10 min under the box's memory limit:
 - H = 400 GB of host tier;
-- TokenCake at 256 GiB;
+- TokenCake's tier at 372.53 GiB (400 GB), pinned as 4 x 128 GiB = 549.8 GB (§5);
 - B of disk tier;
-- P of GPU pool.
+- P of GPU pool;
+- on a box of two NUMA nodes, the host tiers on node 0, the GPUs' node, as far as node 0 has room (§5, NUMA).
 Then the gate verdict.
 **Runs on:** host, as `wanhr`; `chain.sh` checks its own preconditions (no other driver, idle GPUs, the container up,
-the environment)
-**Touches:** `results/calib_70b_<BOX>/check_h400/` (a point and runs each method), `chain.log`, the memory and GPU samples
+the environment). On `vast4xb_20261217` it runs on node 0's CPUs: launched elsewhere, it starts itself again under
+`taskset`.
+**Touches:** `results/calib_70b_<BOX>/check_h400/` (a point and runs each method), `chain.log`, the memory and GPU samples;
+on `vast4xb_20261217` also `check_h400/iomon_<method>.log` (the drive's rates, each line dated), and our page cache
+under `/home/wanhr`, `/opt/sglang_image` and `/workspace`, dropped before each boot (§5, NUMA)
 **Takes:** about 1.5 h (each method 16 to 18 min on the Vast box); GPUs busy
 
 ```bash
@@ -750,13 +754,29 @@ Then run both stop scripts of handoff §5.3. LOG.md "Rate evaluation stopped" di
 **Expected result:** `check: PASS`, with the gate's per-method lines near §2's H table:
 - `DONE` with `errors 0` for all five;
 - 4 of 4 SGLang pools of 100 GB;
-- TokenCake's `CPU KV: 256.00 GiB` on 4 of 4 ranks;
+- TokenCake's `CPU KV: 372.53 GiB` and 4 of 4 ranks allocating;
 - least headroom 30 GB or more;
-- each GPU more than 512 MiB under its total.
+- each GPU more than 512 MiB under its total;
+- held up by at least 380 GB for `vllm_lmcache` as for SGLang and Continuum: LMCache pins its whole L1 in the
+  background from the boot on, used or not (measured: 85,888 MB in 10 s on this box, 01:57Z,
+  `results/20261217_015719_vllm_lmcache/lmcache_server.log`; 381,504 MB in about 4 min on the Vast box);
+- `O_DIRECT lines 4 of 4` for each SGLang arm and for `continuum_lmcache` (with `buffered-read warnings 0`), `1 of 1`
+  for `vllm_lmcache`, `no disk tier` for TokenCake (measured in this box's checks, 2026-12-17: 4, 4, 4 and 1);
+- `bound: LAUNCH 1, boot 1` for each method; anon + shmem up by at least 380 GB on node 0 (TokenCake 522 GB) and by
+  under 10 GB on node 1. Otherwise the line says `not all on node 0`: recorded, not a FAIL (§5, NUMA).
+Each driver log has three `node memory ...` lines. Before the boot, node 0 should have about 670 to 710 GB free
+(estimate: 473.5 GB free at 02:54:51Z, measured, with 234.8 GB of our page cache there, which the launcher drops).
 **If it differs:**
 - An SGLang arm stops with "Not enough host memory": its driver log lacks `weight cache: dropped`, so the launcher is
   not the branch's.
 - An OOM kill, or headroom under 20 GB: H does not fit this box. Ask the author whether to lower H for all five.
+- `not all on node 0`, most likely TokenCake's 549.8 GB: node 0 was short when the tier was pinned. The driver log's
+  `node memory before the boot` line gives node 0's free memory then; a `node room: WARNING` line there means our page
+  cache stayed on node 0. Record the numbers in LOG.md; no question to the author, no stop, no rerun (§5, NUMA).
+- `not bound to node 0`: the point lacks `HOST_TIER_NODE=0`, or the launcher ran on other CPUs. The run does not count.
+- A `STOP ... STAGE FAILED <method>: no room made on node 0` line in the point's `launcher.log`: our anon + shmem on
+  node 0 stayed at 40 GB or more for 10 min after the last arm (a server left running), or the page cache drop or the
+  weights' read failed. The driver log's `node room:` line says which.
 - The gate reads one method's numbers wrong: read that method's driver log and `memory_<method>.tsv`.
 **Expected lessons:** this is the first time the methods hold their full host tiers on this box. A method that fits only
 for 10 minutes may still grow over an hour; the calibration's memory samples (`h400/memory_n<cap>.tsv`) are the check.
@@ -770,7 +790,9 @@ for 10 minutes may still grow over an hour; the calibration's memory samples (`h
 - c = X_max / 57.5 sessions a second.
 These set the cap and the rate scale of the sweep (EVAL_PLAN §4.16.3 to §4.16.5).
 **Runs on:** host, as `wanhr`
-**Touches:** `results/calib_70b_<BOX>/h400/` (three points and their runs), `chain.log`
+**Touches:** `results/calib_70b_<BOX>/h400/` (three points and their runs), `chain.log`; on `vast4xb_20261217` also
+`h400/iomon_n<cap>.log`, and our page cache under `/home/wanhr`, `/opt/sglang_image` and `/workspace`, dropped before
+each boot (§5, NUMA)
 **Takes:** about 1.2 h a cap (1 h of arrivals plus the boot; plus 10 min where settle is yes); 3.5 to 4 h; GPUs busy; no
 `nvidia-smi` while it runs
 
@@ -779,7 +801,15 @@ These set the cap and the rate scale of the sweep (EVAL_PLAN §4.16.3 to §4.16.
 bash -c 'cd /home/wanhr/sglang/agent_cache && env -u HF_HOME -u VIRTUAL_ENV -u UV_PYTHON_INSTALL_DIR -u UV_PYTHON_PREFERENCE -u UV_LINK_MODE HF_HUB_OFFLINE=1 NCCL_P2P_LEVEL=SYS METHODS=none setsid nohup bash results/calib_70b_<BOX>/chain.sh 24 12 48 >> results/calib_70b_<BOX>/chain.log 2>&1 < /dev/null &'
 ```
 -> prints nothing. `chain.log` shows `check: PASS`, then `cap 24 start` and the launcher's lines. Each driver log shows
-`weight cache: dropped`, and `disk settle: ...` where settle is yes.
+`weight cache: dropped`, three `node memory ...` lines with `cpus 0-63,128-191`, and `disk settle: ...` where settle is
+yes. In `h400/memory_n<cap>.tsv`, `shmem_n0` rises about 400 GB at the boot and `shmem_n1` stays flat.
+
+```bash
+# host, vast4xb_20261217: where unified's tier landed in each cap's run, from its memory samples (columns 12 and 13, our shmem on node 0 and node 1, GB); read-only
+cd /home/wanhr/sglang/agent_cache && for f in results/calib_70b_vast4xb_20261217/h400/memory_n*.tsv; do awk -F'\t' -v f="$f" 'NR > 1 && NF >= 17 {if (!n++) {lo0 = $12; lo1 = $13}; if ($12 < lo0) lo0 = $12; if ($12 - lo0 > r0) r0 = $12 - lo0; if ($13 < lo1) lo1 = $13; if ($13 - lo1 > r1) r1 = $13 - lo1} END {printf "%s: shmem rose %.1f GB on node 0, %.1f GB on node 1, over %d samples\n", f, r0, r1, n}' "$f"; done
+```
+-> one line a cap. Pass: node 0 up about 400 GB (estimate: four pools of 100 GB) and node 1 up under 10 GB. Else the
+tier spilled: record both numbers in LOG.md before `calib_rule.py`'s c sets the grid for all five (§5, NUMA).
 
 ```bash
 # host: the calibration's table and main's rule (X_max, N*, CAP, c), once the three caps have finished
@@ -808,7 +838,10 @@ the design's advantage shows. Five rates, each method once a rate, for SWE-bench
 **Touches:**
 - `evaluations/rate/r<tag>/70B_<cell>/points/n<CAP>_s0/` (written once, then records);
 - their run folders;
-- `evaluations/rate/runner_70B.log`.
+- `evaluations/rate/runner_70B.log`;
+- on `vast4xb_20261217` also `evaluations/rate/memory_70B_vast4xb_20261217.tsv` (the cgroup's memory by node, every
+  60 s), `evaluations/rate/iomon_70B_vast4xb_20261217.log` (the drive's rates every 10 s, each line dated), and our page
+  cache under `/home/wanhr`, `/opt/sglang_image` and `/workspace`, dropped before each boot (§5, NUMA).
 **Takes:** about 1.2 h a run, 25 runs a column, about 30 h a column; GPUs busy
 
 The order:
@@ -836,14 +869,23 @@ K for a rate comes from the arrival rule: seeded `random.Random("0:arrivals")`, 
 | K | 15 | 22 | 30 | 49 | 55 | 62 | 72 | 99 | 121 | 135 | 149 | 168 | 186 | 223 |
 
 ```bash
-# host: write the points, one a rate; tag = the rate's digits after "0." (0150 = 0.0150); B and SETTLE as §4.3 used
-cd /home/wanhr/sglang/agent_cache && SSD_GIB=1600 SETTLE=no bash evaluations/rtx70b/setup/sweep/write_points.sh swe-bench <CAP> <tag>:<K> <tag>:<K>
+# host: write the points, one a rate; tag = the rate's digits after "0." (0150 = 0.0150); B and SETTLE as §4.3 used; HOST_TIER_NODE=0 on vast4xb_20261217 (two NUMA nodes; §5, NUMA), left out on a box of one node
+cd /home/wanhr/sglang/agent_cache && HOST_TIER_NODE=0 SSD_GIB=1600 SETTLE=no bash evaluations/rtx70b/setup/sweep/write_points.sh swe-bench <CAP> <tag>:<K> <tag>:<K>
 ```
 -> one `... written` and one `... ok (rate ..., K ..., order ...)` line a point. Each point's method order is shuffled
 by its name, as main's.
 
 ```bash
-# host: the sweep over the points with one launcher; each point runs its five methods (handoff §5.3 for progress and stopping)
+# host, vast4xb_20261217: the sweep over the points, one launcher on node 0's CPUs once §4.10's gate passes; each point runs its five methods (handoff §5.3 for progress)
+bash -c 'cd /home/wanhr/sglang/agent_cache && env -u HF_HOME -u VIRTUAL_ENV -u UV_PYTHON_INSTALL_DIR -u UV_PYTHON_PREFERENCE -u UV_LINK_MODE HF_HUB_OFFLINE=1 NCCL_P2P_LEVEL=SYS setsid nohup bash evaluations/rtx70b/setup/sweep_vast4xb_20261217/sweep_70B.sh evaluations/rate/r<tag>/70B_FreeInference/points/n<CAP>_s0 >> evaluations/rate/runner_70B.log 2>&1 < /dev/null &'
+```
+-> prints nothing. `runner_70B.log` shows the gate's lines, `check: PASS`, then `sweep: <n> points, on CPUs
+0-63,128-191`. Each method adds a `LAUNCH` line and then `DONE ... errors 0` to the point's `launcher.log`. Point paths
+are relative to `agent_cache/` or absolute. To stop it: `pkill -TERM -s "$(pgrep -of '[s]weep_70B\.sh')"`, then both
+stop scripts of handoff §5.3. Launched by hand on such a point, `run_baselines.sh` stops unless it runs on node 0's CPUs.
+
+```bash
+# host, a box of one NUMA node (points without HOST_TIER_NODE): the sweep over the points with one launcher, as before
 bash -c 'cd /home/wanhr/sglang/agent_cache && env -u HF_HOME -u VIRTUAL_ENV -u UV_PYTHON_INSTALL_DIR -u UV_PYTHON_PREFERENCE -u UV_LINK_MODE HF_HUB_OFFLINE=1 NCCL_P2P_LEVEL=SYS setsid nohup bash baselines/common/run_baselines.sh "$PWD/evaluations/rate/r<tag>/70B_FreeInference/points/n<CAP>_s0" >> evaluations/rate/runner_70B.log 2>&1 < /dev/null &'
 ```
 -> prints nothing. Each method adds a `LAUNCH` line and then `DONE ... errors 0` to the point's `launcher.log`. Give
@@ -864,8 +906,20 @@ once and not asked again. An open item is asked before the runs it touches.
 
 **Decided:**
 - **H.** 400 GB of host tier across the four ranks for every method (the author, 2026-12-16).
-- **TokenCake.** Unpatched, at 256 GiB (274.9 GB), its closest allocatable size (the author: "just use the closest
-  available size").
+- **TokenCake.** Unpatched. On the Vast box at 256 GiB (274.9 GB), its closest allocatable size there (the author:
+  "just use the closest available size"). On `vast4xb_20261217` its tier is 372.53 GiB (400 GB), pinned as 4 x 128 GiB
+  = 549.8 GB (the author, 2026-12-17, about 01:40Z: "Go with unpatched, raise the cap to 400GB. Wasting 150GB host
+  memory doesn't bother me").
+- **NUMA.** On a box of two NUMA nodes, the host tiers on node 0, the GPUs' node (the author, 2026-12-17, about 01:55Z:
+  "For NUMA placement, lets do (b)"). The container allows no memory bind, only `taskset` (LOG.md, 2026-12-17), so the
+  drivers (`chain.sh`, `sweep_70B.sh`, `pool_probe.sh`) run on node 0's CPUs, and each point's `HOST_TIER_NODE=0` makes
+  `run_baselines.sh` check that bind, drop our page cache and read the weights back onto node 1 before each boot, the
+  same for all five. The memory samples' columns 10 to 17 and each driver log's `node memory ...` lines record where
+  each tier lands. A tier that does not fit on node 0 splits across the two nodes and is used as it is (the author,
+  about 03:23Z, on TokenCake: "if it doesn't fit on node 0, we just use whatever we have for it, the host memory for
+  it may split across two numa nodes, no need to confirm again with me"), and a spill during a run is recorded, not
+  rerun and not a reason to stop ("If that happens, that happens, it's OK"; LOG.md). The gate marks a spill and does
+  not fail it.
 - **The GPU pool.** Fill the GPUs, the same for all five (the author, about 17:26Z: "You can use up the GPU memory"). P =
   720,000 on the Vast box.
 - **Parallelism.** TP 4. No EP: Llama 3.3 70B is dense.
@@ -902,6 +956,12 @@ once and not asked again. An open item is asked before the runs it touches.
 - **A provider's service.** A provider's own SGLang service can autostart and fill the GPUs. (§4.1)
 - **The host-pool check.** The engines' check counts the cgroup's page cache, and the launcher's weight-cache drop
   answers it. An SGLang boot outside `run_baselines.sh` at H = 400 fails as before. (§2, §4.10)
+- **NUMA.** Unbound, about three quarters of a 120 GB SGLang pool landed on node 1 (LOG.md, 2026-12-17). With all four
+  GPUs copying at once, node 1's memory is 15 % slower to the GPUs and 22 % slower from them. A point with
+  `HOST_TIER_NODE=0` stops `run_baselines.sh` unless it runs on node 0's CPUs: launch through `chain.sh` or
+  `sweep_70B.sh`, which bind themselves. The cgroup is the whole container: our other jobs during a boot (greps over
+  `agent_cache`, analysis) fill node 0's page cache or count as ours on node 1, so keep them off during boots, above
+  all TokenCake's. (§4.10 to §4.12)
 - **Relative point paths.** Given to `run_baselines.sh`, they resolve under `results/`. (§4.12)
 - **`nvidia-smi`.** Not during a measured run; checks and probes may use it. (§4.11, §4.12)
 - **The 10-minute checks.** They do not fill the tiers: they test fit, not speed. (§4.10)

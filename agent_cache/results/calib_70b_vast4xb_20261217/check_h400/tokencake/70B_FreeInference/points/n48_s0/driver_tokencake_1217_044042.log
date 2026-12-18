@@ -1,0 +1,38 @@
+stopped: tokencake_720000 (pid 52179); port 30000 free; GPU used 0 MiB
+already stopped: tokencake_720000 (pid 52179)
+SSD stores wiped: 0 files left
+node memory before the drop (2026-12-17T04:40:42Z): cpus 0-63,128-191; node 0: ours anon+shmem 0.9 GB, page cache 258.6 GB, free 449.2 GB; node 1: ours anon+shmem 0.5 GB, page cache 63.3 GB, free 622.5 GB
+node memory before the boot (2026-12-17T04:41:14Z): cpus 0-63,128-191; node 0: ours anon+shmem 0.9 GB, page cache 3.4 GB, free 701.6 GB; node 1: ours anon+shmem 0.5 GB, page cache 171.3 GB, free 514.2 GB
+system: tokencake (fork 1901ebf)  mode: offload-agent  CPU KV: 372.53 GiB (HOST_GB 400, capped at CPU_GIB_MAX 400 GiB)  run dir: /home/wanhr/sglang/agent_cache/results/../results/calib_70b_vast4xb_20261217/check_h400/tokencake/70B_FreeInference/tokencake/n48_s0
+launched: pid 81862   (watch: tail -f /home/wanhr/sglang/agent_cache/results/../results/calib_70b_vast4xb_20261217/check_h400/tokencake/70B_FreeInference/tokencake/n48_s0/server.log)
+READY after 90s
+versions:         vllm=0.22.0+precompiled torch=2.11.0+cu130 transformers=4.57.6 
+GPU KV cache:     GPU KV cache size: 720,000 tokens   (want 720000 tokens)
+attention:        Using AttentionBackendEnum.FLASHINFER backend   (want FLASHINFER)
+MoE kernel:          (want TRITON unless MOE_BACKEND=auto)
+TokenCake:        additional_config': {'tokencake': {}, TokenCakeConnector   (want {'tokencake': {} in offload-agent mode, and the connector when it offloads)
+events route:     400   (want 400: the route exists and rejects an empty event)
+node memory after the boot (2026-12-17T04:42:43Z): cpus 0-63,128-191; node 0: ours anon+shmem 562.3 GB, page cache 4.9 GB, free 132.0 GB; node 1: ours anon+shmem 0.5 GB, page cache 171.3 GB, free 514.4 GB
+server nice: 0 (pid 81862)
+client: --backend tokencake --trace /sgl-workspace/sglang/agent_cache/data/eval/freeinference_swebench.programs.jsonl.gz --recipe none --hints none --max-context 131072 --seed 0 --tag tokencake --arrival-rate 0.125 --max-active 48 --duration 600 --gap-scale 1 --gap-cap 1200 --trees 72 --read-timeout 14400 -> /sgl-workspace/sglang/agent_cache/results/../results/calib_70b_vast4xb_20261217/check_h400/tokencake/70B_FreeInference/tokencake/n48_s0/programs_044243_tokencake
+72 trees from /sgl-workspace/sglang/agent_cache/data/eval/freeinference_swebench.programs.jsonl.gz (freeinference, blocks); dropped over --max-context: 2; backend tokencake ; arrivals 0.125/s, max active 48, duration 600.0
+[60 s] live 5, in flight 3, requests 38 (+0 warmup), errors 0, idle skipped 0 s
+[120 s] live 11, in flight 7, requests 120 (+0 warmup), errors 0, idle skipped 0 s
+[180 s] live 18, in flight 13, requests 242 (+0 warmup), errors 0, idle skipped 0 s
+[240 s] live 20, in flight 16, requests 365 (+0 warmup), errors 0, idle skipped 0 s
+[300 s] live 27, in flight 22, requests 482 (+0 warmup), errors 0, idle skipped 0 s
+[360 s] live 43, in flight 38, requests 636 (+0 warmup), errors 0, idle skipped 0 s
+[420 s] live 48, in flight 38, requests 795 (+0 warmup), errors 0, idle skipped 0 s
+[480 s] live 48, in flight 39, requests 962 (+0 warmup), errors 0, idle skipped 0 s
+[540 s] live 48, in flight 38, requests 1095 (+0 warmup), errors 0, idle skipped 0 s
+[600 s] live 42, in flight 42, requests 1242 (+0 warmup), errors 0, idle skipped 0 s
+summary: {"kind": "summary", "tag": "tokencake", "elapsed_s": 630.0, "wall_s": 630.0, "profile": 1276, "warmup": 0, "errors": 0, "skipped": 1746, "plays": 58, "releases": 0, "mean_ttft_s": 0.5463, "idle_jumps": 0, "idle_skipped_s": 0.0}
+run | requests | errors | TTFT mean | p50 | p90 | p99 | out tok/s | req/min | device | host | storage | recomp | ideal | deliv/ideal
+/sgl-workspace/sglang/agent_cache/results/../results/calib_70b_vast4xb_20261217/check_h400/tokencake/70B_FreeInference/tokencake/n48_s0/programs_044243_tokencake/client.jsonl | 1276 | 0 | 0.5463 | 0.3789 | 1.1023 | 2.3491 | 236.6 | 122.25 | 0.9408 | 0.0 | 0.0 | 0.0592 | 0.9415 | 0.9992
+
+/sgl-workspace/sglang/agent_cache/results/../results/calib_70b_vast4xb_20261217/check_h400/tokencake/70B_FreeInference/tokencake/n48_s0/programs_044243_tokencake/client.jsonl: TTFT by wait {"0-1s": 0.523, "1-10s": 0.6085, "10-60s": 0.5389, "60-300s": 0.5048, "300-1800s": null, "1800s+": null}
+client rc=0
+ssd used: 15%; baseline store: 0
+saved /home/wanhr/sglang/agent_cache/results/../results/calib_70b_vast4xb_20261217/check_h400/tokencake/70B_FreeInference/tokencake/n48_s0/metrics_end_vllm.txt (813 lines)
+stopped: n48_s0 (pid 81862); port 30000 free; GPU used 0 MiB
+already stopped: n48_s0 (pid 81862)

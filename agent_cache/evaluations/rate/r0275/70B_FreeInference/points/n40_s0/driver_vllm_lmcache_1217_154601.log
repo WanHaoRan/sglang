@@ -1,0 +1,91 @@
+stopped: n40_s0 (pid 501740); port 30000 free; GPU used 0 MiB
+already stopped: n40_s0 (pid 501740)
+SSD stores wiped: 0 files left
+node memory before the drop (2026-12-17T15:46:02Z): cpus 0-63,128-191; node 0: ours anon+shmem 0.3 GB, page cache 5.7 GB, free 689.6 GB; node 1: ours anon+shmem 0.6 GB, page cache 171.9 GB, free 502.7 GB
+node memory before the boot (2026-12-17T15:46:32Z): cpus 0-63,128-191; node 0: ours anon+shmem 0.3 GB, page cache 3.2 GB, free 689.3 GB; node 1: ours anon+shmem 0.6 GB, page cache 171.8 GB, free 503.3 GB
+system: vllm_lmcache  model: meta-llama/Llama-3.3-70B-Instruct  GPU KV: 720000 tokens  L1: 400 GB (372.53 GiB)  L2: 1600 GB on /mnt/ssd/baselines/lmcache (O_DIRECT true)  run dir: /home/wanhr/sglang/agent_cache/results/../evaluations/rate/r0275/70B_FreeInference/vllm_lmcache/n40_s0
+port 6555 open after 6s
+launched: vLLM pid 510565, LMCache server 510189 lmcache_server   (watch: tail -f /home/wanhr/sglang/agent_cache/results/../evaluations/rate/r0275/70B_FreeInference/vllm_lmcache/n40_s0/server.log /home/wanhr/sglang/agent_cache/results/../evaluations/rate/r0275/70B_FreeInference/vllm_lmcache/n40_s0/lmcache_server.log)
+READY after 49s
+versions:         vllm=0.33.0 lmcache=0.5.7.post1 
+GPU KV cache:     GPU KV cache size: 720,000 tokens   (want 720000 tokens)
+attention:        Using AttentionBackendEnum.FLASHINFER backend   (want FLASHINFER)
+MoE kernel:          (want TRITON unless MOE_BACKEND=auto)
+connector:       kv_connector_module_path='lmcache.integration.vllm.lmcache_mp_connector'   (want lmcache.integration.vllm.lmcache_mp_connector unless CONNECTOR=bundled)
+LMCache L1:       now total is 348160 MB / 381504 MB   (want / 381470 MB: L1 pins memory as it grows)
+LMCache L2:       Created FS native L2 adapter: /mnt/ssd/baselines/lmcache (workers=4, odirect=True
+node memory after the boot (2026-12-17T15:47:29Z): cpus 0-63,128-191; node 0: ours anon+shmem 385.5 GB, page cache 5.3 GB, free 278.3 GB; node 1: ours anon+shmem 0.6 GB, page cache 171.8 GB, free 503.4 GB
+server nice: 0 (pid 510565)
+client: --backend vllm --trace /sgl-workspace/sglang/agent_cache/data/eval/freeinference_swebench.programs.jsonl.gz --recipe none --hints none --max-context 131072 --seed 0 --tag vllm_lmcache --arrival-rate 0.0275 --max-active 40 --duration 3600 --gap-scale 1 --gap-cap 1200 --trees 109 --read-timeout 14400 -> /sgl-workspace/sglang/agent_cache/results/../evaluations/rate/r0275/70B_FreeInference/vllm_lmcache/n40_s0/programs_154729_vllm_lmcache
+109 trees from /sgl-workspace/sglang/agent_cache/data/eval/freeinference_swebench.programs.jsonl.gz (freeinference, blocks); dropped over --max-context: 2; backend vllm ; arrivals 0.0275/s, max active 40, duration 3600.0
+[60 s] live 2, in flight 1, requests 18 (+0 warmup), errors 0, idle skipped 0 s
+[120 s] live 3, in flight 3, requests 50 (+0 warmup), errors 0, idle skipped 0 s
+[180 s] live 2, in flight 2, requests 86 (+0 warmup), errors 0, idle skipped 0 s
+[240 s] live 3, in flight 3, requests 104 (+0 warmup), errors 0, idle skipped 0 s
+[300 s] live 3, in flight 0, requests 138 (+0 warmup), errors 0, idle skipped 0 s
+[360 s] live 6, in flight 6, requests 175 (+0 warmup), errors 0, idle skipped 0 s
+[420 s] live 6, in flight 5, requests 237 (+0 warmup), errors 0, idle skipped 0 s
+[480 s] live 7, in flight 5, requests 308 (+0 warmup), errors 0, idle skipped 0 s
+[540 s] live 6, in flight 4, requests 351 (+0 warmup), errors 0, idle skipped 0 s
+[600 s] live 7, in flight 6, requests 402 (+0 warmup), errors 0, idle skipped 0 s
+[660 s] live 7, in flight 6, requests 459 (+0 warmup), errors 0, idle skipped 0 s
+[720 s] live 8, in flight 6, requests 492 (+0 warmup), errors 0, idle skipped 0 s
+[780 s] live 10, in flight 9, requests 570 (+0 warmup), errors 0, idle skipped 0 s
+[840 s] live 8, in flight 5, requests 617 (+0 warmup), errors 0, idle skipped 0 s
+[900 s] live 8, in flight 5, requests 662 (+0 warmup), errors 0, idle skipped 0 s
+[960 s] live 9, in flight 6, requests 706 (+0 warmup), errors 0, idle skipped 0 s
+[1020 s] live 12, in flight 10, requests 752 (+0 warmup), errors 0, idle skipped 0 s
+[1080 s] live 12, in flight 10, requests 815 (+0 warmup), errors 0, idle skipped 0 s
+[1140 s] live 13, in flight 13, requests 871 (+0 warmup), errors 0, idle skipped 0 s
+[1200 s] live 15, in flight 12, requests 927 (+0 warmup), errors 0, idle skipped 0 s
+[1260 s] live 16, in flight 15, requests 1012 (+0 warmup), errors 0, idle skipped 0 s
+[1320 s] live 17, in flight 17, requests 1103 (+0 warmup), errors 0, idle skipped 0 s
+[1380 s] live 18, in flight 15, requests 1216 (+0 warmup), errors 0, idle skipped 0 s
+[1440 s] live 23, in flight 20, requests 1313 (+0 warmup), errors 0, idle skipped 0 s
+[1500 s] live 25, in flight 23, requests 1432 (+0 warmup), errors 0, idle skipped 0 s
+[1560 s] live 27, in flight 22, requests 1531 (+0 warmup), errors 0, idle skipped 0 s
+[1620 s] live 28, in flight 22, requests 1619 (+0 warmup), errors 0, idle skipped 0 s
+[1680 s] live 29, in flight 26, requests 1706 (+0 warmup), errors 0, idle skipped 0 s
+[1740 s] live 31, in flight 28, requests 1784 (+0 warmup), errors 0, idle skipped 0 s
+[1800 s] live 29, in flight 24, requests 1875 (+0 warmup), errors 0, idle skipped 0 s
+[1860 s] live 28, in flight 25, requests 1960 (+0 warmup), errors 0, idle skipped 0 s
+[1920 s] live 29, in flight 25, requests 2094 (+0 warmup), errors 0, idle skipped 0 s
+[1980 s] live 29, in flight 26, requests 2209 (+0 warmup), errors 0, idle skipped 0 s
+[2040 s] live 29, in flight 23, requests 2312 (+0 warmup), errors 0, idle skipped 0 s
+[2100 s] live 27, in flight 24, requests 2406 (+0 warmup), errors 0, idle skipped 0 s
+[2160 s] live 24, in flight 20, requests 2483 (+0 warmup), errors 0, idle skipped 0 s
+[2220 s] live 26, in flight 24, requests 2547 (+0 warmup), errors 0, idle skipped 0 s
+[2280 s] live 25, in flight 22, requests 2600 (+0 warmup), errors 0, idle skipped 0 s
+[2340 s] live 25, in flight 19, requests 2683 (+0 warmup), errors 0, idle skipped 0 s
+[2400 s] live 27, in flight 26, requests 2769 (+0 warmup), errors 0, idle skipped 0 s
+[2460 s] live 29, in flight 26, requests 2867 (+0 warmup), errors 0, idle skipped 0 s
+[2520 s] live 29, in flight 25, requests 2941 (+0 warmup), errors 0, idle skipped 0 s
+[2580 s] live 30, in flight 26, requests 3008 (+0 warmup), errors 0, idle skipped 0 s
+[2640 s] live 30, in flight 25, requests 3082 (+0 warmup), errors 0, idle skipped 0 s
+[2700 s] live 29, in flight 25, requests 3150 (+0 warmup), errors 0, idle skipped 0 s
+[2760 s] live 27, in flight 26, requests 3209 (+0 warmup), errors 0, idle skipped 0 s
+[2820 s] live 29, in flight 28, requests 3275 (+0 warmup), errors 0, idle skipped 0 s
+[2880 s] live 34, in flight 28, requests 3337 (+0 warmup), errors 0, idle skipped 0 s
+[2940 s] live 39, in flight 34, requests 3394 (+0 warmup), errors 0, idle skipped 0 s
+[3000 s] live 39, in flight 37, requests 3469 (+0 warmup), errors 0, idle skipped 0 s
+[3060 s] live 40, in flight 38, requests 3551 (+0 warmup), errors 0, idle skipped 0 s
+[3120 s] live 40, in flight 36, requests 3628 (+0 warmup), errors 0, idle skipped 0 s
+[3180 s] live 40, in flight 35, requests 3696 (+0 warmup), errors 0, idle skipped 0 s
+[3240 s] live 40, in flight 36, requests 3774 (+0 warmup), errors 0, idle skipped 0 s
+[3300 s] live 40, in flight 36, requests 3837 (+0 warmup), errors 0, idle skipped 0 s
+[3360 s] live 40, in flight 35, requests 3912 (+0 warmup), errors 0, idle skipped 0 s
+[3420 s] live 40, in flight 34, requests 4011 (+0 warmup), errors 0, idle skipped 0 s
+[3480 s] live 40, in flight 36, requests 4073 (+0 warmup), errors 0, idle skipped 0 s
+[3540 s] live 40, in flight 36, requests 4133 (+0 warmup), errors 0, idle skipped 0 s
+[3600 s] live 31, in flight 31, requests 4205 (+0 warmup), errors 0, idle skipped 0 s
+summary: {"kind": "summary", "tag": "vllm_lmcache", "elapsed_s": 3630.0, "wall_s": 3630.0, "profile": 4227, "warmup": 0, "errors": 0, "skipped": 1120, "plays": 102, "releases": 0, "mean_ttft_s": 2.8678, "idle_jumps": 0, "idle_skipped_s": 0.0}
+run | requests | errors | TTFT mean | p50 | p90 | p99 | out tok/s | req/min | device | host | storage | recomp | ideal | deliv/ideal
+/sgl-workspace/sglang/agent_cache/results/../evaluations/rate/r0275/70B_FreeInference/vllm_lmcache/n40_s0/programs_154729_vllm_lmcache/client.jsonl | 4227 | 0 | 2.8678 | 0.5728 | 9.7908 | 15.5503 | 195.3 | 69.89 | 0.9702 | 0.0 | 0.0 | 0.0298 | 0.9723 | 0.9979
+
+/sgl-workspace/sglang/agent_cache/results/../evaluations/rate/r0275/70B_FreeInference/vllm_lmcache/n40_s0/programs_154729_vllm_lmcache/client.jsonl: TTFT by wait {"0-1s": 2.6939, "1-10s": 3.0704, "10-60s": 3.9794, "60-300s": 5.5267, "300-1800s": null, "1800s+": null}
+client rc=0
+ssd used: 54%; baseline store: 790G
+saved /home/wanhr/sglang/agent_cache/results/../evaluations/rate/r0275/70B_FreeInference/vllm_lmcache/n40_s0/metrics_end_vllm.txt (681 lines)
+saved /home/wanhr/sglang/agent_cache/results/../evaluations/rate/r0275/70B_FreeInference/vllm_lmcache/n40_s0/metrics_end_lmcache.txt (533 lines)
+stopped: n40_s0 (pid 510565); port 30000 free; GPU used 0 MiB
+already stopped: n40_s0 (pid 510565)

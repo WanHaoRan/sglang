@@ -1,0 +1,41 @@
+stopped: n48_s0 (pid 81862); port 30000 free; GPU used 0 MiB
+already stopped: n48_s0 (pid 81862)
+SSD stores wiped: 0 files left
+node memory before the drop (2026-12-17T04:53:42Z): cpus 0-63,128-191; node 0: ours anon+shmem 0.9 GB, page cache 5.1 GB, free 703.1 GB; node 1: ours anon+shmem 0.5 GB, page cache 171.3 GB, free 514.4 GB
+node memory before the boot (2026-12-17T04:54:12Z): cpus 0-63,128-191; node 0: ours anon+shmem 0.9 GB, page cache 3.4 GB, free 704.9 GB; node 1: ours anon+shmem 0.5 GB, page cache 171.3 GB, free 514.4 GB
+system: vllm_lmcache  model: meta-llama/Llama-3.3-70B-Instruct  GPU KV: 720000 tokens  L1: 400 GB (372.53 GiB)  L2: 1600 GB on /mnt/ssd/baselines/lmcache (O_DIRECT true)  run dir: /home/wanhr/sglang/agent_cache/results/../results/calib_70b_vast4xb_20261217/check_h400/vllm_lmcache/70B_FreeInference/vllm_lmcache/n48_s0
+port 6555 open after 6s
+launched: vLLM pid 86656, LMCache server 86271 lmcache_server   (watch: tail -f /home/wanhr/sglang/agent_cache/results/../results/calib_70b_vast4xb_20261217/check_h400/vllm_lmcache/70B_FreeInference/vllm_lmcache/n48_s0/server.log /home/wanhr/sglang/agent_cache/results/../results/calib_70b_vast4xb_20261217/check_h400/vllm_lmcache/70B_FreeInference/vllm_lmcache/n48_s0/lmcache_server.log)
+READY after 56s
+versions:         vllm=0.33.0 lmcache=0.5.7.post1 
+GPU KV cache:     GPU KV cache size: 720,000 tokens   (want 720000 tokens)
+attention:        Using AttentionBackendEnum.FLASHINFER backend   (want FLASHINFER)
+MoE kernel:          (want TRITON unless MOE_BACKEND=auto)
+connector:       kv_connector_module_path='lmcache.integration.vllm.lmcache_mp_connector'   (want lmcache.integration.vllm.lmcache_mp_connector unless CONNECTOR=bundled)
+LMCache L1:       now total is 381504 MB / 381504 MB   (want / 381470 MB: L1 pins memory as it grows)
+LMCache L2:       Created FS native L2 adapter: /mnt/ssd/baselines/lmcache (workers=4, odirect=True
+node memory after the boot (2026-12-17T04:55:15Z): cpus 0-63,128-191; node 0: ours anon+shmem 414.0 GB, page cache 5.4 GB, free 276.7 GB; node 1: ours anon+shmem 0.5 GB, page cache 171.3 GB, free 514.4 GB
+server nice: 0 (pid 86656)
+client: --backend vllm --trace /sgl-workspace/sglang/agent_cache/data/eval/freeinference_swebench.programs.jsonl.gz --recipe none --hints none --max-context 131072 --seed 0 --tag vllm_lmcache --arrival-rate 0.125 --max-active 48 --duration 600 --gap-scale 1 --gap-cap 1200 --trees 72 --read-timeout 14400 -> /sgl-workspace/sglang/agent_cache/results/../results/calib_70b_vast4xb_20261217/check_h400/vllm_lmcache/70B_FreeInference/vllm_lmcache/n48_s0/programs_045515_vllm_lmcache
+72 trees from /sgl-workspace/sglang/agent_cache/data/eval/freeinference_swebench.programs.jsonl.gz (freeinference, blocks); dropped over --max-context: 2; backend vllm ; arrivals 0.125/s, max active 48, duration 600.0
+[60 s] live 5, in flight 2, requests 39 (+0 warmup), errors 0, idle skipped 0 s
+[120 s] live 11, in flight 8, requests 120 (+0 warmup), errors 0, idle skipped 0 s
+[180 s] live 18, in flight 14, requests 244 (+0 warmup), errors 0, idle skipped 0 s
+[240 s] live 20, in flight 17, requests 366 (+0 warmup), errors 0, idle skipped 0 s
+[300 s] live 27, in flight 24, requests 485 (+0 warmup), errors 0, idle skipped 0 s
+[360 s] live 43, in flight 41, requests 638 (+0 warmup), errors 0, idle skipped 0 s
+[420 s] live 48, in flight 37, requests 804 (+0 warmup), errors 0, idle skipped 0 s
+[480 s] live 48, in flight 40, requests 981 (+0 warmup), errors 0, idle skipped 0 s
+[540 s] live 48, in flight 43, requests 1125 (+0 warmup), errors 0, idle skipped 0 s
+[600 s] live 45, in flight 45, requests 1270 (+0 warmup), errors 0, idle skipped 0 s
+summary: {"kind": "summary", "tag": "vllm_lmcache", "elapsed_s": 630.0, "wall_s": 630.0, "profile": 1309, "warmup": 0, "errors": 0, "skipped": 1777, "plays": 58, "releases": 0, "mean_ttft_s": 0.711, "idle_jumps": 0, "idle_skipped_s": 0.0}
+run | requests | errors | TTFT mean | p50 | p90 | p99 | out tok/s | req/min | device | host | storage | recomp | ideal | deliv/ideal
+/sgl-workspace/sglang/agent_cache/results/../results/calib_70b_vast4xb_20261217/check_h400/vllm_lmcache/70B_FreeInference/vllm_lmcache/n48_s0/programs_045515_vllm_lmcache/client.jsonl | 1309 | 0 | 0.711 | 0.5057 | 1.4412 | 2.7463 | 248.3 | 124.98 | 0.9418 | 0.0 | 0.0 | 0.0582 | 0.9428 | 0.999
+
+/sgl-workspace/sglang/agent_cache/results/../results/calib_70b_vast4xb_20261217/check_h400/vllm_lmcache/70B_FreeInference/vllm_lmcache/n48_s0/programs_045515_vllm_lmcache/client.jsonl: TTFT by wait {"0-1s": 0.6497, "1-10s": 0.8553, "10-60s": 0.9167, "60-300s": 1.1031, "300-1800s": null, "1800s+": null}
+client rc=0
+ssd used: 29%; baseline store: 284G
+saved /home/wanhr/sglang/agent_cache/results/../results/calib_70b_vast4xb_20261217/check_h400/vllm_lmcache/70B_FreeInference/vllm_lmcache/n48_s0/metrics_end_vllm.txt (681 lines)
+saved /home/wanhr/sglang/agent_cache/results/../results/calib_70b_vast4xb_20261217/check_h400/vllm_lmcache/70B_FreeInference/vllm_lmcache/n48_s0/metrics_end_lmcache.txt (447 lines)
+stopped: n48_s0 (pid 86656); port 30000 free; GPU used 0 MiB
+already stopped: n48_s0 (pid 86656)

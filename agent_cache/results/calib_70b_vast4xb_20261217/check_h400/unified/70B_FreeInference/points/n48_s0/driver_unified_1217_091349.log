@@ -1,0 +1,50 @@
+nothing to stop here: n48_s0 is not a host-side baseline boot
+already stopped: n48_s0 (pid 314354)
+SSD stores wiped: 0 files left
+node memory before the drop (2026-12-17T09:13:52Z): cpus 0-63,128-191; node 0: ours anon+shmem 0.2 GB, page cache 5.5 GB, free 703.3 GB; node 1: ours anon+shmem 0.3 GB, page cache 30.8 GB, free 651.2 GB
+node memory before the boot (2026-12-17T09:14:21Z): cpus 0-63,128-191; node 0: ours anon+shmem 0.2 GB, page cache 3.2 GB, free 705.7 GB; node 1: ours anon+shmem 0.3 GB, page cache 171.8 GB, free 510.2 GB
+switches from evaluations/systems/unified.env: 32 env flags
+L3 cleaner marks: 92.685,84.005 (L3_BUDGET_GIB 1600; 299 of 2048 GiB in use)
+arm: three_tier_wc_oracle_v2_nu_owned  level: custom_L1nat_H100 (L1=natural tokens, host=100 GB)  model: meta-llama/Llama-3.3-70B-Instruct  ctx: 131072  run dir: /sgl-workspace/sglang/agent_cache/results/../results/calib_70b_vast4xb_20261217/check_h400/unified/70B_FreeInference/unified/n48_s0  extra: --attention-backend fa3 --max-total-tokens 720000 --host 127.0.0.1 --hicache-storage-next-turn-read-timing expected_cost --hicache-storage-next-turn-memory-price 5e-5 --hicache-storage-next-turn-price-learning off --hicache-storage-next-turn-soft-pins on --radix-eviction-policy return_chance --radix-eviction-policy-config {"horizon_s":30,"queued_order":"farthest"} --hicache-size 100 --tp-size 4 --attention-backend flashinfer --mem-fraction-static 0.94
+engine: /sgl-workspace/sglang/agent_cache/frozen/engine_tp_20261206/python/sglang
+launched three_tier_wc_oracle_v2_nu_owned: pid 323462   (watch: tail -f /sgl-workspace/sglang/agent_cache/results/../results/calib_70b_vast4xb_20261217/check_h400/unified/70B_FreeInference/unified/n48_s0/server.log)
+weight cache: dropped 2026-12-17T09:14:54Z, after 4 'Load weight end' lines (cgroup memory.max 1101415841792 B): cgroup in use 189 GB -> 48 GB
+READY: three_tier_wc_oracle_v2_nu_owned after 98s
+template loaded:  0   (want 0: stock template)
+device pool:      max_total_num_tokens=720000   (want the profiled pool; record it)
+weight kernel:    mem usage=32.92 GB   marlin lines: 0 (want 0 on SM90)
+profiled warning: 0   (want 0)
+host pool:        host pool: 1220736 tokens, 100.00 GB   (want 100 GB)
+nixl backend:     4   (want 1)
+prefetch policy:  'hicache_storage_prefetch_policy': 'wait_complete'   (want wait_complete)
+L3 cleaner dir:   HiCacheL3Cleaner started: dirs=['/mnt/ssd/hicache_l3']   (want /mnt/ssd/hicache_l3)
+L3 cleaner marks: high=92.7% low=84.0%   (want 92.685,84.005)
+re-query cap:     'hicache_storage_prefetch_retry_max_attempts': 8   (want 8)
+next-turn mode:   'hicache_storage_next_turn_prefetch': 'on', prefetcher banner 4   (want on, banner 1)
+retry interval:   'hicache_storage_prefetch_retry_poll_interval': 0   (want 0)
+read order:       'hicache_storage_read_order': 'deadline', 'hicache_storage_prefetch_pin_fraction': 0.3, srs banner 4 retry_poll_interval=0   (want deadline, pin 0.3, banner 1 retry_poll_interval=0)
+write policy:     'hicache_write_policy': 'write_through'   (want write_through)
+eviction policy:  'radix_eviction_policy': 'return_chance'   (want next_use)
+node memory after the boot (2026-12-17T09:16:06Z): cpus 0-63,128-191; node 0: ours anon+shmem 416.9 GB, page cache 5.4 GB, free 279.5 GB; node 1: ours anon+shmem 0.3 GB, page cache 30.7 GB, free 651.2 GB
+server nice: 0 (pid 323462)
+client: --trace /sgl-workspace/sglang/agent_cache/data/eval/freeinference_swebench.programs.jsonl.gz --recipe none --hints dist --max-context 131072 --seed 0 --tag unified --arrival-rate 0.125 --max-active 48 --duration 600 --gap-scale 1 --gap-cap 1200 --hint-no-call --trees 72 --read-timeout 14400 -> /sgl-workspace/sglang/agent_cache/results/../results/calib_70b_vast4xb_20261217/check_h400/unified/70B_FreeInference/unified/n48_s0/programs_091607_unified
+72 trees from /sgl-workspace/sglang/agent_cache/data/eval/freeinference_swebench.programs.jsonl.gz (freeinference, blocks); dropped over --max-context: 2; recipe none: arrivals 0.125/s, max active 48, duration 600.0, hints dist
+[60 s] live 5, in flight 5, requests 36 (+0 warmup), errors 0, idle skipped 0 s
+[120 s] live 11, in flight 7, requests 116 (+0 warmup), errors 0, idle skipped 0 s
+[180 s] live 18, in flight 13, requests 234 (+0 warmup), errors 0, idle skipped 0 s
+[240 s] live 20, in flight 16, requests 354 (+0 warmup), errors 0, idle skipped 0 s
+[300 s] live 27, in flight 22, requests 469 (+0 warmup), errors 0, idle skipped 0 s
+[360 s] live 43, in flight 43, requests 598 (+0 warmup), errors 0, idle skipped 0 s
+[420 s] live 48, in flight 41, requests 758 (+0 warmup), errors 0, idle skipped 0 s
+[480 s] live 48, in flight 44, requests 920 (+0 warmup), errors 0, idle skipped 0 s
+[540 s] live 48, in flight 43, requests 1047 (+0 warmup), errors 0, idle skipped 0 s
+[600 s] live 42, in flight 42, requests 1200 (+0 warmup), errors 0, idle skipped 0 s
+summary: {"kind": "summary", "tag": "unified", "elapsed_s": 630.0, "wall_s": 630.0, "profile": 1234, "warmup": 0, "errors": 0, "skipped": 1700, "plays": 57, "releases": 0, "mean_ttft_s": 0.5604, "idle_jumps": 0, "idle_skipped_s": 0.0}
+run | requests | errors | TTFT mean | p50 | p90 | p99 | out tok/s | req/min | device | host | storage | recomp | ideal | deliv/ideal
+/sgl-workspace/sglang/agent_cache/results/../results/calib_70b_vast4xb_20261217/check_h400/unified/70B_FreeInference/unified/n48_s0/programs_091607_unified/client.jsonl | 1234 | 0 | 0.5604 | 0.3471 | 1.162 | 2.6923 | 223.9 | 117.62 | 0.8482 | 0.0897 | 0.0 | 0.0621 | 0.9399 | 0.9979
+
+/sgl-workspace/sglang/agent_cache/results/../results/calib_70b_vast4xb_20261217/check_h400/unified/70B_FreeInference/unified/n48_s0/programs_091607_unified/client.jsonl: TTFT by wait {"0-1s": 0.5571, "1-10s": 0.565, "10-60s": 0.6338, "60-300s": 0.3063, "300-1800s": null, "1800s+": null}
+client rc=0
+ssd used: 30%; baseline store: 0
+nothing to stop here: n48_s0 is not a host-side baseline boot
+stopped: n48_s0 (pid 323462); port 30000 free

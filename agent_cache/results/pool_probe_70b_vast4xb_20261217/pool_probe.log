@@ -1,0 +1,42 @@
+2026-12-17T02:11:17Z probe vllm_lmcache at 720000 tokens (58982400000 B of KV a GPU)
+connector:       kv_connector_module_path='lmcache.integration.vllm.lmcache_mp_connector'   (want lmcache.integration.vllm.lmcache_mp_connector unless CONNECTOR=bundled)
+LMCache L1:       now total is 28672 MB / 28672 MB   (want / 28610 MB: L1 pins memory as it grows)
+LMCache L2:       Created FS native L2 adapter: /mnt/ssd/baselines/lmcache (workers=4, odirect=True
+boot rc=0
+0, 93450 MiB, 3801 MiB, 97887 MiB
+1, 93450 MiB, 3801 MiB, 97887 MiB
+2, 93450 MiB, 3801 MiB, 97887 MiB
+3, 93450 MiB, 3801 MiB, 97887 MiB
+      1 GPU KV cache size: 720,000 tokens
+      4 Graph capturing finished in 3 secs, took 1.11 GiB
+      1 Initial free memory 93.36 GiB, reserved 54.93 GiB
+      3 Initial free memory 93.96 GiB, reserved 54.93 GiB
+      4 Model loading took 32.89 GiB memory and 5
+stopped: vllm_lmcache_720000 (pid 47634); port 30000 free; GPU used 0 MiB
+2026-12-17T02:12:59Z probe continuum_lmcache at 720000 tokens (58982400000 B of KV a GPU)
+MoE kernel:          (want the Triton fused_moe H200 config)
+policy:          'scheduling_policy': 'continuum'   (want continuum; absent when fcfs, vLLM's default)
+LMCache:          LMCache INFO:[0m Initializing LRUCachePolicy [3m(lru.py:20:lmcache.v1.storage_backe
+boot rc=0
+0, 92353 MiB, 4898 MiB, 97887 MiB
+1, 92353 MiB, 4898 MiB, 97887 MiB
+2, 92353 MiB, 4898 MiB, 97887 MiB
+3, 92353 MiB, 4898 MiB, 97887 MiB
+      4 GPU KV cache size: 720,000 tokens
+      4 Model loading took 32.8894 GiB and 5
+stopped: continuum_lmcache_720000 (pid 51141); port 30000 free; GPU used 0 MiB
+2026-12-17T02:14:18Z probe tokencake at 720000 tokens (58982400000 B of KV a GPU)
+MoE kernel:          (want TRITON unless MOE_BACKEND=auto)
+TokenCake:        additional_config': {'tokencake': {}, TokenCakeConnector   (want {'tokencake': {} in offload-agent mode, and the connector when it offloads)
+events route:     400   (want 400: the route exists and rejects an empty event)
+boot rc=0
+0, 92913 MiB, 4338 MiB, 97887 MiB
+1, 92913 MiB, 4338 MiB, 97887 MiB
+2, 92913 MiB, 4338 MiB, 97887 MiB
+3, 92913 MiB, 4338 MiB, 97887 MiB
+      1 GPU KV cache size: 720,000 tokens
+      1 Graph capturing finished in 3 secs, took 1.12 GiB
+      4 Initial free memory 94.08 GiB, reserved 54.93 GiB
+      1 Model loading took 32.89 GiB memory and 5
+stopped: tokencake_720000 (pid 52179); port 30000 free; GPU used 0 MiB
+POOL PROBE END 2026-12-17T02:15:54Z

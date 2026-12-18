@@ -1,0 +1,38 @@
+stopped: n48_s0 (pid 86656); port 30000 free; GPU used 0 MiB
+already stopped: n48_s0 (pid 86656)
+SSD stores wiped: 0 files left
+node memory before the drop (2026-12-17T05:06:05Z): cpus 0-63,128-191; node 0: ours anon+shmem 0.9 GB, page cache 5.5 GB, free 702.2 GB; node 1: ours anon+shmem 0.5 GB, page cache 171.5 GB, free 514.1 GB
+node memory before the boot (2026-12-17T05:06:34Z): cpus 0-63,128-191; node 0: ours anon+shmem 0.9 GB, page cache 3.4 GB, free 704.6 GB; node 1: ours anon+shmem 0.5 GB, page cache 171.3 GB, free 513.6 GB
+system: continuum (fork 316a587;  1 file changed, 3 insertions(+), 1 deletion(-))  policy: continuum  LMCache: on (CPU 100 GB = 93.13 GiB, disk 400 GB)  run dir: /home/wanhr/sglang/agent_cache/results/../results/calib_70b_vast4xb_20261217/check_h400/continuum_lmcache/70B_FreeInference/continuum_lmcache/n48_s0
+launched: pid 91644   (watch: tail -f /home/wanhr/sglang/agent_cache/results/../results/calib_70b_vast4xb_20261217/check_h400/continuum_lmcache/70B_FreeInference/continuum_lmcache/n48_s0/server.log)
+READY after 57s
+versions:         vllm=0.10.2+precompiled lmcache=0.3.6 transformers=4.56.1 
+GPU KV cache:     GPU KV cache size: 720,000 tokens   (want 720000 tokens)
+attention:        Using Flash Attention backend on V1 engine   (want Flash Attention; version 2 by VLLM_FLASH_ATTN_VERSION, not logged)
+MoE kernel:          (want the Triton fused_moe H200 config)
+policy:          'scheduling_policy': 'continuum'   (want continuum; absent when fcfs, vLLM's default)
+LMCache:          LMCache INFO:[0m Initializing LRUCachePolicy [3m(lru.py:20:lmcache.v1.storage_backe
+node memory after the boot (2026-12-17T05:07:30Z): cpus 0-63,128-191; node 0: ours anon+shmem 412.3 GB, page cache 6.1 GB, free 283.6 GB; node 1: ours anon+shmem 0.5 GB, page cache 171.3 GB, free 513.9 GB
+server nice: 0 (pid 91644)
+client: --backend continuum --trace /sgl-workspace/sglang/agent_cache/data/eval/freeinference_swebench.programs.jsonl.gz --recipe none --hints none --max-context 131072 --seed 0 --tag continuum_lmcache --arrival-rate 0.125 --max-active 48 --duration 600 --gap-scale 1 --gap-cap 1200 --trees 72 --read-timeout 14400 -> /sgl-workspace/sglang/agent_cache/results/../results/calib_70b_vast4xb_20261217/check_h400/continuum_lmcache/70B_FreeInference/continuum_lmcache/n48_s0/programs_050730_continuum_lmcache
+72 trees from /sgl-workspace/sglang/agent_cache/data/eval/freeinference_swebench.programs.jsonl.gz (freeinference, blocks); dropped over --max-context: 2; backend continuum ; arrivals 0.125/s, max active 48, duration 600.0
+[60 s] live 5, in flight 2, requests 34 (+0 warmup), errors 0, idle skipped 0 s
+[120 s] live 11, in flight 8, requests 112 (+0 warmup), errors 0, idle skipped 0 s
+[180 s] live 18, in flight 18, requests 219 (+0 warmup), errors 0, idle skipped 0 s
+[240 s] live 21, in flight 18, requests 338 (+0 warmup), errors 0, idle skipped 0 s
+[300 s] live 27, in flight 25, requests 446 (+0 warmup), errors 0, idle skipped 0 s
+[360 s] live 43, in flight 42, requests 565 (+0 warmup), errors 0, idle skipped 0 s
+[420 s] live 48, in flight 47, requests 678 (+0 warmup), errors 0, idle skipped 0 s
+[480 s] live 48, in flight 41, requests 804 (+0 warmup), errors 0, idle skipped 0 s
+[540 s] live 48, in flight 44, requests 922 (+0 warmup), errors 0, idle skipped 0 s
+[600 s] live 44, in flight 44, requests 1017 (+0 warmup), errors 0, idle skipped 0 s
+summary: {"kind": "summary", "tag": "continuum_lmcache", "elapsed_s": 630.0, "wall_s": 630.0, "profile": 1052, "warmup": 0, "errors": 0, "skipped": 1870, "plays": 56, "releases": 0, "mean_ttft_s": 0.5874, "idle_jumps": 0, "idle_skipped_s": 0.0}
+run | requests | errors | TTFT mean | p50 | p90 | p99 | out tok/s | req/min | device | host | storage | recomp | ideal | deliv/ideal
+/sgl-workspace/sglang/agent_cache/results/../results/calib_70b_vast4xb_20261217/check_h400/continuum_lmcache/70B_FreeInference/continuum_lmcache/n48_s0/programs_050730_continuum_lmcache/client.jsonl | 1052 | 0 | 0.5874 | 0.4335 | 1.1528 | 2.3143 | 184.2 | 100.21 | 0.93 | 0.0 | 0.0 | 0.07 | 0.9301 | 0.9999
+
+/sgl-workspace/sglang/agent_cache/results/../results/calib_70b_vast4xb_20261217/check_h400/continuum_lmcache/70B_FreeInference/continuum_lmcache/n48_s0/programs_050730_continuum_lmcache/client.jsonl: TTFT by wait {"0-1s": 0.567, "1-10s": 0.6333, "10-60s": 0.754, "60-300s": null, "300-1800s": null, "1800s+": null}
+client rc=0
+ssd used: 29%; baseline store: 280G
+saved /home/wanhr/sglang/agent_cache/results/../results/calib_70b_vast4xb_20261217/check_h400/continuum_lmcache/70B_FreeInference/continuum_lmcache/n48_s0/metrics_end_vllm.txt (537 lines)
+stopped: n48_s0 (pid 91644); port 30000 free; GPU used 0 MiB
+already stopped: n48_s0 (pid 91644)

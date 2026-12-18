@@ -3,7 +3,7 @@ matplotlib, which the sglang_hicache container has (run it there as the host use
 
     docker exec -u "$(id -u):$(id -g)" -e MPLCONFIGDIR=/tmp/mpl sglang_hicache python3 -B \
         /sgl-workspace/sglang/agent_cache/evaluations/scripts/plot_ttft_over_time.py \
-        evaluations/headline/14B_FreeInference/points/n24_s0 [--bin-s 300]
+        evaluations/headline/14B_FreeInference/points/n24_s0 [--bin-s 300] [--gpus TEXT] [--host-memory TEXT]
 
 The point folder is absolute or relative to agent_cache/. Writes <cell>/figures/<point>_ttft_over_time.png, .pdf and
 .csv, where <cell> is the folder holding points/ (e.g. headline/14B_FreeInference/figures/n24_s0_ttft_over_time.png).
@@ -11,7 +11,8 @@ Panels over bins of send time: mean, median and 99th-percentile TTFT (log scale)
 request the client answered counts in the bin of its send time. A request still unanswered when the client stopped has
 no record, so a wall-capped run's last bins miss its slowest requests (the footnote names such runs). The footnote's
 whole-run numbers come from cell_summary.py, so they match the point's table; each method's host memory and SSD come
-from its run.txt.
+from its run.txt. --gpus and --host-memory replace the footnote's "one H200" and its host memory from run.txt, for
+points on other hardware or where run.txt states some methods' host memory a TP rank (the 70B points at TP 4).
 """
 import argparse
 import csv
@@ -205,7 +206,8 @@ def walled_methods(s: dict, methods: list, whole: dict) -> list:
     return [m[2] for m in methods if cap and (whole[m[0]]["elapsed_s"] or 0) >= cap - 1]
 
 
-def paragraphs_of(s: dict, prof: dict, methods: list, whole: dict, tier: dict, last: dict, split: dict) -> list:
+def paragraphs_of(s: dict, prof: dict, methods: list, whole: dict, tier: dict, last: dict, split: dict,
+                  gpus: str = "one H200", host_memory: str = None) -> list:
     n, w = int(s["CAP"]), [whole[m[0]] for m in methods]
     short = {m[0]: m[2] for m in methods}
     num = lambda v: f"{v:,}"
@@ -244,12 +246,13 @@ def paragraphs_of(s: dict, prof: dict, methods: list, whole: dict, tier: dict, l
     no_ssd = [short[m[0]] for m in methods if not tier[m[0]][1]]
     ssd = ("all also use the SSD" if not no_ssd else
            "none uses the SSD" if len(no_ssd) == len(methods) else f"all but {listing(no_ssd)} also use the SSD")
+    host_memory = host_memory or f"{common} of host memory{' (' + ', '.join(odd) + ')' if odd else ''}"
     cut = [r["cut"] for r in w]
     setup = (f"Sessions finished: {each([r['sessions'] for r in w])}"
              f"{'; cut by the wall cap between requests: ' + each(cut) if any(cut) else ''}; requests answered: "
              f"{each([r['requests'] for r in w], num)}; errors: {each([r['errors'] or 0 for r in w])}. Every method "
-             f"has the same {int(prof['GPU_KV_TOKENS']):,}-token GPU pool on one H200 and {common} of host memory"
-             f"{' (' + ', '.join(odd) + ')' if odd else ''}; {ssd}. One run each (seed {s['SEED']}). Where lines "
+             f"has the same {int(prof['GPU_KV_TOKENS']):,}-token GPU pool on {gpus} and {host_memory}; {ssd}. "
+             f"One run each (seed {s['SEED']}). Where lines "
              f"coincide, ours is drawn on top.")
     return [first, load, setup]
 
@@ -258,6 +261,9 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("point")
     ap.add_argument("--bin-s", type=int, default=300)
+    ap.add_argument("--gpus", default="one H200", help="where the GPU pool sits, for the footnote")
+    ap.add_argument("--host-memory", default=None,
+                    help="the footnote's host memory phrase, instead of each run.txt's host_gb")
     a = ap.parse_args()
     pd = a.point if os.path.isabs(a.point) else os.path.join(AC, a.point)
     s = env(os.path.join(pd, "settings.env"))
@@ -328,7 +334,7 @@ def main() -> int:
     header(fig, axes[0], [f"{model}, {bench}, at most {n} sessions at once: TTFT over the run",
                           f"{model}, {bench}, {n} session slots: TTFT over the run",
                           f"{model}, {bench}, {n} slots: TTFT over the run"], x=0.085)
-    lines = footnote(fig, 0.085, paragraphs_of(s, prof, methods, whole, tier, last, split))
+    lines = footnote(fig, 0.085, paragraphs_of(s, prof, methods, whole, tier, last, split, a.gpus, a.host_memory))
     fig.subplots_adjust(top=0.878, bottom=0.07 + 0.0148 * lines, left=0.085, right=0.97, hspace=0.42)
     clear_labels(fig, rate)
 

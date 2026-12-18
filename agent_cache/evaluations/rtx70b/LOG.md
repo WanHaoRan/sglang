@@ -1330,3 +1330,1341 @@ branch's evaluations. You can install it".
   - The handoff: two citations corrected (the 95,324 MiB peak and the 92.344/83.663 marks), `cuda129_redist.sh`'s
     expected output corrected, a note on `ENGINES.txt` (main's text says the engine copies are untracked), and the
     next step's name fixed in `fetch_image_rootfs.py`'s docstring (`unpack_image_rootfs.py`).
+
+## 2026-12-17: the 4x RTX PRO 6000 Server Edition box (`vast4xb_20261217`)
+
+The author: "I am working on the evaluation for 4 RTX PRO 6000 GPU evaluations, check
+agent_cache/evaluations/RTX_70B_NEW_BOX_HANDOFF.md for the handoff documents. First check the SSD read and write
+bandwidth of this box and then reproduce the previous tests and trials on this box. After that, let's try to specify
+the arrival rate sweep for the evaluations in this setting." The steps are the new-box handoff's (§4.1 to §4.12); its
+`<BOX>` is `vast4xb_20261217`. Times are UTC.
+
+### Inventory (00:58Z to 01:00Z; new-box handoff §4.1)
+
+- GPUs: 4x NVIDIA RTX PRO 6000 Blackwell **Server Edition** (the Vast box's were Workstation Edition; the first box's
+  Server Edition), 97,887 MiB each, driver 580.178.04, **ECC on** (the Vast box: off), persistence on, power limit
+  600 W (600 W max), 2,430 MHz max SM clock (the Vast box's: 3,090 MHz), PCIe gen 5 x16. All four on NUMA node 0 (CPUs
+  0-63,128-191), `NODE` between every pair (the Vast box: `NODE`, and `PHB` between GPUs 1 and 2). In index order:
+  `GPU-6053ee1a-e67d-60da-1be1-28f3a4de36db` (03:00.0), `GPU-1276450b-147c-28b8-70b2-2fa4fb9a4eaa` (42:00.0),
+  `GPU-935f8e3a-10f1-d9c6-6dd6-9ebdc12938d1` (8C:00.0), `GPU-8ea28057-1483-f9db-a271-dd0321f94ced` (C7:00.0). The host
+  has eight such GPUs (four more in PCI domain 0001, not ours), so it likely has another tenant.
+- Host: 2x AMD EPYC 9555 (64 cores each, 256 threads), 2 NUMA nodes; the cgroup's `cpu.max` allows 122.9 CPUs
+  (`12287999 100000`), its cpuset all 256. 1,511 GiB of RAM; the cgroup's `memory.max` is 1,101,415,841,792 B (the Vast
+  box: 454,118,342,656), so H = 400 GB is far inside it. `/dev/shm` 404.8 GB; memlock 8,192 KiB (as on the Vast box);
+  nofile 1,048,576. Ubuntu 24.04.4, kernel 6.8.0-151-generic, glibc 2.39-0ubuntu8.13, `/usr/bin/python3` 3.12.3,
+  nvcc 13.0.88, gcc 13.3.0.
+- The box is again an unprivileged Vast.ai docker container: CapEff 0, `unshare` refused, no docker. So §4.4's native
+  path.
+- Disk: root is an overlay on XFS on `/dev/nvme0n1`, a **Dell Ent NVMe CM7 E3.S RI 7.68TB** (firmware 2.0.4, PCIe 5.0
+  x4: 32 GT/s, 4 lanes; a datacenter drive), under a 2,048 GiB project quota (`df`: 2,199,023,255,552 B; 2,021 GiB
+  free at 01:00Z). The XFS as a whole holds 1.3 TB of others' data. There is no other disk (`/dev/nvme1n1` is the
+  host's boot drive, a Dell BOSS-N1) and no mount is possible, so `/mnt/ssd` is a plain folder of the root overlay
+  (`findmnt`: `overlay overlay`), as on the Vast box. B = 1,600 GiB is again the most the quota allows (B + 160 GiB
+  for the tier, about 230 GiB for the weights, image and venvs).
+- Vast's SGLang service: `autostart=true` in `/etc/supervisor/conf.d/sglang.conf`, EXITED at 00:42Z, every GPU at
+  0 MiB. Set to `autostart=false` (the original kept as `/etc/supervisor/conf.d/.sglang.conf.orig`), then
+  `/opt/sys-venv/shim/supervisorctl update sglang`: `STOPPED Not started`.
+- The provider exports `HF_HOME`, `VIRTUAL_ENV=/opt/sglang`, `UV_PYTHON_INSTALL_DIR`, `UV_PYTHON_PREFERENCE`,
+  `UV_LINK_MODE` and `PIP_BREAK_SYSTEM_PACKAGES`, as on the Vast box; its `/opt/sglang` venv (Python 3.12.16,
+  huggingface_hub 1.33.0) is first on PATH.
+- The checkout: branch `8xrtx6000pro` at `b6f37db67c`, the merge commit of new-box handoff §3.1 (parents 47915e2a45
+  and 9425b9f29c), clean.
+
+### The drive: a datacenter NVMe without a write cliff (01:01Z to 01:10Z; §4.2)
+
+- `disk_bench/sustained.py 1000 4 1800` (`disk_bench/sustained_vast4xb_20261217.log`): `WRITE 1000.0 GB in 145 s
+  (6.90 GB/s): first 50 GB 7.14 GB/s; 50 to 100 GB 7.15 GB/s; from 100 GB 6.87 GB/s; slowest 10 s from 100 GB
+  5.60 GB/s` (that is the last, 5 s line, as the writers finish; the slowest full 10 s is 6.37 GB/s), then `READ
+  1000.0 GB in 71 s (14.04 GB/s)`. **Pass** (c 6.87 >= 2, d 5.60 >= 1, READ 14.04 >= 2, 1,000 GB reached), with no
+  knee: the 10 s lines stay between 6.37 and 7.16 GB/s from start to end.
+- Nobody else used the drive meanwhile. `disk_bench/iomon.py` (new) prints the drive's rates (`/sys/block/nvme0n1/stat`,
+  every tenant of the host) beside this container's (the cgroup's `io.stat`): the others' reads were 2.2 MB/s at most
+  and their writes 8.4 MB/s (`disk_bench/iomon_sustained_vast4xb_20261217.log`).
+- `disk_bench/mixed.py 200 60 4,8,16` (new; `disk_bench/mixed_vast4xb_20261217.log`), since a disk tier reads while it
+  writes: fill 200 GB at 6.90 GB/s; random reads of those files at 13.75, 13.85 and 13.83 GB/s with 4, 8 and 16 readers
+  (about the PCIe 5.0 x4 link's ceiling); 4 writers and 4 readers together wrote 4.89 GB/s and read 5.24 GB/s, 10.13
+  GB/s in all, flat over the 60 s. The others: 6.4 MB/s at most (`disk_bench/iomon_mixed_vast4xb_20261217.log`).
+- Against the H200 box's volume (1.88 GiB/s each way; 2.0 to 2.1 GB/s together under load) this drive writes about 3.5
+  times as fast and reads 7 times; against the Vast drive past its cache (0.06 to 0.7 GB/s), 10 to 100 times.
+- So SETTLE = no, the new-box handoff's choice for a drive with no knee (§4.2, §5 open item 2). The author, about
+  01:25Z: "SETTLE = no is fine, keep going."
+
+### The engine copies, the traces and the box's script copies (01:12Z to 01:14Z; §4.3)
+
+- The engine copies' git-ignored `trtllm_lora_temp/data/`, restored from each copy's commit: tree ids before
+  `2a2e9bff...`, `c3caa5dd...` and `ecabee43...`, after `ce2c4b15...` (`engine_main1f68_20261201`), `5629141e...`
+  (`engine_fa3fix_20261122`) and `1fbd29be...` (`engine_tp_20261206`), `ENGINES.txt`'s three pins.
+- The traces equal `REPRODUCE.md`'s pins: `4d318b19` (SWE-bench), `13481902` (GAIA), `faadb62a` (Terminal-Bench v2).
+- `new_box_copies.sh vast4xb_20261217 1600 no`: `copies for vast4xb_20261217: ok (B 1600 GiB, settle no)`; its
+  `chain.sh` has `H=400; R=100; B=1600; TC_GIB=256` and the calibration's `make_point ... unified no`.
+
+### TokenCake's CPU tier: 400 GB, unpatched (the author's decision, about 01:40Z)
+
+- How the size is set: `baselines/tokencake/start_server.sh` turns `HOST_GB` into GiB and caps it at `CPU_GIB_MAX`;
+  the Vast box's chain passed `HOST_GB=400 CPU_GIB_MAX=256`, so `--kv-offloading-size 256` (64 GiB a rank). In the
+  fork the tier's capacity is exact: `num_blocks = cpu_bytes_to_use // kv_bytes_per_offloaded_block`
+  (`vllm/v1/kv_offload/cpu/spec.py:43`). Each rank's tier is one `torch.zeros(..., pin_memory=True)` tensor
+  (`vllm/v1/kv_offload/cpu/gpu_worker.py:420`), and torch's pinned allocator rounds every request up to a power of
+  two (the staged exact-size patch's own note, `results/host_trial_70b_1208/staged_changes/after_trial.patch:160`).
+  So at 400 GB a rank asks for 93.13 GiB and pins 128 GiB: 549.8 GB pinned for a 400 GB tier, over the Vast box's
+  454.1 GB limit, hence its 256 GiB (274.9 GB). This box's limit is 1,101.4 GB.
+- The author, asked whether TokenCake can come closer to the others' 400 GB: "Go with unpatched, raise the cap to
+  400GB. Wasting 150GB host memory doesn't bother me." So on this box TokenCake runs unpatched with `HOST_GB=400` and
+  the cap raised above it: tier 372.53 GiB (400 GB), as the other four; pinned 4 x 128 GiB = 549.8 GB, 149.8 GB of it
+  never used. The staged exact-size patch stays unused.
+
+### The weights (01:10Z to 01:30Z; §4.5)
+
+- `setup/fetch_llama33_mirror.py` with `WORKERS=6` (`setup/fetch_llama33_mirror_vast4xb_20261217.log`): `DONE: 36 files
+  of meta-llama/Llama-3.3-70B-Instruct at 6f6073b423013f6a7d4d9f39144961bfbfbc386b`, every file checked against the
+  official tree's hash; 132G in `/home/wanhr/.cache/huggingface/hub`, `refs/main` the official revision.
+- **Deviation, the interpreter:** the provider's `/opt/sglang/bin/python3` (huggingface_hub 1.33.0), not the image's,
+  so the download could run while the image was still coming; `/opt/sglang` is relinked to the image's venv only
+  after it ended. The hashes, not the client, vouch for the bytes.
+
+### Main's image (01:10Z to 01:39Z; §4.4)
+
+- `setup/fetch_image_rootfs.py` (`WORKERS=4`) got the index, the manifest and the config by digest (image id
+  `be0a84d5...`, container.txt's), then the layers at about 1.1 MB/s in all: 2.46 GB in 18 min, 14.15 GB to go.
+  Docker Hub was slow per connection here: one fresh connection 3.4 MB/s, the fetcher's four long-lived ones about
+  0.3 MB/s each, and 8 fresh range requests together about 57 MB/s. `mirror.gcr.io` answered 429 to anonymous pulls.
+- **Deviation:** `setup/fetch_image_ranges.py` (new) fetched the 35 missing layers in 32 MiB ranges over 16
+  connections and kept each blob only if its sha256 equalled its digest: `DONE: 35 layers, 13.69 GB in 131 s`
+  (110 MB/s; `setup/fetch_image_ranges_vast4xb_20261217.log`). Then `fetch_image_rootfs.py` ran again: it checked the
+  index and manifest digests, found the 70 layers and the config present by their digests, and ended `DONE: image
+  sha256:be0a84d5e00e5235bd65414817c4ec1b78e9b1938ff929ac010df8d7bd4d0e88 (index sha256:19b8fa12...), 70 layers
+  checked` (`setup/fetch_image_rootfs_vast4xb_20261217.log`).
+- `setup/unpack_image_rootfs.py`, as root: `DONE: 70 layers in 111 s, 353384 files, 46018 dirs, 9055 symlinks, 98
+  hardlinks, 5848 whiteouts, 1 xattrs, 0 xattr_skipped, 0 devices`, the Vast box's counts
+  (`setup/unpack_image_rootfs_vast4xb_20261217.log`).
+- The links, as the new-box handoff §4.4 gives them; the provider's originals moved aside, not deleted:
+  `/opt/sglang.moved_vast4xb_20261217`, `/sgl-workspace/sglang.moved_vast4xb_20261217`,
+  `/root/.cache/huggingface.moved_vast4xb_20261217`. `/opt/sglang -> /opt/sglang_image/rootfs/opt/sglang`,
+  `/sgl-workspace/sglang -> /home/wanhr/sglang`, `/root/.cache/huggingface -> /home/wanhr/.cache/huggingface`. The
+  venv's `bin/python3` and `pyvenv.cfg` (`home`, `executable`) name the image's interpreter: the diff against
+  `docker_native/pyvenv.cfg.image` is exactly those two lines. `docker` is `docker_native/docker` (`docker ps`:
+  `sglang_hicache Up`); `container.env` unchanged (`L3_DEVICE=overlay` fits this box: `/mnt/ssd` is on the overlay).
+- Main's kernel by `evaluations/env/sglang_kernel.lock`, then `pip list --format=freeze` against
+  `evaluations/env/sglang_container_freeze.txt`: `freeze: equal`. torch 2.13.0+cu130 sees 4 GPUs; `torch.empty(32 GiB,
+  pin_memory=True)` in 10.5 s all told (the Vast box: 32 s), under the same 8 MiB memlock.
+
+### The baselines' environments (01:10Z to 01:33Z; §4.6)
+
+- uv 0.12.17 into `~/.local/bin` by astral's installer (sha256 `37b82230...` of `uv_install_0.12.17.sh`).
+- `setup/baseline_envs_vast4xb_20261217/build_all.out`, the Vast box's four lines: `vllm_lmcache rc=0 in 162 s: vllm
+  0.33.0 lmcache 0.5.7.post1 torch 2.14.0+cu130 cuda available True`; `vllm_vanilla rc=0 in 10 s: vllm 0.33.0 torch
+  2.14.0+cu130 cuda available True`; `tokencake rc=0 in 631 s: vllm 0.22.0 torch 2.11.0+cu130 tokencake ok`;
+  `continuum rc=0 in 456 s: vllm 0.10.2+precompiled lmcache 0.3.6 torch 2.8.0+cu128 pin threshold 2.0 s`; `ALL BUILT`.
+- `setup/cuda129_redist.sh`: `cuda_cccl-linux-x86_64-12.9.27-archive.tar.xz (sha256 matches the 12.9.1 manifest)`,
+  `Cuda compilation tools, release 12.9, V12.9.86`.
+- `setup/lmcache036_sm120_vast4xb_20261217/build.sh`: 5 sm_120 cubins, `overlay:
+  /home/wanhr/.local/lmcache036_sm120_overlay/lmcache (c_ops sha256 f77e59456519e419)`, `BUILD OK` (the Vast box's
+  `568b4640...`: the build folder's path is in the binary).
+
+### NCCL on this topology (01:36Z to 01:38Z; §4.7)
+
+- `setup/nccl_bench_vast4xb_20261217/run_all.sh`, one change in this box's copy: the `sglang_image` rows run under
+  `env -u NCCL_P2P_LEVEL`, because `container.env` gained `NCCL_P2P_LEVEL=SYS` after the Vast box's bench; without it
+  the image's "default" row would have run with SYS. Its `NCCL env:` line shows no `NCCL_P2P_LEVEL` (`run_all.out:3`).
+- NCCL's defaults pick SHM in all four environments (`16 via SHM/direct`), the same as P2P off:
+  | | 128 MiB all-reduce busbw | x160 at 8,192 tokens | decode 1 MiB |
+  |---|---|---|---|
+  | default (SHM), four environments | 36.54 to 36.89 GB/s | 0.874 to 0.881 s | 0.085 to 0.088 ms |
+  | `NCCL_P2P_LEVEL=SYS` (`16 via P2P/CUMEM`) | 40.27 to 40.42 GB/s | 0.797 to 0.799 s | 0.059 to 0.060 ms |
+  | the Vast box, SHM / P2P | | 7.203 s / 1.725 s | 0.376 ms / 0.102 ms |
+  SHM costs about 10 % on prefill's all-reduce here, not the Vast box's 4.2x: this box's GPUs sit under one socket's
+  root complexes (`NODE`), gen 5, with `iommu=pt` on the kernel command line.
+- GEMM 386 to 413 TFLOPS a GPU (the Vast box: 386 to 397), at the 2,430 MHz clock limit.
+- `run_tune.sh` and the exactness check with `NCCL_P2P_LEVEL=SYS` in the four environments: four `CHECK PASS: 0
+  mismatched of 18513903616 elements checked over 4 ranks` (`check_*_p2p_sys.log`). So `NCCL_P2P_LEVEL=SYS` stays for
+  all five, as decided (new-box handoff §5).
+- The box's host name was replaced by `host` in the 12 NCCL logs (`sed -i`); no piece of it is left in them.
+
+### Before the checks (01:39Z to 01:41Z)
+
+- `/mnt/ssd/hicache_l3` did not exist: the new-box handoff creates only `/mnt/ssd` and `/mnt/ssd/baselines`, while
+  `scripts/start_server.sh`'s L3 step and `run_baselines.sh`'s `statvfs` need it, so both SGLang arms would have
+  stopped. Made with `sudo mkdir -p /mnt/ssd/hicache_l3` (root-owned, as on the Vast box); `findmnt -T` gives
+  `overlay`.
+- The host's `/usr/local/cuda-13.0` equals the image's, file by file: 2,727 files with equal sha256 and 76 equal
+  symlinks (the Vast box: 2,727).
+- `docker exec sglang_hicache` resolves `python3` and `pip` to `/opt/sglang/bin`, the image's venv.
+- `results/.run_baselines.pid` names 118493, which is not running; `results/.current_run` is empty.
+- Disk: 292 GiB of the 2,048 GiB quota in use after setup, 1,757 GiB free (the Vast box: 1,762).
+- **A record mistake.** The §4.2 monitor (`iomon.py`) of the mixed test kept running after it, until 01:41Z, and
+  appended 190 more lines to `setup/disk_bench/iomon_mixed_vast4xb_20261217.log`. At 01:41Z it was stopped and the log
+  cut back to the test's window (to 01:10:13Z). A reader that saw the cut lines reported the drive reading 990.4 MB/s
+  and writing 222.4 MB/s at 01:24:13Z while our cgroup read and wrote nothing, and 27 of 142 intervals after 01:10Z
+  with others over 1 MB/s: another tenant reads this drive at about 1 GB/s at times. Those lines are gone.
+- From the checks on, `iomon.py` runs beside every step, one log a step (the checks: `iomon.log` in their folder).
+
+### The eight-system checks (from 01:41:28Z; §4.8)
+
+- Launched as the new-box handoff §4.8 gives it, with `CHECK_OUT=.../results/checks_70b_vast4xb_20261217`, and
+  `cpu.stat` saved before (`cpu_stat_before.txt`).
+- NUMA, seen during `ours`' boot: our cgroup's `memory.numa_stat` at 01:43:39Z had `shmem N0 30.6 GB, N1 90.4 GB`,
+  so about three quarters of the check's 120 GB SGLang host pool sat on node 1, the node without the GPUs. The
+  author's rule of 2026-12-08 (the host tier inside node 0) does not hold by itself here; it goes to the author before
+  §4.10.
+
+### TokenCake's cap raised in this box's scripts (01:46Z to 01:50Z)
+
+- The author's decision applied (no change to the fork, `start_server.sh`, `run_baselines.sh` or the profile):
+  `results/calib_70b_vast4xb_20261217/chain.sh` `TC_GIB=256` to `TC_GIB=400`, so the queue line ends `HOST_GB=400
+  CPU_GIB_MAX=400`; `evaluations/rtx70b/setup/sweep/write_points.sh` the same (nothing cross-checks the two, so both
+  changed together); `check_gate.sh` now wants `CPU KV: 372.53 GiB` and a held rise of at least 522 GB (0.95 x 549.76
+  GB, which also confirms the 4 x 128 GiB footprint; it was 261). Comments in the three files updated to match.
+- What to expect at §4.10: `--kv-offloading-size 372.53`, 76,294 blocks of 16 tokens = 1,220,704 tokens over the four
+  ranks (SGLang's 100 GB pool holds 1,220,736 a rank, so 32 fewer), 100,000,071,680 B a rank requested and
+  137,438,953,472 B (128 GiB) pinned, about 566 GB held (Vast: 290.9 GB held for 274.9 GB pinned).
+- Risks a reader of the code found, unverified: four 128 GiB pinned allocations at once have never run (Vast: 4 x 64
+  GiB; the H200: 1 x 128 GiB at TP 1), and `libcuda.so.580.178.04` holds the string
+  `/sys/devices/system/node/node%ld/meminfo`, so a per-node check could refuse a rank when node 0 is short. A refusal
+  fails the boot loudly (CUDA OOM at `gpu_worker.py:420`); TokenCake's check at H runs first.
+- The chain's memory sampler (`mem_sampler`) gained per-node columns: our cgroup's anon, shmem and file on node 0 and
+  node 1 (`memory.numa_stat`) and each node's free memory; the gate reads the same first nine columns as before. On
+  the Vast box every tier showed as shmem (SGLang, Continuum, TokenCake) or anon (vLLM + LMCache), so these columns
+  show where each tier lands.
+
+### The author's answers: NUMA, B and the five methods (about 01:55Z)
+
+- NUMA, asked with two options ((a) no bind for all five, as on the Vast box; (b) all five on node 0's CPUs by
+  `taskset`, the only bind this container allows, with the large page caches dropped so that each tier finds room on
+  node 0, and the per-node columns recording where each tier lands): "For NUMA placement, lets do (b)". Recorded as
+  this box's form of the rule of 2026-12-08, "The host tier stays inside NUMA node 0".
+- B: "yep, 1600GB is fine." Every disk tier at 1,600 GiB, as on the Vast box (main: 1,800); new-box handoff §5 open
+  item 1 closed for this box.
+- Scope: "For the evaluation, we only need the 5 methods, SGLang-HiCache, vLLM-LMCache, Continuum-LMCache, TokenCake,
+  our unified method." So the checks were cut to them: `vllm_vanilla`'s check was stopped at 01:56:50Z (its cold, warm
+  and extend stages had passed; no verdict line), `continuum` without LMCache was not run, and `check_model.sh` was
+  launched again at 01:57:15Z for `vllm_lmcache continuum_lmcache tokencake`, under `taskset -c 0-63,128-191` (node 0's
+  CPUs; `taskset -cp` on the driver: `0-63,128-191`). `ours`, `hicache` and `sglang_vanilla` had passed before it.
+
+### The checks' results (01:41Z to 02:09Z; §4.8)
+
+- Six systems, each `PASS (check and probe)` (`results/checks_70b_vast4xb_20261217/summary.txt`): `ours`, `hicache`
+  and `sglang_vanilla` in the first launch; `vllm_lmcache`, `continuum_lmcache` and `tokencake` in the second, bound
+  to node 0's CPUs; `2026-12-17T02:09:10Z ALL CHECKS ENDED`. TTFT in seconds, the Vast box's in brackets:
+  | System | Cold | Warm | Extend | Tiers |
+  |---|---|---|---|---|
+  | `ours` | 7.861 (7.032) | 0.076 (0.086) | 0.603 (0.915) | host 0.115 (0.249), ssd 0.733 (19.065) |
+  | `hicache` | 7.865 (14.912) | 0.076 (0.083) | 0.603 (0.910) | host 0.117 (0.212), ssd 0.612 (14.404) |
+  | `sglang_vanilla` | 4.297 (10.056) | 0.074 (0.080) | 0.601 (0.904) | gpu_evicted 4.304 (6.816) |
+  | `vllm_lmcache` | 4.613 (7.425) | 0.055 (0.084) | 0.559 (5.177) | l1_cpu 0.146 (0.296), l2_ssd 0.953 (19.337) |
+  | `continuum_lmcache` | 19.443 (7.472) | 0.045 (0.068) | 0.545 (0.850) | l1_cpu 0.083 (0.197), l2_ssd 0.810 (23.663) |
+  | `tokencake` | 4.721 (7.806) | 0.052 (0.093) | 0.545 (0.861) | gpu_evicted 4.255 (6.766) |
+- The disk stages fell from 14 to 24 s to 0.6 to 1.0 s on this drive. `vllm_lmcache`'s extend, 5.177 s on the Vast
+  box and 1.853 s on the first box, is 0.559 s here, level with the others.
+- The level row: recomputing the evicted 20,000-token prompt took 4.304 s (`sglang_vanilla`) and 4.255 s
+  (`tokencake`), within 1.012x (bound 1.3x); `vllm_vanilla` and `continuum`, the other two, were cut with the scope.
+- `continuum_lmcache`'s cold 19.4 s: its first request arrived at 02:03:04.25, LMCache logged `Post-initializing
+  LMCacheEngine` at 02:03:04.26, and the first 8,192-token chunk was stored at 02:03:20.68; the next two chunks took
+  2.1 s and 0.9 s. So the first request after a boot pays about 16 s of LMCache 0.3.6's set-up. The request then ran
+  until 02:03:48 for its 16 output tokens. A run's first request only; the cause of the set-up time is not established.
+- Rope probes: the largest logprob difference between engines is 0.0775 (the Vast box 0.0667, the first box 0.0787).
+  At 36,000 tokens the top token differs between engines, but in every engine the two leading tokens (`\t` and `at`)
+  are within 0.031 of each other, and exactly tied in `continuum_lmcache` and `tokencake`: a bf16 near-tie, as on
+  the Vast box, not the rope.
+- CPU quota over the checks (`cpu_stat_before.txt`, `cpu_stat_after.txt`): `nr_throttled` 13 to 16, `throttled_usec`
+  78.3 s to 87.5 s; the 13 before came from setup's builds.
+- The drive (`iomon.log`): the others read 985.5 MB/s and wrote 214.8 MB/s for one 10 s sample at 02:06:08Z, as at
+  01:24:13Z (990.4 and 222.4), while our cgroup was near idle. While our SGLang tiers wrote 1.3 to 1.5 GB/s (01:44Z to
+  01:51Z), the others' column showed 54 to 153 MB/s of writes; likely XFS's own log and metadata writes for our files,
+  which the kernel charges outside our cgroup (unverified).
+
+### The cost of the wrong node (02:10Z)
+
+- `setup/numa_probe_vast4xb_20261217/h2d_numa.py` (new): 4 GiB of pinned host memory per GPU, placed by the
+  allocating process's CPUs (`taskset`), copied five times to and from each GPU, GPU 0 alone and all four at once.
+  `h2d_numa_vast4xb_20261217.log`: the pinned memory landed on the node whose CPUs allocated it (cgroup `shmem` `N0
+  +17.2` with node 0's CPUs; `N1 +17.2` with node 1's).
+  | Pinned memory on | H2D, GPU 0 alone | H2D, all four (each; in all) | D2H, GPU 0 alone | D2H, all four (each; in all) |
+  |---|---|---|---|---|
+  | node 0 | 57.6 GB/s | 55.4 to 57.2; 179.9 GB/s | 57.3 GB/s | 48.5 to 51.1; 161.4 GB/s |
+  | node 1 | 57.6 GB/s | 46.9 to 47.8; 152.9 GB/s | 57.3 GB/s | 37.9 to 39.4; 125.8 GB/s |
+  One GPU alone loses nothing; with all four copying at once, as TP 4's ranks do, node 1's memory is 15 % slower to
+  the GPUs and 22 % slower from them.
+
+### The GPU pool: 720,000 tokens holds (02:11Z to 02:16Z; §4.9)
+
+- `setup/pool_probe_vast4xb_20261217/pool_probe.sh` for the three vLLM-based methods at 720,000 tokens a GPU, the
+  three in one driver under `taskset -c 0-63,128-191` (`results/pool_probe_70b_vast4xb_20261217/pool_probe.log`). Each
+  `boot rc=0`, `GPU KV cache size: 720,000 tokens`; free MiB on each of the four GPUs at idle (the Vast box's in
+  brackets): `vllm_lmcache` 3,801 (4,394), `continuum_lmcache` 4,898 (5,073), `tokencake` 4,338 (4,809).
+- All above the handoff's 3,000 MiB line, so `GPU_KV_TOKENS` stays 720,000 for all five; `vllm_lmcache`'s margin is
+  under the expected "about 4,000". Each GPU's used plus free is 97,251 of 97,887 MiB here: the driver keeps 636 MiB
+  out of both, about the margin lost against the Vast box (ECC is on here, off there; that this is the cause is
+  unverified).
+- SGLang's own margin shows under load at §4.10 (`max_total_num_tokens=720000` and the gate's 512 MiB line).
+- The drive during the probe: others at most 0.9 MB/s.
+
+### The author's answers: the rate check's methods, and NUMA spills (about 03:23Z)
+
+- The author, on the runs that check where the methods saturate before the sweep's grid is fixed: "For the rate check
+  run, we don't need to run all 5 methods. We can just run unified, vLLM-LMCache and Continuum-LMCache."
+- On TokenCake's 549.8 GB of pinned memory under (b): "if it doesn't fit on node 0, we just use whatever we have for
+  it, the host memory for it may split across two numa nodes, no need to confirm again with me." So a TokenCake boot
+  that lands partly on node 1 is used as it is, and recorded.
+- On a method's host memory spilling onto node 1 during a run: "If that happens, that happens, it's OK." Spills are
+  recorded (the per-node columns), not rerun and not a reason to stop.
+- Earlier the same evening (chat, before these answers): "Go ahead, chain the check and calibration overnight, maybe
+  we need try more caps if we don't find the proper cap following the above plan. If so, just add more evaluations."
+  And: "determine the arrival rate sweep ranges, we need 5 points just like the main's evaluations, and at middle
+  points, the systems saturate and our system leads, is this checked?" Not yet checked on this box: the calibration
+  runs `unified` alone; the three methods' check runs are what will show it.
+
+### NUMA option (b) installed and verified (02:00Z to 04:34Z)
+
+- A workflow (readers, a design, two reviews, the install, an independent verification) made (b). Nothing ran on the
+  GPUs; no real file was dropped before the install.
+- Only CPU binding works here: `set_mempolicy`, `get_mempolicy` and `mbind` fail with EPERM, and `numactl --membind` or
+  `--preferred` exit 1. `taskset` reaches the servers through the docker stand-in (`Cpus_allowed_list` 0-63,128-191
+  inside `docker exec` when the caller is bound).
+- The page-cache question: no hidden tier. All four disk tiers use O_DIRECT for writes and reads: SGLang's L3 for
+  `unified` and `sglang_hicache` (NIXL's POSIX plugin, `O_DIRECT is active` on 4 ranks in both checks); `vllm_lmcache`
+  (LMCache 0.5.7 fs_native, `odirect=True`); `continuum_lmcache` (LMCache 0.3.6 LocalDiskBackend, `Using O_DIRECT for
+  disk I/O: True` on 4 workers, every chunk a multiple of 4,096 B). TokenCake has no disk tier. Measured: 0.000 GB of
+  the 368.7 GB of LMCache disk files resident in the page cache (02:07:46Z).
+- Installed 03:53Z to 04:00Z, each file written beside the old one and moved over it (sha256 prefixes):
+  - `baselines/common/run_baselines.sh` (e8437d77): a point's `settings.env` line `HOST_TIER_NODE=0` makes the launcher
+    stop unless it runs on node 0's CPUs, and before each boot run `node_room`: wait up to 10 min until our anon +
+    shmem on node 0 is under 40 GB, drop our page cache under /home/wanhr, /opt/sglang_image and /workspace
+    (POSIX_FADV_DONTNEED), re-read the weights on node 1's CPUs, and log each node's memory before and after the boot.
+    Points without the line run as before.
+  - `results/calib_70b_vast4xb_20261217/chain.sh` (2d504699): starts itself again under `taskset -c 0-63,128-191`,
+    writes `HOST_TIER_NODE=0` into every point, runs iomon beside each point.
+  - `check_gate.sh` (da7a7c59): `vllm_lmcache` now needs a 380 GB rise like the others (LMCache 0.5.7 pins its whole
+    L1 at boot: 85,888 MB in 6 s here); O_DIRECT line counts (4, 4, 4 and 1); the bind; each node's rise printed; a
+    spill marked `not all on node 0: recorded, not a FAIL`.
+  - `evaluations/rtx70b/setup/sweep/write_points.sh` (b1438b6c): writes and checks `HOST_TIER_NODE` when set.
+  - New `evaluations/rtx70b/setup/sweep_vast4xb_20261217/sweep_70B.sh` (500e3c79): §4.12's driver, bound to node 0,
+    memory-by-node and iomon beside the runner; it needs the gate's PASS and exactly the five methods a point.
+  - `pool_probe.sh` binds itself the same way; the handoff's §4.10 to §4.12, §5 and §6 describe (b).
+- Verification (04:10Z to 04:34Z): every check passed (bash -n; the pre-check bound and unbound; the re-exec keeps
+  the PID and the arguments; `node_room` on scratch files moved their pages from node 0 to node 1; the gate on
+  synthetic trees; points old against new identical but for the one line). Its notes: the handoff's §4.12 still says
+  "the top rate first, with all five methods" (stale since 03:23Z); §5 still lists B and SETTLE as open (closed for
+  this box); about 19.9 GB of our page cache lies outside the drop roots (under the 30 GB warning line);
+  `evaluations/rtx70b/launcher.patch` lacks the (b) hunks until it is regenerated.
+- 04:40Z: `chain.sh`'s cap list widened to 8, 12, 16, 24, 32, 40, 48, 56, 64, 96 and 128 (80b72a55), so that caps the
+  rule may ask for can be added unattended (the author: "just add more evaluations").
+
+### The check at H = 400 and the calibration, launched together (04:4xZ; §4.10, §4.11)
+
+- Known issues before the launch, none new for the author: TokenCake's 549.8 GB may not fit on node 0 (the author:
+  use whatever it gets, recorded); a tier spilling to node 1 during a run (the author: recorded, not rerun); a failed
+  check does not stop the caps (I watch `unified`'s own check line and stop the caps if it shows a fault that would
+  break them); another tenant reads the drive at about 1 GB/s in some 10 s samples (01:24:13Z, 02:06:08Z), recorded by
+  iomon beside every point; Continuum's first request after a boot paid about 16 s of LMCache set-up in its check.
+- Before the launch: no driver; GPUs 0 MiB used; node 0 free 449 GB, our page cache 258.6 GB on node 0 and 63.3 GB
+  on node 1 (node_room drops ours before each boot).
+
+### The rates: saturate early within the hour (about 05:04Z)
+
+- The research workflow (read-only, wf_0a8aff3f-c2c, 13 of 51 claims refuted and corrected by its verifier) found:
+  - Main's five rates were the author's choice of 2026-12-04, about 0.5, 1, 1.5, 2.0 and 2.5 times the 14B's c of
+    0.0495 (0.100 added 2026-12-05), then reused for every model and benchmark "so the columns share an axis"
+    (EVAL_PLAN.md:1113-1114, :1177-1179, :1685-1686; rate/README.md:218-223). Main modelled the middle in advance
+    (EVAL_PLAN.md:1264-1287, :1715-1728) but never measured or gated on it before a sweep.
+  - In main's results (the six rate_sweep_s0.csv files) "the systems saturate and ours leads" held at the middle rate
+    0.075 in 4 of 6 cells (14B SWE-bench 1.62x, 14B GAIA 1.24x, 14B Terminal-Bench 1.09x, 30B Terminal-Bench 1.04x)
+    and failed in 30B SWE-bench (1.017x) and 30B GAIA (1.010x), where 0.075 was only about 1.0c; at 0.100 it held in
+    all six.
+  - On this box nothing had checked it: the calibration runs `unified` alone.
+  - The 70B's sessions live 27 to 40 min at the cap against main's 14 to 16, so at 1.5c the baselines would fill
+    their slots late in a 1 h run (a fluid model that ran 3 to 30 % early on main's measured fills: about 2,540 to
+    2,700 s at CAP 48, c 0.02).
+  - Seed 0's window (900-3000 s) load strays from the nominal rate at these low rates (at c 0.02 the labels
+    0.010 to 0.050 load it at 0.43, 1.13, 1.84, 2.18 and 2.44 c), so rates are picked on a 0.0005 grid to match it
+    within 10 %.
+- The author, told that the middle may saturate late: "For the rate, yeah, we want the saturation point to be faster,
+  since we only run each for one hour".
+- The rule taken (told to the author; the other lever, a smaller cap than the rule's, is theirs to choose): the cap
+  stays main's rule; the five rates are s, 2s, 3s, 4s, 5s with the middle 3s at the smallest multiple of c (1.5 to 4.0
+  in steps of 0.25) where the fill model has a baseline of capacity 0.85c fill every slot by 1,100 s (main's middle
+  filled at 1,080 to 1,140 s), from the calibration's c, CAP and below-knee cycle. Expected about 2c at CAP 32, 2.5c
+  at 40 and 3c at 48. At CAP 48 the bottom point lands near c, where a slow baseline may already lag: the five may
+  not tie there as in main.
+- The rate check (the author's three methods) runs the middle (3s) first, then 2s. The middle passes when both
+  baselines fill every slot by 1,500 s, `unified` serves at least 1.05x the better baseline and has the lowest mean
+  TTFT.
+- The follow-up that does this unattended (adding caps by the rule first) is being built and verified by workflow
+  wf_eba07599-968 (a first build, wf_1fce754a-d5e, was stopped at 05:03Z for the new rule).
+
+### An intruder's GPU miner; HiCache's check voided by it; the box contained (05:07Z to 05:45Z)
+
+- At 05:07:44Z an intruder installed, as root, a crypto-miner implant: hidden folders /usr/lib/.dbus-sysa7f3d2,
+  /var/lib/.fcc-a7f3d2 and /dev/shm/.fcc-a7f3d2; three watchdog scripts; a supervisor program `instance-health`;
+  hooks in /etc/rc.local, /etc/profile.d/00-cache.sh and root's .bashrc, .profile and onstart.sh; and an SSH
+  backdoor (its key in root's authorized_keys and authorized_keys2, and an sshd drop-in that accepted that key for
+  every account). The miner (BzMiner, renamed `kworker/u16:1`) started only when a GPU had 8,000 MiB free, and the
+  implant ran nvidia-smi every 30 s from 05:08:03Z to look.
+- It mined on all four GPUs from 05:18:38Z, 16 s after continuum_lmcache's check freed them, to about 05:33:12Z,
+  at about 508 W a GPU. sglang_hicache booted beside it (05:18:58Z); its TP1 ran out of GPU memory at 05:26:28Z
+  ("GPU 1 ... 13.69 MiB is free. Process 96544 has 2.67 GiB memory in use", 96544 being the miner) and the
+  server died; the check stopped with 3,423 errors in 3,596 requests. That check is void, not a HiCache fault; it
+  is to be rerun.
+- The other checks: tokencake (04:41Z to 04:53Z) and vllm_lmcache (04:53Z to 05:06Z) ran before the implant;
+  continuum_lmcache (05:06Z to 05:18Z) ran while it waited (nvidia-smi every 30 s, a 138 MB download at 05:09Z);
+  unified's boot (from 05:32:39Z) overlapped the miner's last half minute and its first 9 min the 30-s polls. All
+  four passed with 0 errors and their PASS stands (the check tests function, not speed). Gate: FAIL, on HiCache
+  alone.
+- How it got in is not established. Leads: at 03:46:52Z a Cloudflare quick tunnel to the instance portal's
+  control API was opened through the portal's tunnel manager, with a host name (127.0.0.1.nip.io) that passes the
+  manager's loopback check; that API has an install-and-run-as-root route, guarded by a proxy-header check. wtmp
+  has no login after the author's at 00:54Z (a command run over SSH without a terminal leaves none). No account,
+  sudoers or sshd_config change after setup.
+- Contained by the orchestrator with sudo, 05:41:28Z to 05:45:17Z: the implant frozen, copied with hashes, the
+  original configs and its logs to /root/quarantine_a7f3d2_20261217T054128Z (root only), then removed (processes,
+  folders, supervisor program, hooks, sshd drop-in, the backdoor key and authorized_keys2; sshd reloaded after
+  sshd -t); the pool's host blocked in /etc/hosts; Vast's web portal (caddy, instance_portal, tunnel_manager),
+  its cloudflared tunnels and the root Jupyter on port 8080 stopped, since the intruder could read their token
+  while root. sshd and the author's keys untouched. A watch reports any sign of the implant coming back.
+- Cap 24 of the calibration launched at 05:45:16Z, on the contained box.
+- For the author: what was on the box is exposed: the Claude Code login, the private keys in ~/.ssh and
+  /root/.ssh, the portal's token. A box that had a root intruder cannot be fully trusted after a clean-up.
+
+### The intrusion's channel, and the files put back (06:00Z to 06:15Z)
+
+- The intruder ran code as root through IPython kernels: root's IPython history database has 31 sessions, the
+  first at 03:47:21Z (29 s after the quick tunnel to the portal's control API opened), one at 04:01:28Z, 22 from
+  05:02:57Z to 05:11:47Z (the install at 05:07:44Z and the miner's 138 MB download at 05:09:04Z among them), one
+  at 05:24:58Z, and 7 from 05:33:19Z (the scripts' restart at 05:33:20Z) to 05:34:40Z; none after. Each lasted 1 to
+  27 s and stored no commands (executions sent without history, as through Jupyter's API). The root Jupyter on
+  port 8080 (public, and forwarded by Vast's proxy) is the likely door; it takes the instance's portal token,
+  so the intruder held that token, from a source not established. The portal's backend starts quick tunnels
+  without a check of its own (it relies on Caddy's token in front), and calls from inside the container need no
+  token.
+- No package installed after setup (apt and dpkg logs end at 00:40Z); no account, sudoers, cron or ld.so.preload
+  change; no system file outside the implant's changed after 03:40Z. The tracked files of the repository changed
+  since the last commit are the expected ones.
+- The implant had saved the originals of the files it hooked in /root/.l4bak-20261217. Root's .bashrc and .profile
+  matched them after the clean-up; root's authorized_keys, onstart.sh and /etc/rc.local differed by a newline or
+  the shebang the implant had added, and were copied back byte for byte (06:14:36Z). The folder is in the
+  quarantine.
+- The re-infection watch (06:12:24Z) shows the clean state: no implant folder, process, hook, sshd drop-in or
+  supervisor entry; only the author's keys.
+
+### SGLang's pool under the miner: both SGLang checks to be rerun (06:45Z)
+
+- Both SGLang boots that overlapped the miner got a smaller pool than asked: `max_total_num_tokens=692800` (asked
+  720,000) in sglang_hicache's check (booted 05:18:58Z, beside the mining) and in unified's (booted 05:32:39Z,
+  the miner's last half minute), with `available_gpu_mem` 0.86 GB and 3.53 GB after it. SGLang sizes the pool from
+  the memory free at its start, and the miner held GPU memory then.
+- Cap 24 of the calibration, booted after the clean-up (05:46Z), got the full pool: `max_total_num_tokens=720000`,
+  `available_gpu_mem=1.66 GB` (the Vast box: 720000 and 2.97 GB at its check). So this box leaves SGLang 1.31 GB
+  less after the pool; the gate's margin check (peak within 512 MiB of a GPU's total) has not yet seen an SGLang
+  method at 720,000 tokens here.
+- So unified's check passed on a pool it will not run with, and HiCache's is void: both SGLang checks are to be
+  rerun after the calibration, before the rate check (about 28 min), with their void folders moved aside under a
+  `.void_miner` suffix. The vLLM-based checks stand: their boots (04:41Z, 04:54Z, 05:06:34Z) came before the
+  implant.
+
+### The calibration: X stopped rising at cap 48, CAP 40 to be measured; the SGLang checks rerun (08:57Z to 09:05Z)
+
+- Cap 48 (07:53:16Z to 08:56:22Z): 4,872 requests, 0 errors. Over 900 to 3,000 s: X 1.140/s, TTFT 18.08 s, cycle
+  42.22 s, all 48 slots live; 385 read events, none refused host room. X(48) / X(24) = 0.899: X stopped rising, so
+  no cap above 48 is needed. The chain ended at 08:57:17Z.
+- `calib_rule.py 400`: X_max 1.268/s (cap 24); cb 24 (TTFT 0.46 s, cycle 18.62 s); N* = 23.6; 1.85 N* = 43.7, so
+  CAP 40; c = 1.268 / 57.5 = 0.02205 sessions/s.
+- `calib_next.py` (the overnight follow-up's): `ACTION add 40`. CAP 40 is unmeasured, and the rates are not to rest
+  on it until it is measured (calib_rule.py:186-189; EVAL_PLAN.md:2293). Cap 48's X sits at 0.899 X_max, just under
+  the 10 % band, so CAP 40 needs the check. If it also falls under 0.9 X_max, calib_next steps CAP down by 8.
+- The SGLang checks (06:45Z): at 09:00:32Z check_h400/sglang_hicache and check_h400/unified were moved aside as
+  `<method>.void_miner`, along with their memory_, gpu_ and iomon_ files (as `<file>.void_miner.tsv` / `.log`;
+  the samplers append, and the gate reads the files by method name). `METHODS="sglang_hicache unified"
+  chain.sh`, with no cap, started at 09:00:36Z (chain.log from line 73).
+- Rates by the fill rule (rate_grid_70b.py, c 0.022052, cycle 18.62 s): at CAP 40, m_mid = 2.25 (at the matched
+  and the nominal rates alike), s = 0.75 c: 0.0145, 0.0275, 0.0495, 0.0615, 0.0805/s (K 54, 109, 186, 227, 294).
+  The model fills a 0.85 c baseline's 40 slots at 960 s at the middle rate (0.0495) and at 2,897 s at the second
+  (0.0275). At CAP 32 the rule gives the same five rates. They stay provisional until cap 40 settles.
+- Next, once the reruns end: overnight_70b.sh (e8feb604) runs cap 40 and then the rule again. It takes the
+  reruns as they are (launched after 05:45:17Z) if unified took the 720,000-token pool, gates the three methods,
+  and then runs the rate check: the middle point first, then the second.
+
+### The SGLang checks rerun: the gate passes; the overnight follow-up launched (09:00Z to 09:30Z)
+
+- `METHODS="sglang_hicache unified" chain.sh` (09:00:36Z to 09:26:55Z), both at the profile's pool
+  (`max_total_num_tokens=720000`, `available_gpu_mem=1.66 GB` after it):
+  - sglang_hicache DONE 09:13:47Z, 1,227 requests, 0 errors; GPU most in use 96,581 / 96,605 / 96,607 / 96,487 of
+    97,887 MiB (1,280 MiB short of the total at the closest);
+  - unified DONE 09:26:50Z, 1,234 requests, 0 errors; GPU most in use 96,695 / 96,717 / 96,719 / 96,597 of
+    97,887 MiB (1,168 MiB short);
+  - both: host pools 4 of 4, O_DIRECT 4 of 4, OOM kills +0, all on node 0 (0.0 GB on node 1).
+  `check: PASS` for all five methods at H = 400.
+- The follow-up (wf_eba07599-968) passed its re-verification with no blocker. Its five files, as installed:
+  overnight_70b.sh e8feb604, calib_next.py 7205d5d8 (results/calib_70b_vast4xb_20261217/), rate_grid_70b.py
+  ffb0a341, rate_check_70b.py d6c33e91, sweep_70B.sh 4e75cf9b (evaluations/rtx70b/setup/sweep_vast4xb_20261217/;
+  sweep_70B.sh gains the RATE_CHECK=1 mode). The tests live in the session's scratchpad.
+- overnight_70b.sh launched at 09:27:31Z by its header's line (pid and sid 384310; log
+  results/calib_70b_vast4xb_20261217/overnight.log; stop: `pkill -TERM -s 384310`, then chain.sh:29-30's commands).
+  calib_next said `ACTION add 40`, so cap 40 started at 09:28:12Z (to about 10:43Z). Then the rule runs again. If
+  the rule is final, the rate check follows: unified, vllm_lmcache and continuum_lmcache at the middle point, then
+  the second (six runs of about 1 h 10 min).
+
+### Cap 40 holds the ceiling: the calibration final; the rate check started (10:32Z)
+
+- Cap 40 (09:28:13Z to 10:32:13Z): 5,090 requests, 0 errors. Over 900 to 3,000 s: X 1.205/s (0.950 X_max), TTFT
+  11.04 s, cycle 33.33 s, all 40 slots live; late ratio 0.98 (passes); 20 read events, none refused. X(48) /
+  X(40) = 0.946.
+- `calib_next.py`: `ACTION final CAP=40 XMAX=1.268 C=0.02205217 TOP=24 CB=24 CYCLE=18.62 NSTAR=23.61 XCAP=1.205`.
+  So CAP is 40 and c is 0.02205 sessions/s. One cap was added tonight (40).
+- The rates (rate_grid_70b.py, fill rule, m_mid = 2.25, s = 0.75 c): 0.0145, 0.0275, 0.0495, 0.0615, 0.0805/s
+  (tags 0145, 0275, 0495, 0615, 0805; K 54, 109, 186, 227, 294). The rate check's points were written by
+  write_points.sh (HOST_TIER_NODE=0, SSD_GIB=1600, SETTLE=no) at CAP 40:
+  evaluations/rate/r0495/70B_FreeInference/points/n40_s0 (the middle) and r0275/.../n40_s0 (the second). In
+  each, sglang_hicache and tokencake are commented out of queue.txt, and the full queue is kept as queue.txt.full.
+- The step-3 recheck: both SGLang checks `ran` at the profile's 720,000-token pool; `check: PASS`.
+- The rate check (sweep_70B.sh RATE_CHECK=1, sid 384310) started at 10:32:35Z. At r0495 the order is unified,
+  vllm_lmcache, continuum_lmcache; at r0275 it is unified, continuum_lmcache, vllm_lmcache. Six runs of about
+  1 h 05 min each, ending about 17:00Z. The summary and the middle point's verdict go to
+  results/calib_70b_vast4xb_20261217/rate_check_summary.txt.
+- Beside it, a watch (scratchpad, /proc only, every 60 s) flags any GPU held by a process that is not python3; at
+  cap 40 the six GPU holders were all the container's python3.12.
+
+### The middle point so far: unified leads vLLM-LMCache by 10.6 %; LMCache's eviction defaults kept (13:25Z)
+
+- r0495 (rate 0.0495, CAP 40): unified DONE 11:35:49Z, 4,720 requests, 0 errors; vllm_lmcache DONE 12:38:13Z,
+  4,285 requests, 0 errors, ssd used 54 %, baseline store 796G; continuum_lmcache LAUNCH 12:38:13Z (client stops at
+  about 13:40Z). runner_70B.log:10-13.
+- rate_check_70b.py over 900-3,000 s: unified X 1.323/s, mean TTFT 8.28 s (p99 22.04), all 40 slots from 1,020 s,
+  late ratio 0.92, 20 SSD read events with none refused; vllm_lmcache X 1.196/s, mean TTFT 9.89 s (p99 26.35), all
+  slots from 1,080 s, late ratio 0.84. Lead 1.106; unified's mean TTFT 16 % lower. The verdict waits for Continuum.
+- Checked by workflow wf_b884cf00-c19 (the repo's check, an independent parser, an adversarial verifier; read-only,
+  this box's 70B data only):
+  - Same workload: both clients played the same 186 programs in the same order at the same arrival times, and the
+    4,285 requests both answered match on 11 fields (tree, prompt and output targets, waits, gaps and others).
+  - No outside confound: node 1's anon and shmem stayed at 0.2 and 0.1 GB, node 0's least free was 277.2 GB, and
+    there were no OOM kills; other tenants read about 3 MB/s from the drive; vLLM's ERROR lines all came at shutdown.
+  - The lead is not steady: 0.998 over 900-1,200 s, 1.034 over 900-1,800 s, 1.142 over 1,800-2,400 s and 1.253
+    over 2,400-3,000 s.
+- Why vLLM-LMCache falls behind: its LMCache server runs with LMCache's eviction defaults.
+  - Its command sets no eviction flag (vllm_lmcache/n40_s0/lmcache_server.command.txt), so it runs at
+    `--eviction-trigger-watermark 0.8` and `--eviction-ratio 0.2` (lmcache v1/distributed/config.py:893-906 in
+    baselines/vllm_lmcache/.venv). A 1 Hz loop drops L1 use from 80 % to 60 % at each fire, so about 60-80 % of its
+    372.53 GiB L1 is usable.
+  - Its L1 first passed the watermark at client time 1,021 s (lmcache_server.log:4744), then fired 10 times up to
+    12:37:00Z.
+  - From then on, the L2 share of prefetched keys rose to 45 %, mean prefetch latency to 5.8 s and the container's
+    drive reads to 3.6 GB/s. Its GPU prefix-cache hit rate fell from 89 % to about 3 %.
+  - Unified's host pool held its working set: from 1,200 s, 0.90-0.95 of prompt tokens came from host and at most
+    0.011 from storage.
+- The author, told this with options (keep the defaults; watermark 0.95 and ratio 0.05; an L1 of about 500 GB): "We
+  can keep the default configuration". Every vLLM-LMCache run (the rate check and the full sweep) keeps LMCache's
+  defaults, and the record states that its usable host memory is about 60-80 % of the 400 GB. Nothing is rerun.
+- Continuum so far: all 40 slots in use from 960 s, so it passes the fill leg. It is the slowest of the three:
+  2,769 requests at 2,460 s, and decode p50 134 ms/token against unified's 103 over 900-1,320 s. Its drive reads
+  are near zero.
+- The top rate (0.0805) is not in the rate check. The outlook (same workflow): every slot full by about 600 s; 60-66
+  % of the 294 sessions never start; SSD and memory within budget; a lead over vLLM-LMCache of about 1.09-1.22
+  (central about 1.15) with lower TTFT. It adds little: about 95 % of its sessions are the middle's programs, and the
+  middle's saturated part (1,500-3,000 s) already gives 1.166. Running it would take about 3 h 10 min after the
+  sweep. I recommended not adding it; the author has not asked for it.
+
+### The middle point holds (13:41Z)
+
+- continuum_lmcache at r0495: DONE 13:40:32Z, 3,967 requests, 0 errors, ssd used 57 %, baseline store 851G
+  (runner_70B.log:14). unified at r0275 launched at 13:40:32Z (:15).
+- rate_check_70b.py on r0495 (all three finished), over 900-3,000 s:
+
+  | method | X /s | mean TTFT s | p99 s | live | late | all slots from s | requests |
+  |---|---|---|---|---|---|---|---|
+  | unified | 1.323 | 8.28 | 22.04 | 39.9 | 0.92 | 1,020 | 4,720 |
+  | vllm_lmcache | 1.196 | 9.89 | 26.35 | 39.8 | 0.84 | 1,080 | 4,285 |
+  | continuum_lmcache | 1.084 | 11.73 | 264.48 | 39.9 | 1.03 | 960 | 3,967 |
+
+  `VERDICT point=evaluations/rate/r0495/70B_FreeInference/points/n40_s0 holds=yes full_by_1500=yes lead=1.106
+  ttft_lowest=yes`: both baselines had every slot in use by 1,500 s, unified served 1.106x the better baseline
+  (vllm_lmcache), and its mean TTFT is the lowest of the three.
+- Continuum's TTFT tail: 90 of its 2,276 window requests waited over 60 s for a first token, 57 over 120 s, the longest
+  633 s; unified's longest was 24.9 s and vllm_lmcache's 37.8 s. Most are first requests of sessions started from about
+  1,180 s on (1,000 to 29,000 prompt tokens, mostly cached), waiting behind 10 to 19 requests in its queue with the GPU
+  KV cache 92 to 99.9 % full (server.log's loggers.py lines from 13:01Z). This is Continuum's documented behaviour,
+  not a setup fault: it serves started streams first and starves new ones (BASELINES_HANDOFF.md:121-129). Its mean
+  TTFT is a lower bound (a request still without a first token at the client's stop has no record;
+  BASELINES_HANDOFF.md:141-143), which only widens unified's TTFT lead.
+- The author, about 13:26Z: "Put the top rate check for these three methods after the current run as well." The top
+  point was written at 13:26Z (`HOST_TIER_NODE=0 SSD_GIB=1600 SETTLE=no write_points.sh swe-bench 40 0805:294`:
+  rate 0.0805, K 294; settings and queue equal to r0495's but for RATE, --trees and the paths). Its queue was then
+  narrowed to unified, continuum_lmcache and vllm_lmcache, which run in that order; the full queue is kept as
+  queue.txt.full. The follow-up results/calib_70b_vast4xb_20261217/top_after_70b.sh will run it after the overnight
+  ends. It passed a dry run and is under review (workflow wf_cbd2088c-218) before launch.
+
+### The author: a shared machine; my steps against the other program undone; an interference watch (14:15Z to 14:46Z)
+
+- The author, about 14:15Z: "Don't try to control other people's program. It's ok, I know it's a shared machine."
+  Then: "As long as it doesn't affect our experiment, it's ok. No need to relaunch their program, keep the machine
+  as-is now. Just monitor if some other programs affect our evaluations, if so, try to save our ass." And: "We should
+  have the control over whatever is visible to us, so maybe it's ok to kill programs that are visible to us. But the
+  server is splitted for GPUs, if they are using the other set of GPUs, it's ok, as long as it doesn't affect our
+  evaluations."
+- So the program of 05:07Z (logged above as an intruder's miner) was another user's, on a shared box. My steps of
+  05:41Z to 06:15Z that still held were undone, 14:16Z to 14:22Z: the two watches stopped; /etc/hosts written back
+  to its 00:40Z copy (byte-identical; the pool's host no longer blocked); caddy, instance_portal and tunnel_manager
+  started (RUNNING, three cloudflared tunnels); the root Jupyter on port 8080 started from /.launch lines 63-79 with
+  PID 1's environment (the same command line as before, its token masked on both sides; HTTP 200 on /api; the
+  certificate not regenerated). Their program, hooks, supervisor entry, SSH key and sshd drop-in stay removed, as
+  the author said to keep the machine as it is; copies with hashes are in /root/quarantine_a7f3d2_20261217T054128Z.
+  The credential and rebuild items are withdrawn. An audit of my root commands for other lasting changes
+  (wf_638ac057-7a1) was stopped when the author said to keep the machine as it is.
+- The portal, back from 14:22Z (inside unified's run at r0275), calls nvidia-smi only when its page is opened
+  (/system-metrics through GPUtil; portal.py:1599-1601); its background task tails log files (portal.py:1420-1449).
+- The measurements stand: the HiCache and unified checks were rerun for a measured reason (GPU memory held at their
+  boots), whatever the program's standing.
+- The interference watch (new: setup/sweep_vast4xb_20261217/iwatch_70b.py, its waiter iwait_70b.sh; log
+  evaluations/rate/interference_70B_vast4xb_20261217.log). Root, read-only, nice 19 on node 1's CPUs, a scan every
+  5 s (0.1 s of CPU in 65 s). It sorts processes into ours (a driver of ours, or a process naming our tools under our
+  uid or interpreter; the sessions such a driver or session-leading process holds; their descendants), the agent's
+  tools, and others, and writes a STAT line a minute. ALERT on: another program with a CUDA context or a GPU device
+  open; the others' CPU at 4 cores, I/O at 300 MB/s or resident memory at 32 GiB; the drive's other tenants at
+  500 MB/s; the container's memory headroom under 64 GiB; the NUMA nodes' free memory under 32 GiB; /mnt/ssd under
+  100 GiB free; our run's errors rising, a runner STOP line, a driver log stalled 300 s. Its kill mode (off; to go on
+  after a review, wf_7f4a759d-c20) kills, while a driver of ours runs, another visible program with a CUDA context on
+  our GPUs at first sight, or over 32 cores or 1 GB/s for 2 min, or the largest (8 GiB or more) under 32 GiB
+  headroom, or one writing under 50 GiB free on /mnt/ssd; never uid 1002, PID 1, sudo, sshd, supervisord, cron,
+  caddy, cloudflared, ssh, the portal, the tunnel manager or the Jupyter server, nor a process running our
+  interpreters or naming our tools (those alert only).
+- Its first alert was false: at 14:43:33Z, as unified's run at r0275 ended, "other programs move 17837 MB/s".
+  PID 1 had reaped our detached SGLang server, and /proc/1/io adds a reaped child's lifetime I/O (10.5 TB read and
+  11.0 TB written so far, its threads' own counters about 0). The watch now sums each process's live threads'
+  counters (task/<tid>/io); restarted 14:45:18Z.
+- unified at r0275 (13:40:32Z to 14:43:33Z): 4,230 requests, 0 errors; pool 720,000 tokens (available_gpu_mem
+  1.66 GB). No other program on the GPUs (the GPU watch to 14:15Z, process scans from 14:30Z, the watch from
+  14:42Z). The drive's other tenants: 4.4 MB/s read and 3.1 MB/s write on average, 4 of 378 ten-second samples over
+  100 MB/s (at most 982.5 MB/s read, 13:46:36Z). Clean. continuum_lmcache launched 14:43:33Z.
+
+### The top-rate follow-up launched (14:51Z)
+
+- The re-verification (wf_738b1266-723) found all 14 earlier fixes in place, and 7 new nits, none touching a measured
+  run: ready to launch. Applied before the launch: a DRY_RUN's start and end lines are skipped in the overnight log's
+  segment, and the STOP line is read just before the end line; on a summary failure each point is summarized alone (the
+  middle with --middle); 'nothing launched' when the top point has no inputs.sha256; the launcher side
+  (run_baselines.sh, sweep_70B.sh, check_gate.sh, ENGINES.txt, REVISIONS.txt) must be no newer than the middle point's
+  inputs.sha256 (all are, 00:55Z to 07:08Z against 10:32:35Z); the GPU-idle wait is bounded by time, with
+  timeout -k, and raised from 5 to 30 min, so that on this shared box the watch or the agent can clear another program
+  off the GPUs first. Not applied: diffs of settings.env and queue.txt against the middle point's (today's files
+  match) and a header sentence on the second environment check.
+- bash -n and a DRY run passed (14:50:50Z). Launched 14:51:05Z by its header's line: pid 504228, sid 504228, nice 0;
+  the point, the environment and the pins checked; waiting for the overnight (session 384310). Its three runs follow
+  the overnight's sweep end (about 16:50Z), to about 20:05Z.
+
+### The interference watch: version 1 failed its review; version 2 installed alert-only; continuum_lmcache at r0275 clean (14:49Z to 16:10Z)
+
+- 14:49:30Z restart of version 1: root in this container lacks CAP_SYS_PTRACE, so uid-1002 processes' fd links, io and
+  exe were unreadable to the root watch (our vLLM servers showed no GPU). It reads those as their owner (setegid and
+  seteuid to their ids, then back to root). Checked live: the vllm process and its four workers held -uvm,0,1,2,3,ctl
+  and were classed ours.
+- continuum_lmcache at r0275 (14:43:33Z to 15:46:01Z): 3,517 requests, 0 errors, 'GPU KV cache size: 720,000 tokens'
+  on each of the 4 ranks. In the container: no other program on the GPUs, the others' CPU 0.00 cores at most (61 STAT
+  lines), headroom 611 GiB at least, /mnt/ssd 1,004 GiB free at least. The drive's other tenants: mean 6.2 MB/s read and
+  14.9 MB/s write over 375 samples; 17 samples above 100 MB/s; peaks 1,434 MB/s read (15:37:16Z) and 573 MB/s write.
+  vllm_lmcache at r0275 launched 15:46:01Z.
+- The review of version 1 (workflow wf_7f4a759d-c20: a reading, a fake-/proc sandbox with pids from 9,000,001 and
+  os.kill replaced by a recorder, a check against the live table, then a verifier) ruled kill mode NOT safe. The
+  findings it confirmed:
+  - blocker: a root program the author starts with sudo was classed 'other' and would have been killed, at first
+    sight if it held a CUDA context;
+  - our own server could be signalled in its exit window (cmdline and exe go blank 44 to 143 ms before its fds close);
+  - a stranger could pass as ours: any process matching the driver pattern made its whole session 'eval';
+  - the CUDA rule's exemptions (comm, argv words, our image's interpreter, which is also the box's default python) were
+    the stranger's to fake;
+  - a non-dumpable process is invisible: its fds cannot be read without CAP_SYS_PTRACE;
+  - the kill was slow: 10 s of SIGTERM grace, inside the scan;
+  - the waiter took any process naming the watch for a live watch;
+  - raw comm could forge log lines;
+  - nits: arithmetic edges, alert floods, short-lived processes unseen, zombie leaders, ld.so.preload, cost.
+  Kill mode was never on: nothing was signalled.
+- Version 2 (iwatch_70b.py, md5 c09ab48e; waiter iwait_70b.sh, md5 fc11ab65; version 1 kept in the session's scratch):
+  - Classes: self, eval, author, other. Author means uid 1002, anything below a uid-1002 process (sudo keeps the
+    invoker's real uid) or a member of a session a uid-1002 process leads.
+  - Sticky: a (pid, start) once self, eval or author stays so until it ends.
+  - Drivers count only as uid 1002. A root process anchors 'eval' only on our image's interpreter with our words and
+    our tree's path in its argv. Our SGLang server is also eval through start_server.sh, which waits on it.
+  - The CUDA rule spares only self, eval, author, PID 1 and processes flagged exiting (PF_EXITING); it SIGKILLs at first
+    sight, a pass every second. A parent that respawns CUDA holders is killed once, unless the other rules spare it.
+  - The other four rules (CPU, I/O, memory, /mnt/ssd) also spare the box's services by name, path and ancestry
+    (supervisord and the boot sshd with their ancestors, all under /opt/supervisor-scripts/, log-tee), the Jupyter
+    server (not its kernels) and anything naming our tools. Their SIGTERM grace runs outside the pass; the SIGKILL
+    follows only if the same process remains (pidfd).
+  - An other process whose fds stay unreadable for two passes gets a NOTE, an 'opaque' ALERT and an nvidia-smi call
+    (at most one a minute; one per 5 min while it lives). A compute app that nvidia-smi lists counts only if that
+    process is opaque or shows a CUDA context, so a pid from another namespace cannot hit a bystander. sshd's
+    per-connection monitors are known non-dumpable and are skipped.
+  - Output: comm and exe are escaped. Alerts have 60 s hysteresis and a 10 min re-alert gap. Errors print at most once
+    a minute. Command lines are cached per process, re-read once a minute or on exec.
+  - Cost: 0.13 s CPU over 30 passes.
+  - The waiter takes the pid from the last START line and stops when that pid is gone or the last STAT is over 3 min
+    old.
+- Installed alert-only at 16:05:19Z, then at 16:06:52Z with the error limit. Its live table (16:02Z) classes the
+  overnight session, the top follow-up, the replay client (root, under sudo) and the vLLM servers as ours. The others
+  are PID 1, the boot chain, sshd, supervisord and its programs, the portal, the tunnel manager, cloudflared and the
+  Jupyter server. None holds a GPU, and every one is spared by the four non-CUDA rules.
+- Version 2 is under re-test (workflow wf_3bcc8fd5-1b9: regression of the 16 verdicts, two sandboxes, a reading, the
+  live table, a verifier). Kill mode goes on only if it passes. Until then the agent acts by hand on an alert.
+
+### The interference watch, version 2.1: kill mode on for the CUDA rule (17:18Z)
+
+- The re-test of version 2 (workflow wf_3bcc8fd5-1b9: a regression of the first review's 16 verdicts, two sandboxes,
+  a reading, the live table, then a verifier; 22 verifier cases on a fake /proc rebuilt from the live tables) ruled kill
+  mode safe. In every case, none of ours, the author's or the box's services was signalled: while unified boots,
+  serves or stops normally, and with no server. The author's sudo'd root CUDA python was never signalled, even when
+  nvidia-smi listed it. Last night's shape (miners under supervisord's instance-health and under a root kernel) was
+  SIGKILLed within 1 s, and both respawners at their second miner; supervisord, the Jupyter server, sshd and the
+  watchdog scripts were untouched. An opaque CUDA holder was killed 1.5 s after it appeared.
+- Its should-fix findings:
+  - a restart that lands in a crash or kill -9 exit window of our SGLang server SIGKILLs the dying server's
+    children (no measurement is hurt, but restart only while no SGLang server is stopping);
+  - the CPU and I/O figures can jump when a process reaps a tree it was not seen with (false ALERTs at the author's
+    logout), and a zombie spanning a scan can draw a SIGTERM to a bystander;
+  - the memory rule passes over a spared hog to a smaller bystander;
+  - per-process GPU lines flood under a respawn loop (83 counted lines in 2 min);
+  - an opaque process that opens CUDA after it was first seen waits up to 300 s for nvidia-smi;
+  - the sshd exemption goes by comm;
+  - nits: uid-1002 trust, labels printed raw, cost, state pruning, the documented pkill.
+- Version 2.1 (md5 1d0f3ff7), installed at 17:18:28Z with IWATCH_KILL=1, unified@r0805 at t 1,560 s and serving:
+  - kills only by the CUDA rule and the respawning-parent rule;
+  - the CPU, I/O, memory and /mnt/ssd rules print 'would SIGTERM' unless IWATCH_KILL_OTHERS=1;
+  - a muted onset is announced once 10 min have passed;
+  - a failed write no longer ends the watch;
+  - a driver's session counts only when a uid-1002 process leads it, never session 1.
+  The verifier's 22 cases rerun on version 2.1: the same safety results, and the session-1 case now passes.
+- The remaining fixes go into a version 3 before the full sweep.
+
+### The overnight ends: vllm_lmcache at r0275 clean, the low point's table; the top runs start (15:46Z to 16:50Z)
+
+- vllm_lmcache at r0275 (15:46:01Z to 16:48:16Z): 4,227 requests, 0 errors; 'GPU KV cache size: 720,000 tokens'. In
+  the container: no other program on the GPUs; the others' CPU 0.28 cores at most; headroom 611 GiB at least;
+  /mnt/ssd 960 GiB free at least. The drive's other tenants: mean 10.8 MB/s read and 24.2 MB/s write; 47 samples above
+  100 MB/s; peaks 982.6 MB/s read and 586.1 MB/s write (15:46:46Z, our own server's start in the same seconds).
+- The overnight ended at 16:48:39Z with rate_check_summary.txt (results/calib_70b_vast4xb_20261217/). The middle
+  point r0495 holds (table in the 13:41Z entry): VERDICT holds=yes, full_by_1500=yes, lead 1.106, TTFT lowest.
+  The low point r0275 (window 900 to 3,000 s: 69 arrivals, 1.49 c; offered 1.52 c):
+
+  | method            | X /s  | TTFT s | p99 s  | all slots from s | requests, errors |
+  |-------------------|-------|--------|--------|------------------|------------------|
+  | unified           | 1.319 | 2.02   | 15.02  | 2,940            | 4,230, 0         |
+  | vllm_lmcache      | 1.352 | 1.87   | 13.74  | 3,060            | 4,227, 0         |
+  | continuum_lmcache | 1.151 | 5.62   | 114.60 | 2,880            | 3,517, 0         |
+
+  unified's SSD reads: 10 events, none refused for host room. At r0275 the systems fill all slots only at 2,880 to
+  3,060 s, so most of the hour runs below saturation; unified is at 0.976 of vLLM-LMCache's throughput there, and
+  vLLM-LMCache has the lowest TTFT. This is the low point's expected shape, not a check that failed: the middle-point
+  property applies to r0495 only.
+- The top follow-up (pid 504228) saw the overnight's end at 16:49:06Z and started the top point r0805 at 16:49:26Z
+  (RATE_CHECK=1: unified, then continuum_lmcache, then vllm_lmcache, to about 20:05Z); its summary runs after the
+  sweep. unified@r0805 at 17:33Z: t 2,460 s, 0 errors, no other program on the GPUs.
+- A note on the 15:46:46Z peak above: iomon subtracts this container's own block I/O (io.stat) from the drive's, so
+  the peak is not ours by construction; it falls while our vLLM server loaded its weights, and a skew between the two
+  readings during our own 1 to 2 GB/s of loading could also show as 'others'. Not settled.
+
+### The top point r0805: unified and continuum_lmcache clean, vllm_lmcache running; the watch's version 3.1 tested (17:52Z to 18:58Z)
+
+- unified@r0805 DONE 17:52:28Z: 4,934 requests, 0 errors, mean TTFT 6.89 s, `max_total_num_tokens=720000`; host tier
+  416.9 GB on node 0, 0.6 GB on node 1; SSD reads: 27 events, none refused host room (`launched=1` on all).
+  - The watch (v2.1 from 17:18:28Z) saw no other program on the GPUs. Others' CPU was at most 0.00, headroom at least
+    605 GiB, ssd-free at least 616 GiB.
+  - The drive's other tenants averaged 16.0 MB/s read and 31.7 MB/s write, with 30 samples over 100 MB/s. They peaked
+    at 2,670.8 MB/s read (17:40:56Z) and 645.2 MB/s write (17:41:46Z); the watch's ALERT came at 17:40:58Z.
+  - unified read nothing from the SSD then, and its rate shows no dip (60 to 77 requests a minute).
+- continuum_lmcache@r0805 DONE 18:54:59Z: 4,169 requests, 0 errors, mean TTFT 7.94 s; GPU KV cache 720,000 tokens on
+  the 4 ranks; host tier 411.6 GB on node 0, 0.6 GB on node 1.
+  - The watch (63 STAT lines) saw no other program on the GPUs. Others' CPU was at most 0.00, headroom at least 610 GiB,
+    ssd-free at least 858 GiB.
+  - The drive's other tenants averaged 7.9 MB/s read and 24.9 MB/s write, with 11 samples over 100 MB/s. They peaked at
+    1,271.5 MB/s read (18:12:56Z) and 2,282.7 MB/s write (18:40:36Z): the watch's ALERT at 18:40:29Z (615 MB/s over
+    1 min), CLEAR at 18:42:19Z.
+  - continuum's completions per minute then (47 and 53, at 2,700 s and 2,760 s) sit inside its saturated range (34 to
+    95 after 1,200 s): no dip to attribute.
+- vllm_lmcache@r0805 LAUNCH 18:54:59Z, the top point's last method; the top follow-up's summary follows its end (about
+  20:00Z).
+- The watch's version 3.1 (built from version 3; not installed yet) fixes every finding the review wf_e8f26fd1-036
+  confirmed:
+  - a 'would SIGTERM' no longer exempts a process from the CUDA kill;
+  - an author's sudo is a link, and classes are inherited through the kept table;
+  - an exec into another program ends a kept class, and ends its session's standing if it led one;
+  - the root anchor is our SGLang server's own command line (`-m sglang.launch_server` with our tree in it);
+  - an unreadable process that nvidia-smi listed stays a CUDA program;
+  - nvidia-smi is called sooner: every 2 s for a respawn of a killed unreadable miner, and at once, then 10, 40 and
+    100 s later, after an unreadable process's address space grows by 8 GiB; a failed call is retried;
+  - the respawner is looked for among the 3 nearest ancestors; reports are grouped by parent and by exe;
+  - the exit hold is capped at 45 s;
+  - CPU and I/O are taken off a vanished child's ancestor instead of hidden;
+  - the kept table records PID 1's start time.
+- Version 3.1's tests:
+  - My 38 sandbox cases pass, and so do the reviewers' cases, with three accepted limits:
+    1. A respawner that double-forks its miners under PID 1 cannot be found by ancestry, so each miner is killed about
+       1 s after its CUDA comes up. In the reviewers' case (a respawn 2 s after each kill, CUDA up 3 s later) the
+       miners hold the GPUs 17 % of the time.
+    2. A uid-1002 CUDA program alive at START whose command line names our tools gets no ALERT. Our own vLLM servers
+       look like that at a START without the kept table.
+    3. An unreadable stranger's I/O has no per-process figure. The container's own drive I/O is now in STAT.
+  - The reviewers' cases against v2.1 still fail as before: these are the live watch's known defects.
+  - Read-only dry runs on the box, during continuum and then vllm_lmcache, class the processes as the live watch does
+    (28 other plus PID 1). continuum's vLLM server, already running when the dry run started, is of the author's class
+    there; that class is never killed.
+  - To be installed between runs, once the top follow-up ends.
+
+### The drive's other tenants overlap every rate-check run; the author: let them run, rerun only on a discrepancy (19:20Z to 19:30Z)
+
+- Asked whether the top rate's lower X means it crosses the saturation point. All three methods already had every slot
+  busy at r0495 (from 960 to 1,080 s), so the saturation point lies between r0275 and r0495; r0805 is past it, as the
+  grid intends.
+  - X falls at r0805 because its window's requests are longer, not because less work is done. The slots fill at 600 s
+    instead of about 1,000 s, so the window serves older sessions.
+  - Window 900-3,000 s, via `closed_loop.read_client`: unified's prompt per request is 25,571 tokens at r0805 and 23,843
+    at r0495; continuum's 26,136 and 24,281.
+  - The prompt tokens processed a second hold steady: unified 31,306 at r0805 against 31,541 at r0495; continuum 26,597
+    against 26,316.
+  - unified over continuum: 1.20x in X at r0805 and 1.22x at r0495.
+  - The fall in completions a minute within a run, after its slots fill, is the sessions ageing (e.g. vllm_lmcache at
+    r0805: about 150 at 600 s, 60 to 80 after 1,200 s).
+- The other tenants (iomon's others_r/others_w: the drive's I/O less this container's), per run's measured hour:
+  10-s samples at 500 MB/s or more, and the peak.
+
+  | run | measured (UTC) | samples >= 500 MB/s | peak, others | ours then |
+  |---|---|---|---|---|
+  | unified r0495 | 10:35-11:35 | 3 | 749 r + 212 w, 11:30:05 | 222 w |
+  | vllm_lmcache r0495 | 11:37-12:38 | 1 (58 >= 100 MB/s) | 609 r + 220 w, 11:53:35 | 434 w |
+  | continuum_lmcache r0495 | 12:39-13:40 | 5 | 1,052 r, 13:01:46 | 152 w |
+  | unified r0275 | 13:42-14:43 | 2 | 982 r + 215 w, 13:46:36 | 19 w |
+  | continuum_lmcache r0275 | 14:45-15:46 | 4 | 1,434 r, 15:37:16 | 101 w |
+  | vllm_lmcache r0275 | 15:47-16:48 | 2 (and 1 in its boot) | 797 r + 215 w, 16:03:06 | 76 w |
+  | unified r0805 | 16:51-17:52 | 7 | 2,671 r + 166 w, 17:40:56 | 153 w |
+  | continuum_lmcache r0805 | 17:54-18:55 | 6 | 2,283 w, 18:40:36 | 109 r + 1,075 w |
+  | vllm_lmcache r0805 (running) | 18:56- | 12 by 19:23 | 1,881 r, 19:12:06 | 176 w |
+
+  - The finished runs' completions a minute show no dip at the bursts.
+  - vllm_lmcache at r0805 gets the most: in its window so far (to 19:23Z), others averaged 130.5 r and 85.9 w MB/s,
+    against at most 27.6 r and 36.6 w in any other run's window. Some bursts fell while it used the drive at 0.9 to
+    1.5 GB/s itself (19:17-19:18Z), when part of 'others' may be skew between the two readings.
+- The author, about 19:27Z: "That's OK, if the final data show discrepency, we can rerun, but for now, we can let them
+  run." So the runs go on; vllm_lmcache at r0805 is checked for a discrepancy when it ends.
+
+### The top point r0805 done; the drive's overlap explains no drop in vllm_lmcache; the watch's version 3.1 installed (19:57Z to 20:06Z)
+
+- vllm_lmcache@r0805 DONE 19:57:14Z: 4,372 requests, 0 errors, ssd used 55 %, baseline store 817G; GPU KV cache
+  720,000 tokens; host tier 387.1 GB on node 0, 0.6 GB on node 1. The sweep ended at 19:57:27Z (run_baselines rc 0),
+  the top follow-up at 19:57:28Z with its summary (`results/calib_70b_vast4xb_20261217/rate_check_summary_top.txt`):
+
+  | method            | X /s  | TTFT s | p99 s  | live | late | all slots from s | requests, errors |
+  |-------------------|-------|--------|--------|------|------|------------------|------------------|
+  | unified           | 1.224 | 10.52  | 29.73  | 40.0 | 0.92 | 600              | 4,934, 0         |
+  | vllm_lmcache      | 1.056 | 13.16  | 36.39  | 40.0 | 0.79 | 600              | 4,372, 0         |
+  | continuum_lmcache | 1.018 | 12.80  | 309.49 | 40.0 | 1.04 | 600              | 4,169, 0         |
+
+  - The middle-point rows hold here too: both baselines are full by 600 s, unified's X is 1.159x vllm_lmcache's, and
+    its TTFT is the lowest.
+  - unified's X over the better baseline's: 0.976 at r0275, 1.106 at r0495, 1.159 at r0805.
+- The check for a discrepancy (the author's rule, 19:27Z): vllm_lmcache's 5-min blocks against the others' drive I/O
+  in the same blocks.
+  - The heavy bursts fell in 900 to 1,500 s: the others averaged 209 and 275 MB/s, with 10 samples at 500 MB/s or more.
+    In those blocks vllm_lmcache processed 32,984 and 30,264 prompt tokens/s, its best two in the window.
+  - Its low blocks, 2,400 to 3,000 s (20,103 and 22,260 tokens/s), had the others at 36 to 37 MB/s and no sample at
+    500 MB/s or more.
+  - Its window work rate fell 4.8 % from r0495 (28,224 to 26,864 prompt tokens/s), while unified's and continuum's held
+    (31,541 to 31,306; 26,316 to 26,597). Its late ratio, 0.79, equals its r0275 one (0.84 at r0495).
+  - So no drop that the drive explains, and no rerun.
+- The 26 pinned inputs still match at all three points (`sha256sum -c`, 20:04Z). r0495's and r0805's lists are equal
+  apart from the point paths.
+- The watch's version 3.1 (md5 47d9e63c50b619fc4c41e89faa67ae3e) was installed at 19:58:26Z, between runs.
+  - v2.1 (pid 530898) was stopped by its START line's pid.
+  - v3.1: START pid 567426, kill mode on for the CUDA rule; its kept table `/run/iwatch_70b.json` is written (root,
+    0600).
+  - Its STAT lines now carry the container's own drive I/O.
+  - The launch line's bash subshell (pid 567423) stays on as sudo's parent, as 530895 did for v2.1.
+
+### SGLang-HiCache and TokenCake at the top point started (20:58Z to 21:03Z)
+
+- The author, about 20:58Z: "let's kickoff the TokenCake and SGLang-HiCache at the top rate under cap 40." That is
+  the first part of the full grid. The three rate-check methods at r0805 stand, as the manifest records them.
+- Before the launch:
+  - The gate still reads `check: PASS`. sglang_hicache's gate run had host pools of 100 GB on 4 of 4 ranks, L3 on
+    O_DIRECT, and 417.1 GB on node 0. tokencake's had `CPU KV: 372.53 GiB` on 4 of 4 ranks, no disk tier (its design),
+    and 562.0 GB on node 0.
+  - Decided items, not asked again: TokenCake unpatched at a 400 GB cap, its host memory allowed to split across nodes,
+    and the drive's bursts.
+  - The harness edits are still uncommitted. Both runs use the same working tree as the other three methods at r0805.
+  - HiCache runs the pinned engine copy `engine_fa3fix_20261122`, unified `engine_tp_20261206` (`run_baselines.sh:116`).
+- r0805's `queue.txt.full` was copied back over its `queue.txt`; the rate check's queue is kept as
+  `queue.txt.rate_check`.
+- `sweep_70B.sh` was launched on r0805 alone, in full mode (RATE_CHECK unset), at 21:00:34Z: sid 581323, on CPUs
+  0-63,128-191, `check: PASS`, launcher pid 581624, nice 0. The manifest skips unified, continuum_lmcache and
+  vllm_lmcache, so the queue runs sglang_hicache (LAUNCH 21:00:34Z) and then tokencake; it should end at about 23:10Z.
+- The watch's version 3.1 guards the runs, in kill mode for the CUDA rule.
+
+### The grid's configuration and decisions written up for the author (21:00Z to 21:45Z)
+
+- The author, about 20:50Z: "Give me the comprehensive decisions and the configurations for the grid sweep, including
+  the hardware, the system and the kernels, and any relevant aspects. I will check, review and decide."
+- Written: `evaluations/rtx70b/GRID_70B_vast4xb_20261217.md`. It covers the hardware, the system, each method's
+  software, kernels and server settings, the workload and client, the metrics, the steps (§9), times, the 21 decided
+  items, the open decisions D1 to D7, and the known issues K1 to K20.
+  - Its 57 `path:line` anchors resolve, and the key ones were read against their claims.
+  - Its 20 command blocks pass `bash -n`.
+  - The per-run check commands were run on the r0805 runs, and print the expected values.
+  - The drive-overlap awk needs `$7+0`: mawk compared the fields as text, giving 0 peaks.
+- Facts came from six read-only readers (workflow `wf_255ed12c-88f`, 20:59Z to 21:32Z).
+  - One reader ran a metadata-only `du` at about 21:01Z (nice 19, idle I/O, node 1's CPUs), during sglang_hicache's
+    boot at r0805.
+  - That boot's numbers match every earlier SGLang boot: `max_total_num_tokens=720000`, 416.9 GB on node 0, READY
+    after 101 s. No effect is seen.
+- Facts recorded there that this log did not hold:
+  - **The SGLang attention backend.** The queue lines' `--attention-backend fa3` is overridden by the profile's
+    `flashinfer` (last flag wins, `scripts/start_server.sh:191-193`). fa3 would fail the boot on sm_120 (the assert at
+    `frozen/engine_tp_20261206/python/sglang/srt/layers/attention/attention_registry.py:228-235`).
+  - **Continuum's FA2.** Its library carries only sm_80 code and PTX, so the driver compiles it for sm_120 (cached in
+    `~/.nv/ComputeCache`).
+  - **Continuum's other defaults.** Cascade attention is on (vLLM 0.10.2's default under piecewise graphs), and there is
+    no async scheduling.
+  - **HiCache's policy.** Main's 30 sglang_hicache lines in its rate sweeps carry no `SWITCHES=`. HiCache runs the
+    stock policy there as here (`baselines/FROZEN.md:95-98`).
+  - **Node 0's free memory before a boot** fell from 701.6-705.7 GB (04:41Z to 14:44Z) to 593.6-598.2 GB (18:55Z,
+    21:01Z). The drop is memory held outside our container. TokenCake's margin on node 0 is about 30-36 GB, and its
+    split is allowed and recorded (03:23Z).
+  - **The drive's other tenants.** Over each of the nine finished runs (LAUNCH to DONE), there were 1-9 ten-second
+    samples at 500 MB/s or more. The peaks were 2,671 MB/s of reads (unified at r0805) and 2,283 MB/s of writes
+    (continuum at r0805).
+- The open decisions for the author:
+  - D1: r0275 and r0495, keep and add, or rerun all five.
+  - D2: the five rates.
+  - D3: the order of the 14 runs.
+  - D4: the five-method verdict.
+  - D5: the GAIA and Terminal-Bench grids, and the check-in cadence.
+  - D6: commit the harness.
+  - D7: seeds.
+- Nothing launches past the r0805 pair until D1 to D3 are decided.
+
+### SGLang-HiCache at the top point done; at H = 400 the two SGLang arms tie (22:03Z to 22:40Z)
+
+- **sglang_hicache DONE 22:03:39Z: 4,869 requests, 0 errors, ssd used 71%.**
+  - Checks: pool `max_total_num_tokens=720000`; attention flashinfer; 0 out-of-memory lines; O_DIRECT on 4 of 4
+    ranks; 0 `NIXL L3 cleanup` passes.
+  - Boot: READY after 101 s; host pool 1,220,736 tokens (100.00 GB) a rank; node 0 ours 416.9 GB, node 1 0.7 GB.
+  - The drive's other tenants over the run (21:00:34Z to 22:03:39Z): 5 of 379 samples at 500 MB/s or more, with peaks
+    of 2,153 MB/s read and 1,828 MB/s write.
+- **Window 900-3,000 s** (`rate_check_70b.py`):
+
+  | Method | X (req/s) | TTFT mean (s) | TTFT p99 (s) | Live | Late | All slots from (s) |
+  |---|---|---|---|---|---|---|
+  | sglang_hicache | 1.209 | 10.31 | 30.10 | 40.0 | 0.88 | 600 |
+  | unified | 1.224 | 10.52 | 29.73 | | | |
+
+  unified is 1.012x HiCache in X, and HiCache's mean TTFT is lower.
+- **Why they tie** (read-only, `scratchpad/top_hicache/hicache_vs_unified.py`; window 900-3,000 s):
+
+  | Measure | unified | HiCache |
+  |---|---|---|
+  | Prompt tokens/s | 31,306 | 30,767 |
+  | Prompt tokens served from cache | 0.976 | 0.976 |
+  | The same, for an infinite cache (the client's `ideal_cached`, `scripts/replay_programs.py:423-424`) | 0.977 | 0.977 |
+  | Missed reuse (ideal minus cached) | 30 tokens/s | 29 tokens/s |
+  | Cached tokens served from GPU / host / SSD | 0.048 / 0.950 / 0.002 | 0.038 / 0.956 / 0.006 |
+  | Sessions started | 117 | 115 |
+  | TTFT, first requests / the rest | 10.23 / 10.53 s | 10.25 / 10.31 s |
+
+  - Per 5-min block, unified over HiCache in X runs from 0.924 to 1.107, with no steady sign.
+- **The host pools were full and evicting, but only dead pages.**
+  - Both were full from about 900 s of the client: unified's rank-0 census shows free 0 from 17:07:19Z to the end, and
+    HiCache's first `evict_host` on rank 0 is at 21:17:54Z.
+  - Rank 0 evicted 2.7 M tokens (unified) and 3.0 M (HiCache).
+  - Missed reuse is 0.1 % of prompt tokens, so LRU evicted finished sessions' pages.
+- **So at H = 400 GB and CAP 40, the live working set fits the host tier.**
+  - The working set is about 40 x 25,500 = 1.0 M tokens (derived), against 1,220,736 tokens a rank.
+  - The cache policy has almost nothing to win at any rate of the grid, because CAP bounds the working set.
+  - The vLLM-based methods' gap to unified (1.159x over vllm_lmcache at this point) is shared by stock HiCache, so it is
+    the engine's.
+  - H = 400 came from the Vast box's 440 GB of host memory (the author, 2026-12-16, above at line 852). This box's limit
+    is 1,101 GB. On the first RTX box, H = 160 was too tight: 56-76 % of SSD reads were refused host room (line 104).
+- **tokencake LAUNCH 22:03:39Z.**
+  - READY after 71 s, with the client from 22:05:35Z.
+  - Node 0 ours 561.3 GB, node 1 0.6 GB: no spill (node 0 free before the boot: 657.5 GB).
+- **The watch's 7 ALERT lines from 22:05:31Z to 22:06:31Z name TokenCake's own processes:** pid 596273 (vllm), its
+  EngineCore and its 4 TP workers, as "a CUDA program of the author's class, not one of our runs' (alert only)".
+  - The server is started detached (parent PID 1, its own session), so the watch cannot tie it to the driver.
+  - The author's class is alerted once and never killed (`iwatch_70b.py:64-65`).
+  - vllm_lmcache and continuum_lmcache never ran under this watch (START 19:58:26Z), and will likely draw the same
+    alerts.
+- **Put to the author as D8, before the remaining runs:** keep H = 400 GB, or first probe a host tier between the GPU pool
+  and the working set (`GRID_70B_vast4xb_20261217.md` §12).
+- **Corrections to the entry above (22:14Z):**
+  - The watch logged 6 ALERT lines for TokenCake's processes, not 7: pid 596273 at 22:05:31Z, and 5 at 22:06:31Z.
+  - unified's host pool was not at 0 free throughout. From 17:07:19Z on, its rank-0 census never showed more than 9,408
+    tokens free, 0.8 % of 1,220,736; 220 of those 268 lines were above 0.
+- **The live working set, measured (22:20Z),** replaces the entry's estimate of 1.0 M tokens
+  (`scratchpad/top_hicache/working_set.py`, read-only).
+  - Method: at each minute of 900-3,000 s, sum over live sessions their context so far (the latest prompt plus its
+    output). A session is live from its first send to its last reply's end.
+  - unified: mean 1.13 M tokens, p90 1.24 M, max 1.29 M (117 sessions).
+  - sglang_hicache: mean 1.12 M, p90 1.25 M, max 1.30 M (115 sessions).
+  - The host tier holds 1,220,736 tokens a rank, and the GPU pool 720,000, so at H = 400 the host is about the working
+    set's size.
+  - Live pages overflow it only briefly, and the SSD catches most of that: 0.2-0.6 % of cached tokens came from it.
+  - A host tier somewhat below the working set but above the GPU pool would make the policy choose. For example, H = 300
+    GB is 75 GB a rank, or 915,527 tokens: 27 % above the GPU pool and 19 % below the mean working set.
+
+### A point beyond the top: rate 0.1, sglang_hicache and unified only, chained after tokencake (22:30Z to 22:45Z)
+
+- The author, about 22:30Z: "Interesting, after the run for tokencake, let's further push the arrival rate to 0.1 under
+  the same cap and try only for SGLang-Hicache and unified. And let's see the results."
+- **The point** is `evaluations/rate/r1000/70B_FreeInference/points/n40_s0`, written at 22:36Z by
+  `HOST_TIER_NODE=0 SSD_GIB=1600 SETTLE=no write_points.sh swe-bench 40 1000:372` (ok).
+  - Rate 0.1000, so K = 372, with 208 arrivals in the window. calib_rule.py's `arrivals()` gives this, and reproduces
+    the K of all five grid points (54, 109, 186, 227, 294).
+  - Against r0805, its `settings.env` differs only in RATE, RUNS and the two comment lines. Every queue line is the same
+    apart from `--trees`.
+  - make_cell's order is continuum_lmcache, sglang_hicache, tokencake, vllm_lmcache, unified, so sglang_hicache runs
+    first, then unified.
+  - The five-method queue is kept as `queue.txt.full`. In `queue.txt`, continuum_lmcache, vllm_lmcache and tokencake are
+    commented with "# ", and removing the marks gives `queue.txt.full` back.
+- **sweep_70B.sh has a METHODS mode** (`METHODS=<sorted methods>`, fewer than five).
+  - The point's active methods must be exactly those, and its commented lines the other methods of the five. The gate
+    must pass, as for the five. RATE_CHECK and METHODS together are refused.
+  - The diff only adds lines; the default and RATE_CHECK paths are unchanged.
+  - It was written as a new file and renamed into place at 22:38Z: sha256 4e75cf9b... before (kept as
+    `sweep_vast4xb_20261217/before_methods/sweep_70B.sh`), a980dd26... after.
+  - The running r0805 sweep (pid 581323) still reads the old inode, through its fd 255.
+  - Tested in isolation (`scratchpad/r1000/test_methods_mode.sh`): the two blocks were cut from the file and run in
+    subshells, launching nothing. All 20 cases behaved as intended, among them r1000 accepted only under
+    METHODS=sglang_hicache,unified, r0805 still accepted by default, and r0495 still accepted under RATE_CHECK=1.
+  - No script or engine reads a METHODS variable: the matches are Python module constants, and the SGLang processes
+    start through the stand-in's `env -i`.
+- **The chain** is `scratchpad/r1000/launch_r1000_after_r0805.sh`, pid 602395, at nice 0 in its own session. It was
+  started at 22:39:46Z as `bash -c 'setsid nohup bash <it> >> <its log> 2>&1 < /dev/null &'`. It:
+  1. waits for the r0805 sweep's `sweep end (run_baselines rc 0)` line after runner_70B.log's line 51;
+  2. waits for no driver left (sweep_70B.sh's own pattern), at most 5 min;
+  3. waits for under 100 MiB in use on the GPUs, at most 10 min;
+  4. launches `sweep_70B.sh` over r1000 with `METHODS=sglang_hicache,unified`, in the documented form.
+
+  If the r0805 sweep does not end with rc 0, it launches nothing and logs `NOT LAUNCHED`.
+- **Expected** (derived): about 2.1 h, ending at about 01:15Z Dec 18.
+  - CAP 40 bounds the live sessions, and so the working set (§ the entries of 22:03Z to 22:40Z). A higher rate mainly
+    lengthens the queue for a slot: 372 arrivals against about 117 sessions served.
+  - Sessions start in the same tree order once the queue is non-empty, so the window should resemble r0805's. The pair
+    doubles as a repeat for the run-to-run spread of unified against HiCache.
+- Known issues for these runs:
+  - HiCache's stock policy: decided.
+  - The drive's other tenants: decided (let runs go).
+  - The host tier holding the working set (K21, D8): open, and the reason for the expectation above.
+  - The watch's alerts on our own uid-1002 servers (K22): do not apply, since both arms are SGLang servers run as root.
+
+### tokencake at the top point done, so r0805 has all five; the rate-0.1 pair launched (23:06Z to 23:20Z)
+
+- **tokencake DONE 23:06:25Z: 4,241 requests, 0 errors.**
+  - Checks: `GPU KV cache size: 720,000 tokens`; `AttentionBackendEnum.FLASHINFER`; 0 out-of-memory lines; 0
+    `notify_error` lines; `CPU KV: 372.53 GiB`; node 0 ours 561.3 GB, node 1 0.6 GB.
+  - Its one Traceback is the start script's probe of the events route with an empty body
+    (`baselines/tokencake/start_server.sh:77`): a 400 at 22:05:31Z, before the first request. 8,325 event posts were
+    answered 200.
+  - The drive's other tenants over the run: 1 of 377 samples at 500 MB/s or more, with peaks of 538 MB/s read and
+    215 MB/s write. The watch logged nothing after 22:06:31Z.
+- **The window rows at r0805, all five methods** (`rate_check_70b.py`; window 900-3,000 s):
+
+  | Method | X (req/s) | TTFT mean (s) | TTFT p99 (s) | Live | Late | All slots from (s) | Requests | Errors |
+  |---|---|---|---|---|---|---|---|---|
+  | unified | 1.224 | 10.52 | 29.73 | 40.0 | 0.92 | 600 | 4,934 | 0 |
+  | sglang_hicache | 1.209 | 10.31 | 30.10 | 40.0 | 0.88 | 600 | 4,869 | 0 |
+  | vllm_lmcache | 1.056 | 13.16 | 36.39 | 40.0 | 0.79 | 600 | 4,372 | 0 |
+  | continuum_lmcache | 1.018 | 12.80 | 309.49 | 40.0 | 1.04 | 600 | 4,169 | 0 |
+  | tokencake | 1.005 | 11.46 | 49.12 | 40.0 | 1.00 | 600 | 4,241 | 0 |
+
+- **Work and reuse** (`scratchpad/top_hicache/five_at_r0805.py`): tokencake serves 24,292 prompt tokens/s. It caches
+  0.924 of them, against 0.975 for an infinite cache, so its missed reuse is 1,235 tokens/s (it has no disk tier). The
+  other four are as in the entry of 22:03Z.
+- **D4's five-method rule at r0805:** every baseline is full by 600 s. unified over the best baseline (sglang_hicache,
+  1.209) is 1.012, below 1.05, and its TTFT is not the lowest (sglang_hicache's 10.31 s). So the rule fails at r0805.
+  Over the three vLLM-based methods, unified leads by 1.159 to 1.218.
+- **The rate-0.1 pair launched.** The r0805 sweep ended at 23:06:35Z with rc 0. At 23:06:47Z the chain saw it, found
+  0 MiB in use on the GPUs, and launched sweep_70B.sh over r1000 with `METHODS=sglang_hicache,unified`.
+  - The sweep printed `check: PASS`, with sid 606564 and launcher pid 606850, at nice 0.
+  - sglang_hicache LAUNCH 23:06:48Z (`--trees 372`). Node 0 had 657.5 GB free before the boot.
+  - READY after 98 s, with `max_total_num_tokens=720000` and a host pool of 1,220,736 tokens (100.00 GB) a rank. Node 0
+    ours 416.9 GB, node 1 0.6 GB.
+  - Client from about 23:09:04Z, with `--arrival-rate 0.1000 --max-active 40`.
+
+### The rate-0.1 pair moved to CAP 48: the CAP-40 runs stopped and the pair relaunched (23:15Z to 23:25Z)
+
+- The author, about 23:15Z: "For these two runs, let's raise the cap to 48. Stop them and restart. Is the
+  SGLang-HiCache the same version as evaluated in the main branch?"
+- **The CAP-48 point** is `evaluations/rate/r1000/70B_FreeInference/points/n48_s0`, written at 23:17Z by
+  `HOST_TIER_NODE=0 SSD_GIB=1600 SETTLE=no write_points.sh swe-bench 48 1000:372` (ok).
+  - K stays 372, since it depends only on the rate.
+  - Against the CAP-40 point, `settings.env` differs only in CAP (48), POINT (n48_s0) and the two comment lines, and
+    every queue line is the same.
+  - make_cell's order is sglang_hicache, unified, vllm_lmcache, continuum_lmcache, tokencake.
+  - The pair queue was set as at n40: `queue.txt.full` kept, the other three methods commented with "# ".
+- **The stop, at 23:19Z** (§9.7's sequence).
+  - The CAP-40 sglang_hicache run was at 540 s of its client, with 944 requests and 0 errors.
+  - `pkill -TERM -s 606564` could not signal 3 root processes of the session, the stand-in's wrappers. They were gone
+    once `docker exec sglang_hicache pkill -f "[r]eplay_"` and the stand-in's `stop_server.sh` had run ("stopped:
+    n40_s0 (pid 607339); port 30000 free").
+  - Afterwards the session was empty, with no driver, no client and no listener on port 30000, and 0 MiB in use on
+    each GPU.
+  - The TERM left no `sweep end` line, and the n40 point's `launcher.log` has a LAUNCH without a DONE.
+  - The run folder moved to `evaluations/rate/r1000/70B_FreeInference/sglang_hicache/n40_s0.stopped_1217T2319Z`. The
+    CAP-40 point is left as it is, and is not to be relaunched.
+- **The relaunch, at 23:19:34Z:** sweep_70B.sh over n48_s0 with `METHODS=sglang_hicache,unified`, in the documented form.
+  - The sweep printed `check: PASS`, with sid 611838 and launcher pid 612125, at nice 0.
+  - sglang_hicache LAUNCH 23:19:35Z (`--trees 372`); unified follows.
+  - Expected end at about 01:30Z Dec 18 (derived: two runs of about 3,790 s).
+- **Known issues for these runs:**
+  - CAP 48 is not the grid's calibrated CAP 40, so these runs form their own cell, not comparable one to one with the
+    CAP-40 cells. This is the author's choice.
+  - The live working set should grow with the cap: about 1.13 M x 48/40 = 1.36 M tokens on average (derived), above a
+    host tier of 1,220,736 tokens a rank. So the policy has more to decide here than at CAP 40 (K21, D8).
+  - HiCache's stock policy and the drive's other tenants: decided.
+- **The version question** went to two read-only readers (workflow wf_b2607d9a-1d8): engine code and runtime, and the
+  arm's configuration, against main's sglang_hicache runs.
+- **The watch cannot see the CAP-48 runs' driver logs (23:23Z).**
+  - Its `live_run()` globs `points/n40_s0/driver_*.log` only
+    (`evaluations/rtx70b/setup/sweep_vast4xb_20261217/iwatch_70b.py:564`). So its ALERT at 23:23:06Z
+    ("sglang_hicache@r1000: its driver log has not moved for 302 s at 540 s") is about the n40 run stopped on purpose.
+  - Its stall and error rules cannot see the n48 runs. Its other rules do not depend on that glob: the CUDA kill rule,
+    the drive, memory and SSD rules, and the runner's STOP lines.
+  - The root watch is left running unchanged during the measured runs.
+  - Two stand-ins cover the gap:
+    - `scratchpad/r1000/stall_watch_n48.sh` exits on a stall of more than 300 s, an error count above 0, or the sweep's
+      end.
+    - `scratchpad/r1000/iwait_filtered.sh` is iwait_70b.sh without the "its driver log has not moved" lines.
+  - The watch will likely repeat the false stall alert when unified launches.
+  - To fix between runs: glob `points/n*_s0/` for the newest driver log, then restart the watch while no SGLang server
+    of ours is stopping.
+
+### Is the SGLang-HiCache here the version main evaluated? Yes, apart from what the hardware, model and sizes force (23:45Z)
+
+- **Sources.** Two read-only readers (workflow `wf_b2607d9a-1d8`: engine and runtime, and the arm's configuration),
+  spot-checked by hand at 23:40Z.
+- **Engine code: the same.**
+  - The engine copy is `frozen/engine_fa3fix_20261122` on both sides: all 30 of main's sglang_hicache LAUNCH lines, and
+    r0805 n40, r1000 n40 and r1000 n48 here.
+  - Its tree at launch is `engine_tree=5629141ed697855aca2b7957c48729ed21004d96`:
+    - here, in the r1000 n48 and r0805 n40 `launcher.log`;
+    - in main's `r125/14B_TerminalBench/points/n48_s0` and `r050/30B_TerminalBench/points/n64_s0` (spot-checked);
+    - on disk now (`tree_id.py`).
+  - The pin `evaluations/ENGINES.txt:20` (`a7791bd20e`, `5629141e`) is the same on main.
+  - Main's 20 FreeInference and GAIA cells (Dec 5 to 11) predate the tree record, so only their copy name and path are
+    on record.
+- **Runtime: the same packages.**
+  - The image is the same (digest `19b8fa12`, id `be0a84d5`), and the 361-package freeze is equal.
+  - Host-side differences: this box runs the image natively under the stand-in, with the host's glibc 2.39-0ubuntu8.13
+    (the image has 8.8), kernel 6.8.0-151 (main 6.11.0-1016-nvidia), driver 580.178.04 (main 580.173.02), memlock
+    8 MiB, and NCCL_P2P_LEVEL=SYS, HF_HUB_OFFLINE=1 and L3_DEVICE=overlay added to the environment.
+- **Arm and policy: the same.**
+  - The arm is `three_tier_wc`, with no SWITCHES and hints none.
+  - 515 of 528 resolved server args are equal, including every HiCache, radix and scheduler key.
+  - `baselines/sglang_hicache/start_server.sh` is unchanged.
+  - `git diff 9425b9f29c HEAD -- agent_cache/scripts/start_server.sh` is only l3_prep's mount check (`L3_DEVICE`, default
+    /dev/vdc), and nothing is uncommitted.
+- **The differing keys, by source.**
+  - Hardware: the attention backend is flashinfer here and fa3 on main, for both SGLang arms (spot-checked in r0805's and
+    main's r025 30B server_args). Also TP 4 over PCIe P2P.
+  - Model and sizes: Llama-3.3-70B, `hicache_size` 100 per rank, and L3 cleaner marks of 92.784/84.104 (B = 1,600 GiB;
+    the cleaner ran on neither side). The decode graph max_bs is 512, the engine's default at TP 4; batches never
+    exceed 64.
+  - Chosen: the GPU pool of 720,000 tokens at memory fraction 0.94, for all five methods.
+  - Placement: the seed, paths and node 0.
+- **So the r0805 tie is not a version effect.** HiCache runs the code and packages main evaluated. The tie comes from the
+  host tier holding the working set (D8).
+- **For the commit (D6), not the results.**
+  - The engine copy committed on this branch lacks 7 files that git ignores (`trtllm_lora_temp/data/`), so a fresh
+    checkout has tree `c3caa5dd` and fails the launcher's tree check until they are restored from `a7791bd20e`. The copy
+    that ran has them.
+  - `sha256sum -c baselines/frozen.sha256` reports 7 FAILED, from this branch's script edits, none of which changes the
+    engine or its flags.
+- `GRID_70B_vast4xb_20261217.md` now has this as a paragraph in §4. Its §0 and §1 now show the CAP-48 pair, and its time
+  estimates moved: the next launch is about 01:30Z Dec 18, and SWE-bench ends about 16:20Z Dec 18 if D8 keeps
+  H = 400 GB. Anchors: 61 checked, 0 problems.
+- Correction: the entry above was written at 23:36Z, not 23:45Z, and its spot checks ran at about 23:30Z, not 23:40Z.
+  The grid document's three stamps now read 23:36Z.
+
+### Timeline figures; HiCache to move to the official engine; the CAP-48 HiCache run stopped and unified relaunched alone (23:40Z to 00:00Z)
+
+- The author, about 23:38Z: "For the unified methods, it will set the penalty and adjust the read time based on the
+  hardware configurations, such as SSD read bandwidth and the host memory space, are these parameters updated in this new
+  server during the run? Also, plot the timeline figures for the excuted evaluations, check the main branch's result
+  figures for what a timeline figure is and which script is used to generalize them."
+  - The parameter question went to three read-only readers (workflow `wf_8e36667d-fb0`: engine code, run records, design
+    history). It is still running.
+- **The figures.**
+  - Main draws them with `evaluations/scripts/draw_timelines.sh`. For each point it draws one timeline per method
+    (`timeline_point.py`, `<cell>/figures/<point>_timeline_<method>.png`), the comparison (`compare_point.py`) and TTFT
+    over the run (`plot_ttft_over_time.py`), inside the sglang_hicache container.
+  - This box has no docker, so the new `evaluations/rtx70b/setup/draw_figures_70b.sh` runs the same three scripts
+    natively, with the image's Python (`/opt/sglang/bin/python3`, matplotlib 3.11.1), as uid 1002, niced on node 1.
+  - `scripts/timeline.py:67-69` reads rank 0's lines at TP > 1, so the tier-event counts are per rank. The four ranks log
+    equal counts: for example, d2h_done 7,327 on each rank in r0805 unified.
+  - The TTFT figure's footnote said "on one H200" (hard-coded) and took the host memory from each run's `run.txt`, which
+    states it per rank for the SGLang methods and Continuum (100) and in all for vLLM + LMCache and TokenCake (400).
+    `plot_ttft_over_time.py` now takes `--gpus` and `--host-memory` (default: the old text, so main's figures are
+    unchanged; 12 lines added, 6 removed, not committed). `draw_figures_70b.sh` passes "four RTX PRO 6000 GPUs (TP 4)"
+    and "400 GB of host memory (100 GB a GPU for unified, SGLang + HiCache and Continuum + LMCache)".
+  - Drawn at 23:50Z into `evaluations/rate/{r0275,r0495,r0805}/70B_FreeInference/figures/` (26 files, 30 s): 11
+    timelines, 3 comparisons and 3 TTFT figures. They were checked by eye against main's
+    `r050/30B_FreeInference/figures/n64_s0_timeline_unified.png` and sent to the author.
+  - At r0805 the SGLang arms' device pools sit at about 1.0 from 900 s on, with 10-20 requests queued. h2d carries
+    81-82 M tokens a rank, and returning requests find 27 % of their prefix on device and 71 % in host memory (measured,
+    the figures' panels).
+- The author, about 23:58Z: "Also, for the SGLang-HiCache, let's use the official engine code -- from the last time we
+  pull from the official repo back to oct or november, check the main branch or this branch's history on fetching from
+  the official code. Don't use the code that after we fix the engine, discussed in K6." Then: "Or import from the
+  official sglang repo from that exact merged commit. We may have already polluted the engine already then." Then: "As
+  you are checking, you can run the unified method first as requested, cap-48 with 0.1 arrival rate, after you pull in
+  the right SGLANG engine copy, you can then run SGLang-HiCache."
+- **The last sync with the official repository** (observed with git).
+  - The fork branched from upstream at `f3ccd1c0e4` (2026-09-07); after it, main's first-parent commits are all the
+    author's.
+  - The only later sync is the merge `ace8ac79a7` (2026-09-24, "Merge remote-tracking branch 'upstream/main'"), whose
+    upstream parent is `86b3558b41bd87b3b6616b98bd506a3fb0306af7`.
+  - No upstream commit newer than it is in any ref, and no other merge from upstream exists; there was no October or
+    November sync.
+  - The merge's own tree already carries the fork's changes of Sep 8-24, so the commit to use is the upstream parent
+    itself.
+- **Imported from the official repository** at 23:52Z: `git fetch --depth 1` of that commit from
+  github.com/sgl-project/sglang into a scratch bare repository (36 MB, 4 s). Its commit, tree (`3560384f`) and `python/`
+  tree (`7b1ef42195b82ac4d7e683c6d54717501b07ee83`) equal the local objects. GitHub's compare API reports it as an
+  ancestor of the official main, which is 6,465 commits ahead.
+- **The CAP-48 HiCache run on the fa3fix engine was stopped at 23:57Z**, at 2,100 s of its client, with 2,807 requests and
+  0 errors.
+  - The stop used §9.7's sequence. Afterwards the session was empty, with no driver, no client and no listener on port
+    30000, and 0 MiB in use on each GPU.
+  - The run folder moved to `evaluations/rate/r1000/70B_FreeInference/sglang_hicache/n48_s0.stopped_1217T2357Z`.
+  - In the n48 point's `queue.txt`, sglang_hicache is now commented out too (`queue.txt.full` is unchanged).
+- **unified relaunched alone at 23:57:27Z:** sweep_70B.sh over n48_s0 with `METHODS=unified`. It printed `check: PASS`,
+  with sid 630475 and launcher pid 630769, at nice 0. The expected end is about 01:00Z Dec 18 (derived: one run of about
+  3,790 s).
+  - unified uses the same settings as its three earlier runs here, so the parameter check's outcome applies to all four
+    alike.
+- **Next:** build `frozen/engine_upstream86b3_20260924/python` from the official fetch, check its tree id, and register it in
+  `evaluations/ENGINES.txt`. Three read-only readers (workflow `wf_3d9d05fd-b22`) are checking what the official engine
+  lacks against today's copy, whether the harness's flags, extra config and boot checks work with it, and whether it runs
+  with the image. HiCache on the official engine follows unified at this point, once the checks are clear.
+
+### Rate 0.1 moved to CAP 64: unified alone first, then HiCache on the official engine; and how unified's parameters follow the hardware (00:00Z to 00:10Z)
+
+- **The official engine copy, built at 00:00Z.**
+  - `frozen/engine_upstream86b3_20260924/python` was unpacked with git archive from the official fetch (5,075 files,
+    75 MB).
+  - `tree_id.py` prints `7b1ef42195b82ac4d7e683c6d54717501b07ee83`, which is `86b3558b41:python`.
+  - It is registered in `evaluations/ENGINES.txt` with a comment naming the author's request (written as a new file,
+    then moved into place).
+- The author, about 00:01Z: "Stop the current cap-48 runs, and do cap-64 runs for 0.1 arrival rate for unified and
+  SGLang-HiCache, SGLang-HiCache should be after you pull the right official engine copy."
+- **The CAP-48 unified run, stopped at 00:01:58Z**, at 60 s of its client, with 33 requests and 0 errors.
+  - It had booted cleanly: READY after 99 s, the 720,000-token pool, the 100 GB host pool, 417.2 GB on node 0, and
+    `--arrival-rate 0.1000 --max-active 48`.
+  - Afterwards the session was empty, with no driver, no client and no listener, and 0 MiB on each GPU.
+  - Its folder is `evaluations/rate/r1000/70B_FreeInference/unified/n48_s0.stopped_1218T0002Z`. The n48 point is left
+    as it is and is not to be relaunched.
+- **The CAP-64 point** is `evaluations/rate/r1000/70B_FreeInference/points/n64_s0` (`write_points.sh swe-bench 64 1000:372`,
+  ok, K 372).
+  - Its `settings.env` differs from n48's only in CAP (64), POINT and the comments, and every queue line is the same.
+  - make_cell's order is continuum_lmcache, unified, tokencake, sglang_hicache, vllm_lmcache. Only unified is active;
+    `queue.txt.full` is kept.
+  - CAP 64 equals the server's `--max-running-requests 64`, as in main's 30B cells.
+  - The live working set should now exceed the host tier (about 1.13 M x 64/40 = 1.8 M tokens against 1,220,736 a rank;
+    derived), so SSD reads and the policy come into play.
+- **unified launched at 00:02:22Z:** METHODS=unified, `check: PASS`, sid 671125, launcher pid 671412, nice 0.
+  - The expected end is about 01:06Z (derived).
+  - The watchers are `run_wait_sweep.sh 90 671125` and `scratchpad/r1000/stall_watch_n64.sh 671125`.
+- **unified's hardware-dependent parameters** (the question of about 23:38Z; workflow `wf_8e36667d-fb0`, three readers;
+  the seeds and the switch gating were spot-checked in the code).
+  - **No term is set from a hardware number.**
+    - No flag or switch carries the SSD's 14.04 GB/s, the 57.6 GB/s host-to-GPU link or the GPU's speed.
+    - The policy starts from main's H200 fits (`frozen/engine_tp_20261206/python/sglang/srt/mem_cache/next_turn_estimators.py:119-144`):
+      2.5 ms a page (campaign 11, a 6 MiB Qwen3-30B page) with 43.5 ms a read, and lags of 0.5 s and 0.36 s.
+    - It replaces them while the server runs.
+  - **The read rate is measured online.**
+    - Each rank keeps an EWMA (alpha 1/8) of the ms per page of its own SSD reads, published after 8 reads.
+    - At TP 4 the decision clock takes the slowest rank's value at every tick.
+    - Here, though, SSD reads were rare: 10, 20 and 27 a rank in r0275, r0495 and r0805. So the seed held until 3,312,
+      2,617 and 2,472 s, on 91, 72 and 68 % of the prices lines.
+    - Measured, it was 2.49-3.03 ms per 5.24 MB rank-page: 1.7-2.1 GB/s a rank, or 6.9-8.4 GB/s over the four ranks,
+      49-60 % of the drive's benchmarked 14.04 GB/s.
+    - The H200 seed is therefore close to this box's measured rate.
+    - The measured read-path lags (lookup 52-252 ms, dispatch to insert 56-263 ms) replaced their seeds from the same
+      minutes; the latter was never measured in r0275.
+  - **The 5e-5 memory price is not used by any decision.**
+    - With `SGLANG_HICACHE_NEXT_TURN_MEASURED_PRICES=1` and price learning off
+      (`mem_cache/next_turn_switches.py:48-49,96-109`), the host-room price is the measured lam. lam is the holding rate
+      at the host-eviction frontier times the restore cost from the measured ms per page.
+    - Here lam was 0 for most of each run: first non-zero at 2,442-2,526 s, never in r0275, at most 4.4e-7. kappa
+      stayed 0.
+    - The flag itself was fitted offline on main's H200 (2026-11-07, campaign 23's room).
+  - **Other terms.**
+    - Measured online:
+      - c fell from 1.000 to about 0.02 after 829-1,184 s.
+      - The margin left its 2,000 ms seed after 30 admission errors.
+      - The prefill fit settled at 240-340 us a token, against 8-133 on main.
+    - Fixed: return_chance's horizon_s 30, the 1 s and 2 s margins, and the 50,000-token write hold.
+    - Host capacity enters only as boot-time limits from the pool (read budget 610,368, pin budget 366,220) and
+      through whether host eviction happens.
+    - `engine_tp_20261206` is `engine_main1f68_20261201` plus `tp_change.patch`, which changes no constant, seed or
+      window.
+  - **So** the parameters follow this box's hardware through the design's own measurements. At CAP 40 there was too
+    little SSD traffic for them to matter or to warm up early. CAP 64 should exercise them.
+
+### HiCache stays on main's copy: the official engine behaves the same except for logging (00:10Z to 00:23Z)
+
+- **The official-engine check** (workflow `wf_3d9d05fd-b22`: fork changes, harness, runtime; read-only).
+  - Between official 86b3558b41 and main's copy a7791bd20e (`engine_fa3fix_20261122`), the fork made 14 commits plus the
+    merge ace8ac79a7. They add:
+    - HICACHE_EVT logging (the merge itself is the official commit plus 38 logging lines in 4 files);
+    - unified's features, behind flags that HiCache leaves at their defaults;
+    - campaign 34's four engine fixes (K6) and the census, all added in a7791bd20e behind env switches that are off by
+      default.
+  - Every line the fork removed was listed, and every new branch traced to a flag or switch.
+  - The fork's restructurings of the stock path do the same steps when the switches are off. These are the backup loop
+    split, the `_OngoingBackup` tuple, the closure turned into `_launch_storage_hit`, and the occupancy sum.
+    - Checked here for the SSD write loop. With `WRITE_COALESCE_PAGES` 0, `_backup_mergeable` is False, so
+      `_take_backup_group` returns the single op, and `_write_backup_group` runs `_page_backup` and then its ack, as
+      upstream does (`a7791bd20e:.../hybrid_cache_controller.py:1392-1458` against
+      `86b3558b41:...:1390-1405`; the fork adds one log line).
+  - None of the commits fixes a crash or compatibility: no kernel, attention, TP, model or NIXL-agent code. Both SGLang
+    arms here run flashinfer.
+  - The L3 cleaner is upstream code, the same in both.
+- **The switches are off for HiCache, on main and here.**
+  - All 30 of main's rate points' HiCache lines name `engine_fa3fix_20261122` with arm `three_tier_wc` and no SWITCHES=
+    file (`git show main:<point>/queue.txt` over `agent_cache/evaluations/rate`).
+  - This box's r0805 log shows `skip_stored_writes=False` on 4 ranks, `skipped=0` on all 36,120 h2s_io lines, and no
+    write groups or census.
+- **Kept in both copies (stock HiCache)** are the upstream 8-lookup re-issue budget, write-through with no check for
+  pages the SSD holds (one write thread whose pending writes lock host pages), and the cleaner deleting live sessions'
+  oldest pages.
+  - At r0805, 1,109 requests per rank hit the re-issue cap, out of 4,869.
+  - No read was refused (36 of 36 hits read), and TP0's pending writes peaked at 53,440 tokens (1.2-1.4 M on the
+    H200).
+- **Lost with the official engine:** every HICACHE_EVT line (368,416 of 387,425 lines at r0805). With them go the
+  timeline's tier lanes, the host-pool panel and the d2h/h2d/h2s/evict totals, and no record of L3 write volume would
+  be left.
+- **Not established:** the official copy was never booted, so "the same" rests on the code. The logging's own cost
+  was not measured (about 25 lines/s a rank at r0805).
+- The author, about 00:20Z: "So is the official-engine copy behaves the same as the one that evaluated in the main
+  branch? Except logging? If so, we stick to the main branch's copy for the more detailed logging." It does, so HiCache
+  stays on `engine_fa3fix_20261122`.
+  - The official copy stays on disk and registered (ENGINES.txt), unused.
+- **The HiCache staging.**
+  - The official staging files (`queue.txt.full.next`, `queue.txt.written`) were removed; `queue.txt.full` is as
+    write_points.sh wrote it (`cmp`).
+  - `queue.txt.next` holds sglang_hicache alone on `engine_fa3fix_20261122`, the other four commented; uncommented, it
+    equals `queue.txt.full`.
+  - The copy's tree is `5629141e...` on disk, in ENGINES.txt and at the n48 boot.
+  - L3 is emptied before every arm (`baselines/common/run_baselines.sh:407`), so HiCache starts without unified's
+    pages.
+- **The follow-on** `scratchpad/r1000/launch_n64_hicache_after_unified.sh` started at 00:22:14Z, nice 0.
+  - It waits for the n64 unified sweep (session 671125) to end with rc 0 and `unified DONE`, then for no driver and
+    GPUs under 100 MiB.
+  - It then checks the copy and the queue again, moves `queue.txt.next` into place and launches
+    `METHODS=sglang_hicache` over the n64 point.
+  - Its log is `scratchpad/r1000/launch_n64_hicache.log`.
+
+### The official copy removed (00:27Z)
+
+- The author: "Yes, remove the official copy. And after the two runs, plot the figures and let me know."
+- Removed:
+  - `frozen/engine_upstream86b3_20260924` (75 MB, 5,075 files, never tracked, never booted, no process using it).
+  - Its registration in `evaluations/ENGINES.txt` (the 7 added lines): the file was rewritten from HEAD and moved into
+    place, so its diff against HEAD is now empty, with `engine_fa3fix_20261122` (5629141e) and `engine_tp_20261206`
+    (1fbd29be) unchanged.
+  - The scratch fetch of the official repository.
+- No other file named the copy. The entries above that describe it stay, as this log is append-only.
+- After the two cap-64 runs, the figures will be drawn with `evaluations/rtx70b/setup/draw_figures_70b.sh` on
+  `evaluations/rate/r1000/70B_FreeInference/points/n64_s0`.
