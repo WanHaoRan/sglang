@@ -3383,3 +3383,146 @@ the arrival rate sweep for the evaluations in this setting." The steps are the n
   - §0 shows rate 0.025 done and what it shows. D3 and D5 were updated, and D9 now recommends 0.125.
   - §1 gains the rate-0.025 table, and §12's D9 gains what 0.025 shows.
   - Anchor check: 64 anchors, 0 problems.
+
+### The fifth rate: 0.0125, not 0.125 (00:32Z Dec 19)
+
+- **The author, about 00:29Z Dec 19 (7:29 PM ET):** "Go with the 0.0125 run, skip the 0.125 run for this, so the 5
+  points for FreeInference are 0.0125, 0.025, 0.05, 0.075, and 0.1". This decides D9; I had recommended 0.125.
+  - The FreeInference rates are 0.0125, 0.025, 0.05, 0.075 and 0.1 (K 49, 99, 186, 276 and 372). The middle rate is
+    0.05.
+  - r125 is out of the grid. vLLM-LMCache's finished run there (`programs_173621_vllm_lmcache`, 4,326 requests) and
+    TokenCake's stopped run stay as records.
+- **The point:** `HOST_TIER_NODE=0 SSD_GIB=1600 SETTLE=no bash evaluations/rtx70b/setup/sweep/write_points.sh swe-bench
+  64 0125:49` wrote `evaluations/rate/r0125/70B_FreeInference/points/n64_s0` and checked it: "ok (rate 0.0125, K 49,
+  order tokencake continuum_lmcache unified sglang_hicache vllm_lmcache)".
+  - `calib_rule.py`'s `arrivals(0.0125)` gives K 49, with 24 arrivals in the window. It is the client's own rule
+    (`scripts/replay_programs.py:626-637`, `Random("0:arrivals")`), and gives 99 and 53 for 0.025, as r025's rate check
+    counted.
+  - Against r025, settings.env differs only in RATE, RUNS and two comment lines, and the queue lines only in
+    `--trees` (49 against 99).
+  - The 26 pinned inputs are unchanged since r025's launch (`sha256sum -c` on r025's `inputs.sha256`). r050, r075
+    and r100 pin the same 26.
+- **Known issues before the launch** (surface-known-issues), all already decided:
+  - 24 window arrivals, under `rate_grid_70b.py`'s 25, and K 49 under CAP 64, so the slots never fill. The author had
+    both before the call.
+  - TokenCake will spill about 2 GB onto node 1 (GRID §11, decisions 4 and 8). Continuum's mean and p99 are lower
+    bounds. The drive's other tenants: let the runs go (decision 18).
+- **The launch** at 00:30:34Z, with the header's command (nice 0):
+  - check PASS; sweep sid 949532, launcher pid 949801, CPUs 0-63,128-191, the same four GPUs as r025's sweep;
+  - TokenCake at r0125 launched at 00:30:35Z (`--trees 49`); its driver log is `driver_tokencake_1219_003035.log`.
+  - The queue is tokencake, continuum_lmcache, unified, sglang_hicache, vllm_lmcache. It ends about 05:44Z Dec 19
+    (12:44 AM ET; estimate, 5 runs of about 62.7 min).
+  - Watchers: `boot_wait_point.sh 195 <r0125 point>`, `run_wait_sweep.sh 195 949532` and
+    `stall_watch_any.sh 949532`.
+- **GRID_70B_vast4xb_20261217.md** (00:45Z Dec 19):
+  - §0 gives the new grid and the running 0.0125 sweep, and says what the new middle rate, 0.05, shows. There D4's
+    five-method rule fails on the mean (TokenCake 17.01 s against unified's 18.22 s) and on the fill (1,620 to
+    1,740 s). The three-method rule as written fails on the fill alone (`rate_check_70b.py` at 17:40Z Dec 18:
+    vllm_lmcache 1,740 s, continuum_lmcache 1,620 s).
+  - D2 and D9 are decided, D3 and D4 updated, §11 gains decision 24, and §12's D9 is kept as the record.
+  - Anchor check: 64 anchors, 0 problems.
+- **TokenCake at 0.0125 booted** (`boot_wait_point.sh`, 00:33:28Z):
+  - READY after 68 s; 18 requests and 0 errors at 60 s.
+  - 559.6 GB of ours is on node 0, with 4.3 GB free. Ours on node 1 is 3.2 GB, up from 1.4 GB, so about 1.8 GB (0.3%)
+    spilled, as at r125 and r025. Accepted (GRID §11, decisions 4 and 8).
+- **TokenCake at 0.0125 done** at 01:33:16Z: 2,277 requests and 0 errors
+  (`r0125/70B_FreeInference/tokencake/n64_s0/programs_003222_tokencake`).
+  - At its end the drive was 15% used, with a baseline store of 0.
+  - Continuum-LMCache at r0125 launched at 01:33:16Z (`--trees 49`). Its driver log is
+    `driver_continuum_lmcache_1219_013316.log`. Watchers: `run_wait_sweep.sh 197 949532` and
+    `boot_wait_point.sh 197 <r0125 point>`.
+- **Continuum-LMCache at 0.0125 booted normally** (`boot_wait_point.sh`, 01:35:46Z):
+  - READY after 58 s;
+  - 411.7 GB of ours on node 0, with 151.9 GB free; 1.5 GB on node 1, as before the boot (no spill). This matches
+    r025's boot (411.6 GB, 152.0 GB free);
+  - 17 requests and 0 errors at 60 s.
+- **Continuum-LMCache at 0.0125 done** at 02:35:36Z: 2,084 requests and 0 errors
+  (`r0125/70B_FreeInference/continuum_lmcache/n64_s0/programs_013443_continuum_lmcache`).
+  - At its end the drive was 37% used, with a baseline store of 449G.
+  - unified at r0125 launched at 02:35:36Z (`engine_tp_20261206`, `three_tier_wc_oracle_v2_nu_owned`,
+    `--hint-no-call`, `--trees 49`). Its driver log is `driver_unified_1219_023536.log`. Watchers:
+    `run_wait_sweep.sh 199 949532` and `boot_wait_point.sh 199 <r0125 point>`.
+- **unified at 0.0125 booted normally** (`boot_wait_point.sh`, 02:38:56Z):
+  - READY (`three_tier_wc_oracle_v2_nu_owned`) after 99 s;
+  - 417.0 GB of ours on node 0, with 146.2 GB free; 1.5 GB on node 1, as before the boot (no spill). This matches
+    r025's boot (417.0 GB, 146.6 GB free);
+  - our page cache on node 1 fell from 173.5 to 32.4 GB, as at every SGLang-engine boot since r050;
+  - 18 requests and 0 errors at 60 s.
+- **unified at 0.0125 done** at 03:38:26Z: 2,253 requests and 0 errors
+  (`r0125/70B_FreeInference/unified/n64_s0/programs_023753_unified`).
+  - At its end the drive was 41% used, with a baseline store of 0.
+  - SGLang-HiCache at r0125 launched at 03:38:26Z (main's copy `engine_fa3fix_20261122`, `--hicache-size 100`,
+    `--trees 49`). Its driver log is `driver_sglang_hicache_1219_033826.log`. Watchers:
+    `run_wait_sweep.sh 201 949532` and `boot_wait_point.sh 201 <r0125 point>`.
+- **SGLang-HiCache at 0.0125 booted normally** (`boot_wait_point.sh`, 03:42:06Z; `driver_sglang_hicache_1219_033826.log`):
+  - READY (`three_tier_wc`) after 98 s;
+  - 417.0 GB of ours on node 0, with 145.8 GB free; 1.5 GB on node 1, as before the boot (no spill). This matches
+    r025's boot (417.0 GB, 146.7 GB free);
+  - our page cache on node 1 fell from 173.5 to 32.4 GB, as at every SGLang-engine boot since r050;
+  - 18 requests and 0 errors at 60 s.
+- **SGLang-HiCache at 0.0125 done** at 04:41:20Z: 2,252 requests and 0 errors
+  (`r0125/70B_FreeInference/sglang_hicache/n64_s0/programs_034046_sglang_hicache`).
+  - At its end the drive was 41% used, with a baseline store of 0.
+  - vLLM-LMCache at r0125 launched at 04:41:21Z (`HOST_GB=400 SSD_CAP_GB=1600`, `--trees 49`), the last of the
+    point. Its driver log is `driver_vllm_lmcache_1219_044121.log`. Watchers: `run_wait_sweep.sh 203 949532` and
+    `boot_wait_point.sh 203 <r0125 point>`.
+- **vLLM-LMCache at 0.0125 booted normally** (`boot_wait_point.sh`, 04:44:15Z):
+  - READY after 57 s; L1 at 381,504 of 381,504 MB, pinned at the boot; L2 on `/mnt/ssd/baselines/lmcache` with
+    O_DIRECT;
+  - 413.3 GB of ours on node 0, with 143.5 GB free; 1.5 GB on node 1, as before the boot (no spill). This matches
+    r025's boot (413.3 GB);
+  - 18 requests and 0 errors at 60 s.
+
+### Rate 0.0125 at CAP 64: all five methods, and the SWE-bench column is done (05:52Z Dec 19)
+
+- **vLLM-LMCache at 0.0125 done** at 05:43:49Z: 2,283 requests and 0 errors
+  (`r0125/70B_FreeInference/vllm_lmcache/n64_s0/programs_044301_vllm_lmcache`). At its end the drive was 36% used,
+  with a baseline store of 422G. Then "ALL DONE 2026-12-19T05:43:49Z" and "2026-12-19T05:44:36Z sweep end
+  (run_baselines rc 0)".
+  - Session 949532 had no process left (the stall watch saw it at 05:45:36Z, with no stall), and port 30000 had no
+    listener.
+- **The window, 900 to 3,000 s** (`rate_check_70b.py --cap 64` at about 05:46Z; p50 and p95 from the window table
+  `ttft_table.py`, which gives the same X, mean and p99). 24 arrivals in the window, offering 0.654 requests/s:
+
+  | Method | X (req/s) | Mean (s) | p50 (s) | p95 (s) | p99 (s) | Live | Late ratio | All slots | Requests, errors |
+  |---|---|---|---|---|---|---|---|---|---|
+  | tokencake | 0.595 | 0.27 | 0.20 | 0.66 | 1.23 | 5.8 | 1.03 | never | 2,277, 0 |
+  | vllm_lmcache | 0.595 | 0.32 | 0.25 | 0.77 | 1.33 | 5.7 | 1.03 | never | 2,283, 0 |
+  | unified | 0.592 | 0.26 | 0.18 | 0.69 | 1.23 | 5.8 | 1.02 | never | 2,253, 0 |
+  | sglang_hicache | 0.592 | 0.28 | 0.22 | 0.73 | 1.11 | 5.8 | 1.02 | never | 2,252, 0 |
+  | continuum_lmcache | 0.584 | 0.36 | 0.29 | 0.81 | 1.36 | 6.4 | 1.10 | never | 2,084, 0 |
+
+  - Far below saturation. unified's X is 0.995x the best baseline's; it has the lowest mean and median, TokenCake
+    the lowest p95, and SGLang-HiCache the lowest p99. unified's SSD reads: 1 event, 0 refused.
+- **Figures.** `draw_figures_70b.sh` first stopped in `evaluations/scripts/plot_ttft_over_time.py`: with K 49 at most
+  CAP 64, `cell_summary.arm()`'s steady set (the 65th to 128th sessions by arrival) is empty, so `steady_mean` is
+  None, and the footnote's `f'{v:.3f}'` raised a TypeError.
+  - The fix: the footnote leaves that clause out when no method has a steady mean, and prints "-" for a method
+    without one. The script is not among the 26 pinned inputs, and no point was queued.
+  - The check: the unedited script, saved in the scratchpad, and the edited one rendered r025, r050, r075 and r100
+    through symlinked point folders in the scratchpad. The footnotes were identical, and the real figures folders
+    were not touched.
+  - Then all of r0125's figures were drawn (05:48:15Z): TTFT over time, five timelines, and the comparison (cut at
+    minute 50, 1,543 common requests).
+  - unified's timeline: the host pool fills at about 3,050 s, after the window; the device pool peaks near 0.6; the
+    queue stays near 0.
+  - The edit is uncommitted (GRID D6).
+- **The drive's other tenants**, per run from LAUNCH to DONE: 1.1 to 9.1 MB/s read and 1.1 to 3.1 MB/s written, 2 to
+  5 of about 376 samples over 100 MB/s, and a peak read of 1,301 MB/s (TokenCake's run). No rerun (decision 18).
+- **Memory** (`mem_runs.sh`): oom_kill 0 in every run.
+  - Ours on node 1 reached at most 3.5 GB in TokenCake's run (about 2.1 GB spilled) and 1.4 to 1.5 GB in the others.
+  - Node 0's least free memory was 4.3 GB for TokenCake and 143.9 to 148.7 GB for the rest.
+  - Memory outside our cgroup was 242.0 to 262.8 GB on node 0 (the most in Continuum's run) and 299.8 to 303.5 GB on
+    node 1.
+- **The interference watch** (pid 714148) raised 18 ALERT lines from 00:30Z on, all for our own vLLM-based servers:
+  - TokenCake's at 00:32Z and 00:33Z (pid 950068 and its workers);
+  - Continuum's at 01:35Z (pid 959954 and its workers);
+  - vLLM-LMCache's at 04:43Z (pid 991653 and LMCache server 991284).
+  - The pids match the drivers' "launched" and "already stopped" lines. All were alert only, with no kill, and there
+    was no GPU program of anyone else.
+  - The watch kills only while one of our drivers runs (`iwatch_70b.py:46`, and the `not active` return at 857), so
+    it stays on, idle, for the next column.
+- **GRID_70B_vast4xb_20261217.md** (05:50Z): the §0 rate-0.0125 bullets and "the SWE-bench column is done"; D3 ended,
+  D5 "Now", D6 names the plotting fix; §1 has the rate-0.0125 table and notes. Anchor check: 64 anchors, 0 problems.
+- **The SWE-bench column at CAP 64 is complete:** 0.0125, 0.025, 0.05, 0.075 and 0.1, five methods each, 25 runs with
+  0 errors. D5 (GAIA and Terminal-Bench) is next and is the author's call. The GPUs are idle from 05:44:36Z.

@@ -216,12 +216,14 @@ def paragraphs_of(s: dict, prof: dict, methods: list, whole: dict, tier: dict, l
     # Under a wall cap the sessions that waited longest for a slot have no play record, so the means would mislead.
     waits = ("" if walled else
              f" (mean {listing([round(r['slot_wait_mean']) for r in w], num)}{NB}s)")
+    # steady_mean is None for every method when K <= CAP: no session ranks past the first CAP.
+    steady = "" if all(r["steady_mean"] is None for r in w) else (
+        f"; the {ordinal(n + 1)} to {ordinal(2 * n)} sessions in arrival order, which come once the first {n} have "
+        f"started ({each([r['steady_n'] for r in w], num)} requests"
+        f"{' each' if len({r['steady_n'] for r in w}) == 1 else ''}), "
+        f"{listing([r['steady_mean'] for r in w], lambda v: '-' if v is None else f'{v:.3f}')}")
     first = (f"Mean TTFT in seconds, methods in the legend's order: whole run "
-             f"{listing([r['ttft_mean'] for r in w], lambda v: f'{v:.3f}')}; the {ordinal(n + 1)} to {ordinal(2 * n)} "
-             f"sessions in arrival order, which come once the first {n} have started "
-             f"({each([r['steady_n'] for r in w], num)} requests"
-             f"{' each' if len({r['steady_n'] for r in w}) == 1 else ''}), "
-             f"{listing([r['steady_mean'] for r in w], lambda v: f'{v:.3f}')}. Whole-run p99: "
+             f"{listing([r['ttft_mean'] for r in w], lambda v: f'{v:.3f}')}{steady}. Whole-run p99: "
              f"{listing([r['ttft_p99'] for r in w], lambda v: f'{v:.2f}')}. Median TTFT of a session's first request: "
              f"{listing([split[m[0]][0] for m in methods], secs)}; of its later requests: "
              f"{listing([split[m[0]][1] for m in methods], secs)}. TTFT leaves out a session's wait for a slot"
